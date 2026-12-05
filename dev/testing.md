@@ -1,0 +1,47 @@
+# Testing
+
+What Familiar's own tests must show is set by Verification in `dev/design.md`. This doc says how we write and run them.
+
+## Test first
+
+- Write the failing test and run it. Then write the code that turns it green. The PR body lists each new test with the run that showed it failing.
+- Every test can fail. Know the change to the code that turns it red, and make that change once. Watch for tests that pass whatever the code does: a fake that is asserted on its own answer, a value read back right after it was written, a filter that matches no test.
+- A test is frozen once it has been seen red. Product code never special-cases a test. When code and a frozen test disagree, never edit the test to fit. If the spec has a gap or a conflict, it is the maintainer's call. If the test misread a clear spec, the lead reviewer reads the test and the spec lines cold and rules, and the ledger records the ruling.
+- A refactor passes its tests unchanged.
+
+## Where a test goes
+
+Test each rule once, at the lowest level that can see it break.
+
+- Unit tests sit in their module, in `#[cfg(test)] mod tests`, the Rust norm.
+- Tests that run `fam` as a user does, a command on a project with its output and exit code, go in `tests/`. They hold the stages' end programs, which stay green in every later stage.
+- Each problem code has an example that triggers only it, and a corrected example that triggers nothing. An example whose form doesn't exist yet comes at the stage that brings it, and until then the code sits on a list of examples owed, which fails once that stage has passed.
+- Fuzz targets live in `fuzz/` and run with cargo-fuzz on a pinned nightly toolchain.
+- The hostile-repository suite runs `fam` on hostile projects with the network and the rest of the disk denied by the operating system.
+
+## Pinned output
+
+What `fam` prints for people and as `--json` is pinned by golden files, so a change to what an agent sees shows up as a diff in review.
+
+- A golden file changes only in the commit that changes the rule behind it, and the commit body says why.
+- `--json` has a schema file in the repo, and the text for people is rendered from the same fields.
+- Bytes that git or an editor would normalize, such as CR LF, a byte order mark, tabs, a missing final newline or invalid UTF-8, are built in test code, never stored as fixture files.
+
+## Determinism
+
+- Tests never touch the live network or the real clock. The clock and randomness are passed in.
+- A flaky test is a bug. Quarantine it with an issue. Never rerun until green.
+
+## Names and data
+
+- A test name reads as a sentence about behavior: `unknown_command_exits_2_and_names_the_nearest`.
+- Build test values with small builder functions. A test states only the fields it is about.
+
+## Checks
+
+- `bash scripts/gate.sh` runs format, lint, tests and the text checks, and fails when no test ran.
+- CI runs the gate on both platforms, plus the dependency audit, the coverage floor, a short run of each fuzz target and the hostile-repository suite.
+- Long runs, such as fuzz campaigns and mutation tests, run on a schedule or on demand.
+- Tools beyond the Rust toolchain, such as cargo-fuzz, are pinned in the CI workflow. A local run installs the same version with `cargo install --locked --version`.
+- A PR that adds a check shows it failing once: the PR gives the bad change and the failing output.
+- The coverage floor is set in the CI workflow. Raising it is fine. Lowering it weakens a check.
