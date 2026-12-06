@@ -1,0 +1,24 @@
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+
+disallowed-methods = [
+  { path = "std::fs::read", reason = "a read follows links; read only through `project`" },
+  { path = "std::fs::read_to_string", reason = "a read follows links; read only through `project`" },
+  { path = "std::fs::File::open", reason = "a read follows links; read only through `project`" },
+  { path = "std::fs::File::options", reason = "a read follows links; read only through `project`" },
+  { path = "std::fs::OpenOptions::open", reason = "a read follows links; read only through `project`" },
+  { path = "std::fs::read_dir", reason = "list folders only through `project`" },
+  { path = "std::fs::metadata", reason = "follows links" },
+  { path = "std::fs::exists", reason = "follows links" },
+  { path = "std::fs::canonicalize", reason = "follows links" },
+  { path = "std::path::Path::exists", reason = "follows links" },
+  { path = "std::path::Path::try_exists", reason = "follows links" },
+  { path = "std::path::Path::is_file", reason = "follows links" },
+  { path = "std::path::Path::is_dir", reason = "follows links" },
+  { path = "std::path::Path::metadata", reason = "follows links" },
+  { path = "std::path::Path::read_dir", reason = "list folders only through `project`" },
+  { path = "std::path::Path::canonicalize", reason = "follows links" },
+  { path = "std::process::exit", reason = "skips destructors and coverage data; return an `ExitCode`" },
+]

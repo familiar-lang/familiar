@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Verifies the tree: bash scripts/gate.sh
+#
+# Runs, in order: the format check, clippy with warnings as errors, the tests,
+# a search for the em dash in every file git tracks or doesn't ignore, and the
+# length limits on AGENTS.md and CLAUDE.md. A pass prints
+# "gate: green, <n> tests". A failure prints "gate: <check>" and exits 1, and
+# so does a test run where no test passed.
+# Never skip or weaken a check to get green, and never report green from a run
+# you didn't see.
+set -euo pipefail
+
+fail() { echo "gate: $*" >&2; exit 1; }
+
+cargo fmt --all --check || fail "format"
+cargo clippy --locked --all-targets -- -D warnings || fail "clippy"
+
+tests=$(cargo test --locked) || { printf '%s\n' "$tests"; fail "tests"; }
+printf '%s\n' "$tests"
+passed=$(awk '/^test result:/ { n += $4 } END { print n + 0 }' <<<"$tests")
+[ "$passed" -gt 0 ] || fail "no tests ran"
+
+em_dash=$'\xe2\x80\x94'
+if git grep -I -n --untracked -F "$em_dash"; then
+    fail "em dash"
+fi
+
+[ "$(wc -l <AGENTS.md)" -le 100 ] || fail "AGENTS.md is over 100 lines"
+[ "$(wc -l <CLAUDE.md)" -le 15 ] || fail "CLAUDE.md is over 15 lines"
+
+echo "gate: green, $passed tests"

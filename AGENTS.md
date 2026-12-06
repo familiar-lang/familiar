@@ -72,6 +72,7 @@ Just do it:
 | Task | Read |
 | --- | --- |
 | Writing or reviewing any code | `dev/engineering.md` |
+| The code's layout and its modules | `dev/architecture.md` |
 | What the language does, any rule | `dev/design.md`. It is about 3,700 lines: search for the section, never read it whole |
 | Planning a stage | "A stage" in `dev/workflow.md` |
 | Writing or changing tests, adding a check | `dev/testing.md` |

@@ -1,0 +1,5 @@
+---
+source: tests/fam/cli.rs
+expression: run.stderr
+---
+fam: unknown command `chekc`. Did you mean `check`?

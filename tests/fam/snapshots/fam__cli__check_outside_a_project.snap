@@ -1,0 +1,5 @@
+---
+source: tests/fam/cli.rs
+expression: run.stderr
+---
+fam: no `fam.project` in this folder or any above it. A project is the folder that holds `fam.project`. Run `fam check` inside one.

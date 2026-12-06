@@ -13,8 +13,8 @@ What Familiar's own tests must show is set by Verification in `dev/design.md`. T
 
 Test each rule once, at the lowest level that can see it break.
 
-- Unit tests sit in their module, in `#[cfg(test)] mod tests`, the Rust norm.
-- Tests that run `fam` as a user does, a command on a project with its output and exit code, go in `tests/`. They hold the stages' end programs, which stay green in every later stage.
+- Unit tests sit in `src/<module>/tests.rs`, declared `#[cfg(test)] mod tests;` in the module, never inline, so coverage counts product code only.
+- Tests that run `fam` as a user does, a command on a project with its output and exit code, form one test crate, `tests/fam/`: `main.rs`, the runner and builders in `common.rs`, and a file per area, such as `cli.rs`. They hold the stages' end programs, which stay green in every later stage.
 - Each problem code has an example that triggers only it, and a corrected example that triggers nothing. An example whose form doesn't exist yet comes at the stage that brings it, and until then the code sits on a list of examples owed, which fails once that stage has passed.
 - Fuzz targets live in `fuzz/` and run with cargo-fuzz on a pinned nightly toolchain.
 - The hostile-repository suite runs `fam` on hostile projects with the network and the rest of the disk denied by the operating system.
@@ -23,6 +23,9 @@ Test each rule once, at the lowest level that can see it break.
 
 What `fam` prints for people and as `--json` is pinned by golden files, so a change to what an agent sees shows up as a diff in review.
 
+- Goldens are `insta` snapshots in `tests/fam/snapshots/`. A golden is one named snapshot of the stream that carries the output: stdout for a report, stderr for a tool error. Beside it, the test asserts the exit code and that the other stream is empty.
+- Update them with `INSTA_UPDATE=always cargo test --locked`, then read each changed `.snap` before commit. CI never writes them.
+- insta evens out line endings and trims blank lines at either end. So the runner in `tests/fam/common.rs` checks raw stdout and stderr itself: no CR, and when not empty, exactly one final LF.
 - A golden file changes only in the commit that changes the rule behind it, and the commit body says why.
 - `--json` has a schema file in the repo, and the text for people is rendered from the same fields.
 - Bytes that git or an editor would normalize, such as CR LF, a byte order mark, tabs, a missing final newline or invalid UTF-8, are built in test code, never stored as fixture files.
