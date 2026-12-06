@@ -5,6 +5,8 @@ use std::path::Path;
 use crate::problems::ToolError;
 use crate::project;
 
+#[cfg(test)]
+mod tests;
 
 #[derive(Clone, Copy)]
 enum Command {
