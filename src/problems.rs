@@ -6,7 +6,7 @@ use std::io::Write;
 mod tests;
 
 /// The exit code of a tool error.
-pub(crate) const EXIT_CODE: u8 = 2;
+const EXIT_CODE: u8 = 2;
 
 /// `fam` couldn't do what was asked. The message says what to do next.
 #[derive(Debug)]
@@ -24,7 +24,7 @@ impl ToolError {
     /// Writes `fam: ` and the escaped message to `err`, and returns the exit code even when the write fails.
     pub(crate) fn print(&self, err: &mut dyn Write) -> u8 {
         // Nowhere is left to report a failed write to stderr, and the exit code still says it failed.
-        let _ = writeln!(err, "fam: {}", escape(&self.to_string()));
+        let _ = writeln!(err, "fam: {}", escape(&self.message));
         EXIT_CODE
     }
 }

@@ -29,7 +29,7 @@ pub(crate) fn run(args: &[OsString], cwd: &Path, out: &mut dyn Write, err: &mut 
     clippy::expect_used,
     reason = "callers pass the command table, which is never empty"
 )]
-pub(crate) fn nearest<'a>(word: &str, candidates: &[&'a str]) -> &'a str {
+fn nearest<'a>(word: &str, candidates: &[&'a str]) -> &'a str {
     candidates
         .iter()
         .copied()
