@@ -100,14 +100,15 @@ fn check_takes_no_arguments() {
 #[test]
 fn fam_takes_no_options_yet() {
     let dir = project(&[PROJECT_FILE]);
-    let run = fam(dir.path(), &["--help"]);
-    insta::assert_snapshot!("fam_takes_no_options", run.stderr);
     for option in ["--help", "-h", "--version"] {
         let run = fam(dir.path(), &[option]);
         assert_eq!((run.code, run.stdout.as_str()), (2, ""));
         assert!(run.stderr.contains("`fam` takes no options"));
         assert!(run.stderr.contains(&format!("`{option}`")));
         assert!(run.stderr.contains("`check`"));
+        if option == "--help" {
+            insta::assert_snapshot!("fam_takes_no_options", run.stderr);
+        }
     }
 }
 
