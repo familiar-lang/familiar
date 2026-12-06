@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  # A push to main gets its own group, since a group keeps one pending run and drops the rest.
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_DENY_VERSION: 0.22.3
+  CARGO_LLVM_COV_VERSION: 0.9.3
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  gate:
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: bash scripts/gate.sh
+
+  deny:
+    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/tools/cargo-deny
+          key: cargo-deny-${{ env.CARGO_DENY_VERSION }}
+      - run: cargo install --locked --version "$CARGO_DENY_VERSION" --root ~/tools/cargo-deny cargo-deny
+      - run: echo "$HOME/tools/cargo-deny/bin" >> "$GITHUB_PATH"
+      - run: cargo deny --locked check
+
+  coverage:
+    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/tools/cargo-llvm-cov
+          key: cargo-llvm-cov-${{ env.CARGO_LLVM_COV_VERSION }}
+      - run: cargo install --locked --version "$CARGO_LLVM_COV_VERSION" --root ~/tools/cargo-llvm-cov cargo-llvm-cov
+      - run: echo "$HOME/tools/cargo-llvm-cov/bin" >> "$GITHUB_PATH"
+      - run: cargo llvm-cov --locked --fail-under-lines 85

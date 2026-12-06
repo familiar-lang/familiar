@@ -1,0 +1,5 @@
+---
+source: tests/fam/cli.rs
+expression: run.stderr
+---
+fam: `check` takes no arguments, but got `extra`. Run `fam check` alone.

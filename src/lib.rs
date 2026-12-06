@@ -1,0 +1,24 @@
+//! Familiar's `fam` command.
+
+mod cli;
+mod problems;
+mod project;
+
+use std::io;
+use std::process::ExitCode;
+
+use problems::ToolError;
+
+/// The `fam` command: reads the arguments and the current folder, and returns the exit code.
+pub fn run() -> ExitCode {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let mut err = io::stderr().lock();
+    let code = match std::env::current_dir() {
+        Ok(cwd) => cli::run(&args, &cwd, &mut io::stdout().lock(), &mut err),
+        Err(_) => ToolError::new(
+            "can't read the current folder. Check that it still exists, then run `fam` again.",
+        )
+        .print(&mut err),
+    };
+    ExitCode::from(code)
+}
