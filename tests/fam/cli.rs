@@ -1,6 +1,4 @@
-use crate::common::{fam, project};
-
-const PROJECT_FILE: (&str, &[u8]) = ("fam.project", b"language 0.1\n");
+use crate::common::{PROJECT_FILE, fam, project};
 
 #[test]
 fn check_in_a_project_folder_prints_no_problems_and_exits_0() {
@@ -76,11 +74,12 @@ fn no_command_exits_2_and_names_the_commands() {
     let run = fam(dir.path(), &[]);
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
     assert!(run.stderr.contains("check"));
+    insta::assert_snapshot!("no_command", run.stderr);
 }
 
 #[test]
 fn check_takes_no_options_yet() {
-    let dir = project(&[PROJECT_FILE]);
+    let dir = tempfile::tempdir().unwrap();
     for option in ["--json", "-", "--"] {
         let run = fam(dir.path(), &["check", option]);
         assert_eq!((run.code, run.stdout.as_str()), (2, ""));
@@ -91,7 +90,7 @@ fn check_takes_no_options_yet() {
 
 #[test]
 fn check_takes_no_arguments() {
-    let dir = project(&[PROJECT_FILE]);
+    let dir = tempfile::tempdir().unwrap();
     let run = fam(dir.path(), &["check", "extra"]);
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
     assert!(run.stderr.contains("`check` takes no arguments"));
@@ -101,6 +100,8 @@ fn check_takes_no_arguments() {
 #[test]
 fn fam_takes_no_options_yet() {
     let dir = project(&[PROJECT_FILE]);
+    let run = fam(dir.path(), &["--help"]);
+    insta::assert_snapshot!("fam_takes_no_options", run.stderr);
     for option in ["--help", "-h", "--version"] {
         let run = fam(dir.path(), &[option]);
         assert_eq!((run.code, run.stdout.as_str()), (2, ""));
@@ -112,7 +113,7 @@ fn fam_takes_no_options_yet() {
 
 #[test]
 fn the_first_wrong_argument_is_the_error() {
-    let dir = project(&[PROJECT_FILE]);
+    let dir = tempfile::tempdir().unwrap();
     let run = fam(dir.path(), &["chekc", "--json"]);
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
     assert!(run.stderr.contains("unknown command `chekc`"));

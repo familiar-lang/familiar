@@ -8,12 +8,12 @@ use crate::problems::ToolError;
 #[cfg(test)]
 mod tests;
 
-/// The nearest folder at or above `start` that holds `fam.project`, or `None` up to the root.
+/// The nearest folder at or above `start`, the folder `fam` runs in, that holds `fam.project`, or `None` up to the root.
 /// Fails when `start` can't be listed. A folder above it that can't be listed holds no `fam.project`.
 pub(crate) fn find(start: &Path) -> Result<Option<PathBuf>, ToolError> {
     let held = holds_project_file(start).map_err(|_| {
         ToolError::new(
-            "can't list the folder you ran `fam` in. Check that you can read it, then run `fam` again.",
+            "can't list the current folder. Check that you can read it, then run `fam` again.",
         )
     })?;
     if held {

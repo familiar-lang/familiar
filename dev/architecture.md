@@ -25,6 +25,4 @@ How Familiar's code is laid out.
 
 ## Tests
 
-- Unit tests sit in `src/<module>/tests.rs`, declared `#[cfg(test)] mod tests;`, so coverage counts product code only.
-- Tests that run `fam` as a user does form one test crate, `tests/fam/`.
-- `dev/testing.md` says where each test goes.
+`dev/testing.md` says where each test goes.

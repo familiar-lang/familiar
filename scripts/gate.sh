@@ -12,6 +12,8 @@ set -euo pipefail
 
 fail() { echo "gate: $*" >&2; exit 1; }
 
+cd "$(dirname "$0")/.."
+
 cargo fmt --all --check || fail "format"
 cargo clippy --locked --all-targets -- -D warnings || fail "clippy"
 
@@ -21,11 +23,17 @@ passed=$(awk '/^test result:/ { n += $4 } END { print n + 0 }' <<<"$tests")
 [ "$passed" -gt 0 ] || fail "no tests ran"
 
 em_dash=$'\xe2\x80\x94'
-if git grep -I -n --untracked -F "$em_dash"; then
-    fail "em dash"
-fi
+# git grep exits 1 when nothing matches, and above 1 when the search itself fails.
+search=0
+git grep -I -n --untracked -F "$em_dash" || search=$?
+case $search in
+    0) fail "em dash" ;;
+    1) ;;
+    *) fail "em dash search" ;;
+esac
 
-[ "$(wc -l <AGENTS.md)" -le 100 ] || fail "AGENTS.md is over 100 lines"
-[ "$(wc -l <CLAUDE.md)" -le 15 ] || fail "CLAUDE.md is over 15 lines"
+# awk counts a last line with no final LF, which wc -l misses.
+[ "$(awk 'END { print NR }' AGENTS.md)" -le 100 ] || fail "AGENTS.md is over 100 lines"
+[ "$(awk 'END { print NR }' CLAUDE.md)" -le 15 ] || fail "CLAUDE.md is over 15 lines"
 
 echo "gate: green, $passed tests"

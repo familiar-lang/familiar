@@ -37,6 +37,19 @@ impl Write for Closed {
     }
 }
 
+/// A writer that takes every write and fails every flush.
+struct Unflushed;
+
+impl Write for Unflushed {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Err(io::Error::other("closed"))
+    }
+}
+
 #[cfg(unix)]
 fn not_unicode() -> OsString {
     use std::os::unix::ffi::OsStringExt;
@@ -54,6 +67,8 @@ fn nearest_names_the_closest_candidate_and_the_first_on_a_tie() {
     assert_eq!(nearest("tset", &["check", "fmt", "test"]), "test");
     assert_eq!(nearest("chekc", &["check"]), "check");
     assert_eq!(nearest("xx", &["ab", "cd"]), "ab");
+    assert_eq!(nearest("abcd", &["abxy", "bacd"]), "bacd");
+    assert_eq!(nearest("ca", &["abc", "xx"]), "xx");
 }
 
 #[test]
@@ -67,8 +82,22 @@ fn a_failed_write_exits_2() {
 }
 
 #[test]
-fn an_argument_that_isnt_unicode_is_a_tool_error() {
+fn a_failed_flush_exits_2() {
     let dir = project();
+    let mut err = Vec::new();
+    let code = run(
+        &[OsString::from("check")],
+        dir.path(),
+        &mut Unflushed,
+        &mut err,
+    );
+    assert_eq!(code, 2);
+    assert!(err.starts_with(b"fam: "));
+}
+
+#[test]
+fn an_argument_that_isnt_unicode_is_a_tool_error() {
+    let dir = tempfile::tempdir().unwrap();
     for args in [
         vec![not_unicode()],
         vec![OsString::from("check"), not_unicode()],

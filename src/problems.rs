@@ -1,4 +1,3 @@
-use std::borrow::Cow;
 use std::fmt;
 use std::io::Write;
 
@@ -21,36 +20,30 @@ impl ToolError {
         }
     }
 
-    /// Writes `fam: ` and the escaped message to `err`, and returns the exit code even when the write fails.
+    /// Writes the error to `err` as one line, and returns the exit code even when the write fails.
     pub(crate) fn print(&self, err: &mut dyn Write) -> u8 {
         // Nowhere is left to report a failed write to stderr, and the exit code still says it failed.
-        let _ = writeln!(err, "fam: {}", escape(&self.message));
+        let _ = writeln!(err, "{self}");
         EXIT_CODE
     }
 }
 
+/// `fam: ` and the escaped message.
 impl fmt::Display for ToolError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.message)
+        write!(f, "fam: {}", escape(&self.message))
     }
 }
 
 /// Writes every control character but tab as `\u{...}`.
-pub(crate) fn escape(text: &str) -> Cow<'_, str> {
-    if !text.chars().any(is_escaped) {
-        return Cow::Borrowed(text);
-    }
+fn escape(text: &str) -> String {
     let mut escaped = String::with_capacity(text.len());
     for c in text.chars() {
-        if is_escaped(c) {
+        if c.is_control() && c != '\t' {
             escaped.extend(c.escape_unicode());
         } else {
             escaped.push(c);
         }
     }
-    Cow::Owned(escaped)
-}
-
-fn is_escaped(c: char) -> bool {
-    c.is_control() && c != '\t'
+    escaped
 }

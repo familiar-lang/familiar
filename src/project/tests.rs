@@ -81,7 +81,7 @@ fn find_fails_when_the_start_folder_cant_be_listed() {
     set_mode(&start, 0o755);
     assert!(!listed);
     let error = found.unwrap_err().to_string();
-    assert!(error.contains("can't list the folder"), "{error}");
+    assert!(error.contains("can't list the current folder"), "{error}");
 }
 
 #[cfg(unix)]

@@ -18,7 +18,7 @@ Docs name roles, not models, since models change fast. `../.workbench/familiar/m
     - "Rules every stage keeps", at the head of `plan/sequence/stages.md`
     - the stage's own section there
     - the stage's rows, which `plan/sequence/scripts/stage_pack.py` writes to `stages/<stage>/rows.txt`
-    - `dev/architecture.md` for the code's layout, or `plan/sequence/components.md` before it exists
+    - `dev/architecture.md` for the code's layout
     - `plan/sequence/decisions.md`, where the stage pins output
     - the design lines those cite
 2. The writer writes the task plan in `stages/<stage>/plan.md`, against the code as it is: small tasks, each with its failing test first, exact files and commands. It follows the stage's "For the task plan" line or says why not.
