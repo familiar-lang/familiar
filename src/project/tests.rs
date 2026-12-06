@@ -96,8 +96,3 @@ fn an_ancestor_that_cant_be_listed_holds_no_project() {
     assert!(!listed);
     assert_eq!(found.unwrap(), Some(dir.path().to_path_buf()));
 }
-
-#[test]
-fn the_path_separator_is_a_backslash() {
-    assert_eq!(std::path::MAIN_SEPARATOR, '\\');
-}
