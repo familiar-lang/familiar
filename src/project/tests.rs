@@ -79,7 +79,10 @@ fn find_fails_when_the_start_folder_cant_be_listed() {
     let listed = can_list(&start);
     let found = find(&start);
     set_mode(&start, 0o755);
-    assert!(!listed);
+    assert!(
+        !listed,
+        "the tests that take away read access can't run as root"
+    );
     let error = found.unwrap_err().to_string();
     assert!(error.contains("can't list the current folder"), "{error}");
 }
@@ -93,6 +96,9 @@ fn an_ancestor_that_cant_be_listed_holds_no_project() {
     let listed = can_list(&closed);
     let found = find(&closed.join("start"));
     set_mode(&closed, 0o755);
-    assert!(!listed);
+    assert!(
+        !listed,
+        "the tests that take away read access can't run as root"
+    );
     assert_eq!(found.unwrap(), Some(dir.path().to_path_buf()));
 }

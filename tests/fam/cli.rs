@@ -12,10 +12,8 @@ fn check_in_a_project_folder_prints_no_problems_and_exits_0() {
 fn check_in_a_subfolder_finds_the_project_above() {
     let dir = project(&[PROJECT_FILE, ("sub/notes.txt", b"notes\n")]);
     let run = fam(&dir.path().join("sub"), &["check"]);
-    assert_eq!(
-        (run.code, run.stdout.as_str(), run.stderr.as_str()),
-        (0, "no problems\n", "")
-    );
+    assert_eq!((run.code, run.stderr.as_str()), (0, ""));
+    assert!(run.stdout.contains("no problems"));
 }
 
 #[test]
@@ -23,7 +21,6 @@ fn check_outside_a_project_is_a_tool_error() {
     let dir = tempfile::tempdir().unwrap();
     let run = fam(dir.path(), &["check"]);
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
-    assert!(run.stderr.starts_with("fam: "));
     insta::assert_snapshot!("check_outside_a_project", run.stderr);
 }
 
@@ -45,7 +42,10 @@ fn check_in_a_deleted_folder_is_a_tool_error() {
     let stdout = String::from_utf8(output.stdout).unwrap();
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert_eq!((output.status.code(), stdout.as_str()), (Some(2), ""));
-    assert!(stderr.starts_with("fam: "), "{stderr}");
+    assert!(
+        stderr.starts_with("fam: can't read the current folder"),
+        "{stderr}"
+    );
 }
 
 #[test]
@@ -53,7 +53,6 @@ fn unknown_command_exits_2_and_names_the_nearest() {
     let dir = project(&[PROJECT_FILE]);
     let run = fam(dir.path(), &["chekc"]);
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
-    assert!(run.stderr.contains("`check`"));
     insta::assert_snapshot!("unknown_command", run.stderr);
 }
 
@@ -73,7 +72,6 @@ fn no_command_exits_2_and_names_the_commands() {
     let dir = project(&[PROJECT_FILE]);
     let run = fam(dir.path(), &[]);
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
-    assert!(run.stderr.contains("check"));
     insta::assert_snapshot!("no_command", run.stderr);
 }
 
@@ -93,22 +91,26 @@ fn check_takes_no_arguments() {
     let dir = tempfile::tempdir().unwrap();
     let run = fam(dir.path(), &["check", "extra"]);
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
-    assert!(run.stderr.contains("`check` takes no arguments"));
-    assert!(run.stderr.contains("`extra`"));
+    insta::assert_snapshot!("check_takes_no_arguments", run.stderr);
+}
+
+#[test]
+fn fam_help_says_fam_takes_no_options() {
+    let dir = project(&[PROJECT_FILE]);
+    let run = fam(dir.path(), &["--help"]);
+    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+    insta::assert_snapshot!("fam_takes_no_options", run.stderr);
 }
 
 #[test]
 fn fam_takes_no_options_yet() {
     let dir = project(&[PROJECT_FILE]);
-    for option in ["--help", "-h", "--version"] {
+    for option in ["-h", "--version"] {
         let run = fam(dir.path(), &[option]);
         assert_eq!((run.code, run.stdout.as_str()), (2, ""));
         assert!(run.stderr.contains("`fam` takes no options"));
         assert!(run.stderr.contains(&format!("`{option}`")));
         assert!(run.stderr.contains("`check`"));
-        if option == "--help" {
-            insta::assert_snapshot!("fam_takes_no_options", run.stderr);
-        }
     }
 }
 

@@ -23,7 +23,7 @@ Test each rule once, at the lowest level that can see it break.
 
 What `fam` prints for people and as `--json` is pinned by golden files, so a change to what an agent sees shows up as a diff in review.
 
-- Goldens are `insta` snapshots in `tests/fam/snapshots/`. A golden is one named snapshot of the stream that carries the output: stdout for a report, stderr for a tool error. Beside it, the test asserts the exit code and that the other stream is empty.
+- Goldens are `insta` snapshots in `tests/fam/snapshots/`. A golden is one named snapshot of the stream that carries the output: stdout for a report, stderr for a tool error. Beside it, the test asserts the exit code and that the other stream is empty. The snapshot is the only check on its own stream.
 - Update them with `INSTA_UPDATE=always cargo test --locked`, then read each changed `.snap` before commit. CI never writes them.
 - insta turns CR LF into LF, drops leading blank lines and drops all trailing whitespace. So the runner in `tests/fam/common.rs` checks raw stdout and stderr itself: no CR, no leading blank line, and when not empty, one final LF with no whitespace before it.
 - A golden file changes only in the commit that changes the rule behind it, and the commit body says why.

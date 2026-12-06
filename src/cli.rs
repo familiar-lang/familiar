@@ -34,7 +34,7 @@ fn nearest<'a>(word: &str, candidates: &[&'a str]) -> &'a str {
         .iter()
         .copied()
         .min_by_key(|candidate| strsim::osa_distance(word, candidate))
-        .expect("no candidates")
+        .expect("callers pass at least one candidate")
 }
 
 fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<(), ToolError> {

@@ -17,9 +17,11 @@ cd "$(dirname "$0")/.."
 cargo fmt --all --check || fail "format"
 cargo clippy --locked --all-targets -- -D warnings || fail "clippy"
 
-tests=$(cargo test --locked) || { printf '%s\n' "$tests"; fail "tests"; }
-printf '%s\n' "$tests"
-passed=$(awk '/^test result:/ { n += $4 } END { print n + 0 }' <<<"$tests")
+# The copy for the count goes to a file. tee /dev/stderr would reopen stderr and truncate it when it is a file.
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+cargo test --locked | tee "$log" || fail "tests"
+passed=$(awk '/^test result:/ { n += $4 } END { print n + 0 }' "$log")
 [ "$passed" -gt 0 ] || fail "no tests ran"
 
 em_dash=$'\xe2\x80\x94'

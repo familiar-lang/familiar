@@ -67,7 +67,13 @@ fn nearest_names_the_closest_candidate_and_the_first_on_a_tie() {
     assert_eq!(nearest("tset", &["check", "fmt", "test"]), "test");
     assert_eq!(nearest("chekc", &["check"]), "check");
     assert_eq!(nearest("xx", &["ab", "cd"]), "ab");
+}
+
+#[test]
+fn nearest_measures_by_optimal_string_alignment() {
+    // Levenshtein counts the swap as 2 and ties, so it would give "abxy".
     assert_eq!(nearest("abcd", &["abxy", "bacd"]), "bacd");
+    // Damerau-Levenshtein can insert between swapped letters and ties at 2, so it would give "abc".
     assert_eq!(nearest("ca", &["abc", "xx"]), "xx");
 }
 
@@ -77,7 +83,7 @@ fn a_failed_write_exits_2() {
     let args = [OsString::from("check")];
     let mut err = Vec::new();
     assert_eq!(run(&args, dir.path(), &mut Closed, &mut err), 2);
-    assert!(err.starts_with(b"fam: "));
+    assert!(err.starts_with(b"fam: can't write to stdout"));
     assert_eq!(run(&args, dir.path(), &mut Closed, &mut Closed), 2);
 }
 
@@ -92,7 +98,7 @@ fn a_failed_flush_exits_2() {
         &mut err,
     );
     assert_eq!(code, 2);
-    assert!(err.starts_with(b"fam: "));
+    assert!(err.starts_with(b"fam: can't write to stdout"));
 }
 
 #[test]
