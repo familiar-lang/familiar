@@ -25,7 +25,7 @@ Docs name roles, not models, since models change fast. `../.workbench/familiar/m
 3. Both reviewers read the plan before any code, cold. Adjudicate, then fix the plan.
 4. Open the stage's epic, holding the stage's goal and end program in the glossary's words with the design sections as its source, and one issue per task from `.github/ISSUE_TEMPLATE/work-item.md`. A shape the stage asks for, such as one table of problem codes, goes in the issue as a criterion, so reviewers can see it. A fresh agent reads each issue and lists what it would have to guess. A guess that would change the code sends the issue back. Then add the issues to the Queue in order.
 5. Build each issue as below. The stage is done when its end program runs as the stage says, and stays in the repo green from then on.
-6. At the stage's close: fix or delete stale docs, cut files over budget, turn a rule that changed twice into a check, check `debt` triggers, and look for tests that cannot fail.
+6. At the stage's close: move the `stage` line in `src/problems/examples-owed.txt` to the next stage, fix or delete stale docs, cut files over budget, turn a rule that changed twice into a check, check `debt` triggers, and look for tests that cannot fail.
 
 ## Issues and the queue
 

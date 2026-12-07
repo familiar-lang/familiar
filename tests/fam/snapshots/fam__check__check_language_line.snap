@@ -1,0 +1,8 @@
+---
+source: tests/fam/check.rs
+expression: run.stdout
+---
+FAM0002  language line                         fam.project:1
+         `fam.project` needs exactly one line `language 0.1`.
+
+1 problem

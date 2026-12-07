@@ -1,0 +1,8 @@
+---
+source: tests/fam/check.rs
+expression: run.stdout
+---
+FAM0001  not UTF-8                             fam.project:2
+         Files are UTF-8, and this byte isn't valid UTF-8.
+
+1 problem

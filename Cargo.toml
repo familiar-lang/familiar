@@ -29,4 +29,5 @@ arithmetic_side_effects = "warn"
 
 [dev-dependencies]
 insta = "1.49"
+strum = { version = "0.28", features = ["derive"] }
 tempfile = "3.27"
