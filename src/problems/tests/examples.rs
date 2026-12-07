@@ -3,7 +3,7 @@ use tempfile::TempDir;
 
 use crate::cli;
 use crate::problems::Code;
-use crate::tests::{language_line, project};
+use crate::tests::{language_line, link_file, project};
 
 /// A stage, as its major and minor numbers.
 type Stage = (u32, u32);
@@ -42,6 +42,11 @@ fn example(code: Code) -> Option<fn() -> TempDir> {
             let text = format!("{}.0\n", language_line());
             project(&[("fam.project", text.as_bytes())])
         }),
+        Code::LinkedSource => Some(|| {
+            let dir = project(&[]);
+            link_file(&dir.path().join("gone"), &dir.path().join("hello.fam"));
+            dir
+        }),
         Code::UnhandledFailure => None,
     }
 }
@@ -54,6 +59,7 @@ fn corrected(code: Code) -> Option<fn() -> TempDir> {
             project(&[("fam.project", text.as_bytes())])
         }),
         Code::LanguageLine => Some(|| project(&[])),
+        Code::LinkedSource => Some(|| project(&[("hello.fam", b"// Says hello.\n")])),
         Code::UnhandledFailure => None,
     }
 }

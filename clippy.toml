@@ -13,6 +13,10 @@ disallowed-methods = [
   { path = "std::fs::metadata", reason = "follows links" },
   { path = "std::fs::exists", reason = "follows links" },
   { path = "std::fs::canonicalize", reason = "follows links" },
+  { path = "std::fs::symlink_metadata", reason = "a link is judged by its name alone" },
+  { path = "std::fs::read_link", reason = "a link is judged by its name alone" },
+  { path = "std::fs::DirEntry::metadata", reason = "the listing gives each entry's kind; ask nothing more" },
+  { path = "std::fs::File::metadata", reason = "the listing gives each entry's kind; ask nothing more" },
   { path = "std::path::Path::exists", reason = "follows links" },
   { path = "std::path::Path::try_exists", reason = "follows links" },
   { path = "std::path::Path::is_file", reason = "follows links" },
@@ -20,5 +24,7 @@ disallowed-methods = [
   { path = "std::path::Path::metadata", reason = "follows links" },
   { path = "std::path::Path::read_dir", reason = "list folders only through `project`" },
   { path = "std::path::Path::canonicalize", reason = "follows links" },
+  { path = "std::path::Path::symlink_metadata", reason = "a link is judged by its name alone" },
+  { path = "std::path::Path::read_link", reason = "a link is judged by its name alone" },
   { path = "std::process::exit", reason = "skips destructors and coverage data; return an `ExitCode`" },
 ]

@@ -9,6 +9,10 @@ impl Problem {
         self.code
     }
 
+    pub(crate) fn path(&self) -> &str {
+        &self.location.path
+    }
+
     pub(crate) fn position(&self) -> Option<Position> {
         self.location.position
     }

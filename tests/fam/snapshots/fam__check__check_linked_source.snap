@@ -1,0 +1,8 @@
+---
+source: tests/fam/check.rs
+expression: run.stdout
+---
+FAM0003  linked source                         hello.fam
+         `fam` never follows a link. Put the file or folder itself here.
+
+1 problem
