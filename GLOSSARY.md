@@ -15,7 +15,7 @@ Familiar's own words, from `dev/design.md`, which owns their full meaning. Use t
 | fault | A bug or a broken limit. It ends the request with a 500 | crash, panic, exception |
 | refusal | A request turned away, by a runtime step or by code that checks the caller | rejection, denial |
 | caller refusal | A refusal that needs its own test | auth check |
-| check of the caller | A `Bool` decision that reads the caller and reaches a caller refusal. Some refusal test must need it | auth condition |
+| check of the caller | A comparison, a `Bool` call or read, or a `match` pattern that reads the caller and reaches a caller refusal. Some refusal test must need it | auth condition |
 | outage | A required audit record that can't be written, and in Data an outside system still down after retries. It ends the request with a 503 | downtime |
 | budgets | A request's fixed time and memory limits | quota, timeout setting |
 | safe point | A loop back-edge or a call, where the machine checks budgets and may stop | checkpoint |
