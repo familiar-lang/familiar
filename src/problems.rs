@@ -146,6 +146,7 @@ pub(crate) struct Problem {
 }
 
 impl Problem {
+    /// `reason` is one line in `fam`'s own words and quotes no project text, so it prints as it is.
     pub(crate) fn new(code: Code, location: Location, reason: impl Into<String>) -> Self {
         Self {
             code,

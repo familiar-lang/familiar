@@ -31,7 +31,7 @@ pub(crate) fn find(start: &Path) -> Result<Option<PathBuf>, ToolError> {
         .map(Path::to_path_buf))
 }
 
-/// Reads `fam.project` in `root`, the project folder, and returns its problems.
+/// Reads `fam.project` in `root`, the project folder, and returns its problems. Fails when it can't be read.
 pub(crate) fn read(root: &Path) -> Result<Vec<Problem>, ToolError> {
     let bytes = read_file(&root.join(PROJECT_FILE)).map_err(|_| {
         ToolError::new(

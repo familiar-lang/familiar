@@ -201,7 +201,7 @@ fn can_read(path: &Path) -> bool {
 #[cfg(unix)]
 #[test]
 fn an_unreadable_project_file_is_a_tool_error() {
-    let dir = layout(&[], &["fam.project"]);
+    let dir = project(&[]);
     let file = dir.path().join("fam.project");
     set_mode(&file, 0o000);
     let readable = can_read(&file);
