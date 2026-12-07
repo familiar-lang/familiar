@@ -14,7 +14,7 @@ How Familiar's code is laid out.
 | --- | --- |
 | `cli` | The table of commands, reading the arguments, and running a command |
 | `project` | Finding the project, and reading `fam.project` and checking its `language` line. It holds the one function that lists a folder and the one that reads a file |
-| `problems` | The table of problem codes, problems and their locations, the report and its text, tool errors and their exit code, and escaping text for output |
+| `problems` | The table of problem codes, problems and their locations, positions in a file and the byte order mark rule, the report and its text, tool errors and their exit code, and escaping text for output |
 
 ## Calls run one way
 

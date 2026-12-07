@@ -220,4 +220,11 @@ fn a_project_file_that_isnt_utf8_is_one_problem_at_its_first_bad_byte() {
     let text = [language_line().as_bytes(), b"\n\xff\n"].concat();
     assert_eq!(found(text), [(Code::NotUtf8, Some(at(2, 1)))]);
     assert_eq!(found(b"\xff"), [(Code::NotUtf8, Some(at(1, 1)))]);
+    assert_eq!(found(b"\xef\xbb"), [(Code::NotUtf8, Some(at(1, 1)))]);
+    let cut_off = [language_line().as_bytes(), b"\n\xe2\x82"].concat();
+    assert_eq!(found(cut_off), [(Code::NotUtf8, Some(at(2, 1)))]);
+    assert_eq!(
+        found(b"\xef\xbb\xbf\xff"),
+        [(Code::NotUtf8, Some(at(1, 1)))]
+    );
 }

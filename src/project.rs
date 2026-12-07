@@ -55,11 +55,11 @@ fn check_project_file(bytes: &[u8]) -> Vec<Problem> {
     }
     let (start, text) = after_byte_order_mark(bytes);
     let mut language_lines =
-        split(text, start, |&byte| byte == b'\n').filter_map(|(offset, line)| {
-            let mut words =
-                split(line, offset, u8::is_ascii_whitespace).filter(|(_, word)| !word.is_empty());
+        split(text, start, |&byte| byte == b'\n').filter_map(|(line_start, line)| {
+            let mut words = split(line, line_start, u8::is_ascii_whitespace)
+                .filter(|(_, word)| !word.is_empty());
             match words.next() {
-                Some((offset, b"language")) => Some((offset, words)),
+                Some((word_start, b"language")) => Some((word_start, words)),
                 _ => None,
             }
         });

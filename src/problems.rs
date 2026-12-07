@@ -241,21 +241,3 @@ fn escape(text: &str) -> String {
     }
     escaped
 }
-
-#[cfg(test)]
-impl Problem {
-    pub(crate) fn code(&self) -> Code {
-        self.code
-    }
-
-    pub(crate) fn position(&self) -> Option<Position> {
-        self.location.position
-    }
-}
-
-#[cfg(test)]
-impl Position {
-    pub(crate) fn new(line: usize, column: usize) -> Self {
-        Self { line, column }
-    }
-}

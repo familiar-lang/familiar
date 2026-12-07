@@ -4,6 +4,22 @@ use super::{Code, LineStarts, Location, Position, Problem, Report, block, escape
 
 mod examples;
 
+impl Problem {
+    pub(crate) fn code(&self) -> Code {
+        self.code
+    }
+
+    pub(crate) fn position(&self) -> Option<Position> {
+        self.location.position
+    }
+}
+
+impl Position {
+    pub(crate) fn new(line: usize, column: usize) -> Self {
+        Self { line, column }
+    }
+}
+
 #[test]
 fn escape_writes_control_characters_but_tab_as_unicode_escapes() {
     assert_eq!(
@@ -34,13 +50,20 @@ fn every_code_has_a_distinct_lowercase_title() {
 fn positions_count_lines_and_utf8_columns_from_1() {
     let lines = LineStarts::new(b"ab\nc\xc3\xa9x");
     assert_eq!(lines.position(0), Position { line: 1, column: 1 });
+    assert_eq!(lines.position(3), Position { line: 2, column: 1 });
     assert_eq!(lines.position(6), Position { line: 2, column: 4 });
     assert_eq!(lines.position(7), Position { line: 2, column: 5 });
 
-    let marked = LineStarts::new("\u{feff}ab".as_bytes());
+    let marked = LineStarts::new("\u{feff}ab\nc".as_bytes());
     assert_eq!(marked.position(3), Position { line: 1, column: 1 });
     assert_eq!(marked.position(4), Position { line: 1, column: 2 });
     assert_eq!(marked.position(0), Position { line: 1, column: 1 });
+    assert_eq!(marked.position(6), Position { line: 2, column: 1 });
+}
+
+#[test]
+fn a_location_escapes_control_characters_in_its_path() {
+    assert_eq!(Location::file("a\u{1b}b").to_string(), r"a\u{1b}b");
 }
 
 /// A problem at `path`, at line 1 column 1 when `positioned`, or about the whole file.
