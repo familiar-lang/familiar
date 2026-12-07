@@ -407,16 +407,7 @@ fn a_name_that_isnt_unicode_is_a_tool_error() {
 
     let before_listing = layout(&["a"], &[]);
     std::fs::create_dir(named(before_listing.path(), b"\xff")).unwrap();
-    let a = before_listing.path().join("a");
-    set_mode(&a, 0o000);
-    let listed = can_list(&a);
-    let found = error(&before_listing);
-    set_mode(&a, 0o755);
-    assert!(
-        !listed,
-        "the tests that take away read access can't run as root"
-    );
-    assert_eq!(found, message("\u{fffd}"));
+    assert_eq!(closed_read(&before_listing, &["a"]), message("\u{fffd}"));
 
     let skipped = project(&[("bad.fam", b"\xff")]);
     std::fs::create_dir(named(skipped.path(), b".\xff")).unwrap();
@@ -431,7 +422,12 @@ fn a_name_that_isnt_unicode_is_a_tool_error() {
 /// The tool error `read` gives on a project with `folders` and `files`, after taking away all access to each of `closed`.
 #[cfg(unix)]
 fn closed_error(folders: &[&str], files: &[&str], closed: &[&str]) -> Option<String> {
-    let dir = layout(folders, files);
+    closed_read(&layout(folders, files), closed)
+}
+
+/// The tool error `read` gives on the project `dir`, after taking away all access to each of `closed`.
+#[cfg(unix)]
+fn closed_read(dir: &TempDir, closed: &[&str]) -> Option<String> {
     let paths: Vec<_> = closed.iter().map(|path| dir.path().join(path)).collect();
     for path in &paths {
         set_mode(path, 0o000);
