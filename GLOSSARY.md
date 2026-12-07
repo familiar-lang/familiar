@@ -4,7 +4,7 @@ Familiar's own words, from `dev/design.md`, which owns their full meaning. Use t
 
 | Term | Meaning | Avoid |
 | --- | --- | --- |
-| problem | What `fam` reports about the code: a code, a place, a reason and fixes | error, diagnostic, warning (Familiar has no warnings) |
+| problem | What `fam` reports about the code: a code, a place, a title, a reason and fixes | error, diagnostic, warning (Familiar has no warnings) |
 | tool error | `fam` itself couldn't do what was asked, such as an unknown command. It exits 2 | problem, failure |
 | problem code | A problem's fixed id, as in `FAM0031` | error code |
 | lint | A problem about legal code that is likely a mistake. It fails `check` but lets `test` and `dev` run | warning |

@@ -2,16 +2,8 @@ use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::Path;
 
-use tempfile::TempDir;
-
 use super::{nearest, run};
-
-/// A temporary project folder.
-fn project() -> TempDir {
-    let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join("fam.project"), "language 0.1\n").unwrap();
-    dir
-}
+use crate::tests::project;
 
 /// Calls `run` and returns its exit code, stdout and stderr.
 fn call(args: &[OsString], cwd: &Path) -> (u8, String, String) {
@@ -79,7 +71,7 @@ fn nearest_measures_by_optimal_string_alignment() {
 
 #[test]
 fn a_failed_write_exits_2() {
-    let dir = project();
+    let dir = project(&[]);
     let args = [OsString::from("check")];
     let mut err = Vec::new();
     assert_eq!(run(&args, dir.path(), &mut Closed, &mut err), 2);
@@ -89,7 +81,7 @@ fn a_failed_write_exits_2() {
 
 #[test]
 fn a_failed_flush_exits_2() {
-    let dir = project();
+    let dir = project(&[]);
     let mut err = Vec::new();
     let code = run(
         &[OsString::from("check")],
@@ -125,7 +117,7 @@ fn an_argument_that_isnt_unicode_is_a_tool_error() {
 
 #[test]
 fn a_tool_error_escapes_control_characters() {
-    let dir = project();
+    let dir = project(&[]);
     let (code, _, err) = call(&[OsString::from("a\u{1b}b")], dir.path());
     assert_eq!(code, 2);
     assert!(err.contains(r"a\u{1b}b"));

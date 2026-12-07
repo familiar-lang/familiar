@@ -1,8 +1,8 @@
-use crate::common::{PROJECT_FILE, fam, project};
+use crate::common::{fam, project};
 
 #[test]
 fn check_in_a_project_folder_prints_no_problems_and_exits_0() {
-    let dir = project(&[PROJECT_FILE]);
+    let dir = project(&[]);
     let run = fam(dir.path(), &["check"]);
     assert_eq!((run.code, run.stderr.as_str()), (0, ""));
     insta::assert_snapshot!("check_clean", run.stdout);
@@ -10,7 +10,7 @@ fn check_in_a_project_folder_prints_no_problems_and_exits_0() {
 
 #[test]
 fn check_in_a_subfolder_finds_the_project_above() {
-    let dir = project(&[PROJECT_FILE, ("sub/notes.txt", b"notes\n")]);
+    let dir = project(&[("sub/notes.txt", b"notes\n")]);
     let run = fam(&dir.path().join("sub"), &["check"]);
     assert_eq!((run.code, run.stderr.as_str()), (0, ""));
     assert!(run.stdout.contains("no problems"));
@@ -50,7 +50,7 @@ fn check_in_a_deleted_folder_is_a_tool_error() {
 
 #[test]
 fn unknown_command_exits_2_and_names_the_nearest() {
-    let dir = project(&[PROJECT_FILE]);
+    let dir = project(&[]);
     let run = fam(dir.path(), &["chekc"]);
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
     insta::assert_snapshot!("unknown_command", run.stderr);
@@ -58,7 +58,7 @@ fn unknown_command_exits_2_and_names_the_nearest() {
 
 #[test]
 fn unknown_command_names_the_nearest_however_far() {
-    let dir = project(&[PROJECT_FILE]);
+    let dir = project(&[]);
     for word in ["frobnicate", "fmt", "build"] {
         let run = fam(dir.path(), &[word]);
         assert_eq!((run.code, run.stdout.as_str()), (2, ""));
@@ -69,7 +69,7 @@ fn unknown_command_names_the_nearest_however_far() {
 
 #[test]
 fn no_command_exits_2_and_names_the_commands() {
-    let dir = project(&[PROJECT_FILE]);
+    let dir = project(&[]);
     let run = fam(dir.path(), &[]);
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
     insta::assert_snapshot!("no_command", run.stderr);
@@ -96,7 +96,7 @@ fn check_takes_no_arguments() {
 
 #[test]
 fn fam_help_says_fam_takes_no_options() {
-    let dir = project(&[PROJECT_FILE]);
+    let dir = project(&[]);
     let run = fam(dir.path(), &["--help"]);
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
     insta::assert_snapshot!("fam_takes_no_options", run.stderr);
@@ -104,7 +104,7 @@ fn fam_help_says_fam_takes_no_options() {
 
 #[test]
 fn fam_takes_no_options_yet() {
-    let dir = project(&[PROJECT_FILE]);
+    let dir = project(&[]);
     for option in ["-h", "--version"] {
         let run = fam(dir.path(), &[option]);
         assert_eq!((run.code, run.stdout.as_str()), (2, ""));

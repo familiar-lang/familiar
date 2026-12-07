@@ -3,9 +3,6 @@ use std::process::Command;
 
 use tempfile::TempDir;
 
-/// A `fam.project` for the current language version.
-pub(crate) const PROJECT_FILE: (&str, &[u8]) = ("fam.project", b"language 0.1\n");
-
 /// What one run of `fam` gave.
 pub(crate) struct Run {
     pub(crate) code: i32,
@@ -13,10 +10,12 @@ pub(crate) struct Run {
     pub(crate) stderr: String,
 }
 
-/// A temporary project folder holding each file, given as a path with `/` and its bytes.
+/// A temporary project folder: `fam.project` for the current language version, then each file, given as a path with `/` and its bytes.
+/// A file named `fam.project` replaces the first.
 pub(crate) fn project(files: &[(&str, &[u8])]) -> TempDir {
     let dir = tempfile::tempdir().unwrap();
-    for (path, bytes) in files {
+    let first: (&str, &[u8]) = ("fam.project", b"language 0.1\n");
+    for (path, bytes) in std::iter::once(&first).chain(files) {
         let path = dir.path().join(path);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, bytes).unwrap();

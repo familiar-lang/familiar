@@ -4,6 +4,9 @@ mod cli;
 mod problems;
 mod project;
 
+#[cfg(test)]
+mod tests;
+
 use std::io;
 use std::process::ExitCode;
 

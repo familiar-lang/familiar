@@ -13,8 +13,8 @@ How Familiar's code is laid out.
 | Module | Owns |
 | --- | --- |
 | `cli` | The table of commands, reading the arguments, and running a command |
-| `project` | Finding the project, and the one place that lists a folder |
-| `problems` | Tool errors and their exit code, and escaping text for output |
+| `project` | Finding the project, reading `fam.project` and checking its `language` line, and the one place that lists a folder and the one that reads a file |
+| `problems` | The table of problem codes, problems and their locations, the report and its text, tool errors and their exit code, and escaping text for output |
 
 ## Calls run one way
 
@@ -22,6 +22,7 @@ How Familiar's code is laid out.
 - `project` reports through `problems`.
 - `problems` calls nothing.
 - `fam::run` calls `cli`, and `problems` only when it can't read the current folder.
+- These arrows bind product code. The problem code examples in `src/problems/tests/` run the whole check through `cli`.
 
 ## Tests
 

@@ -2,7 +2,7 @@ use std::ffi::{OsStr, OsString};
 use std::io::Write;
 use std::path::Path;
 
-use crate::problems::ToolError;
+use crate::problems::{Report, ToolError};
 use crate::project;
 
 #[cfg(test)]
@@ -19,7 +19,7 @@ const COMMANDS: [(&str, Command); 1] = [("check", Command::Check)];
 /// Runs the command in `args`, the arguments after the program name, from the folder `cwd`, and returns the exit code.
 pub(crate) fn run(args: &[OsString], cwd: &Path, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
     match dispatch(args, cwd, out) {
-        Ok(()) => 0,
+        Ok(code) => code,
         Err(error) => error.print(err),
     }
 }
@@ -37,7 +37,7 @@ fn nearest<'a>(word: &str, candidates: &[&'a str]) -> &'a str {
         .expect("callers pass at least one candidate")
 }
 
-fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<(), ToolError> {
+fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, ToolError> {
     let Some((first, rest)) = args.split_first() else {
         return Err(ToolError::new(format!(
             "no command given. Run `fam` with a command: {}.",
@@ -58,11 +58,11 @@ fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<(), To
         )));
     };
     match command {
-        Command::Check => check(rest, cwd, out),
+        Command::Check => run_check(rest, cwd, out),
     }
 }
 
-fn check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<(), ToolError> {
+fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, ToolError> {
     if let Some(arg) = args.first() {
         let word = unicode(arg)?;
         let what = if word.starts_with('-') {
@@ -74,16 +74,23 @@ fn check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<(), ToolE
             "`check` takes no {what}, but got `{word}`. Run `fam check` alone."
         )));
     }
-    if project::find(cwd)?.is_none() {
+    let Some(root) = project::find(cwd)? else {
         return Err(ToolError::new(
             "no `fam.project` in this folder or any above it. A project is the folder that holds `fam.project`. Run `fam check` inside one.",
         ));
-    }
-    out.write_all(b"no problems\n")
+    };
+    let report = check(&root)?;
+    out.write_all(report.text().as_bytes())
         .and_then(|()| out.flush())
         .map_err(|_| {
             ToolError::new("can't write to stdout. Check that it is open, then run `fam` again.")
-        })
+        })?;
+    Ok(report.exit_code())
+}
+
+/// Checks the project whose folder is `root`.
+pub(crate) fn check(root: &Path) -> Result<Report, ToolError> {
+    Ok(Report::new(project::read(root)?))
 }
 
 fn unicode(arg: &OsStr) -> Result<&str, ToolError> {

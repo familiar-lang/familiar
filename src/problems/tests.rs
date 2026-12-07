@@ -1,9 +1,140 @@
-use super::escape;
+use strum::IntoEnumIterator;
+
+use super::{Code, LineStarts, Location, Position, Problem, Report, block, escape};
+
+mod examples;
 
 #[test]
 fn escape_writes_control_characters_but_tab_as_unicode_escapes() {
     assert_eq!(
         escape("a\u{1b}\t\n\r\u{7f}\u{9b}é"),
         "a\\u{1b}\t\\u{a}\\u{d}\\u{7f}\\u{9b}é"
+    );
+}
+
+#[test]
+fn codes_print_as_fam_and_four_digits() {
+    assert_eq!(Code::NotUtf8.to_string(), "FAM0001");
+    assert_eq!(Code::UnhandledFailure.to_string(), "FAM0031");
+}
+
+#[test]
+fn every_code_has_a_distinct_lowercase_title() {
+    let titles: Vec<_> = Code::iter().map(Code::title).collect();
+    for (i, title) in titles.iter().enumerate() {
+        assert!(
+            title.starts_with(|c: char| c.is_ascii_lowercase()),
+            "{title:?} doesn't start with a lowercase letter"
+        );
+        assert!(!titles[..i].contains(title), "{title:?} is used twice");
+    }
+}
+
+#[test]
+fn positions_count_lines_and_utf8_columns_from_1() {
+    let lines = LineStarts::new(b"ab\nc\xc3\xa9x");
+    assert_eq!(lines.position(0), Position { line: 1, column: 1 });
+    assert_eq!(lines.position(6), Position { line: 2, column: 4 });
+    assert_eq!(lines.position(7), Position { line: 2, column: 5 });
+
+    let marked = LineStarts::new("\u{feff}ab".as_bytes());
+    assert_eq!(marked.position(3), Position { line: 1, column: 1 });
+    assert_eq!(marked.position(4), Position { line: 1, column: 2 });
+    assert_eq!(marked.position(0), Position { line: 1, column: 1 });
+}
+
+/// A problem at `path`, at line 1 column 1 when `positioned`, or about the whole file.
+fn problem(code: Code, path: &str, positioned: bool) -> Problem {
+    let location = if positioned {
+        Location::at(path, &LineStarts::new(b""), 0)
+    } else {
+        Location::file(path)
+    };
+    Problem::new(code, location, "the reason")
+}
+
+#[test]
+fn text_puts_the_location_at_column_48() {
+    let report = Report::new(vec![problem(Code::LanguageLine, "fam.project", true)]);
+    assert_eq!(
+        report.text(),
+        format!(
+            "FAM0002  language line{}fam.project:1\n         the reason\n\n1 problem\n",
+            " ".repeat(25)
+        )
+    );
+}
+
+#[test]
+fn a_whole_file_problem_prints_its_path_alone() {
+    let report = Report::new(vec![problem(Code::LanguageLine, "fam.project", false)]);
+    let text = report.text();
+    let head = text.lines().next().unwrap_or_default();
+    assert!(head.ends_with("  fam.project"), "{text:?}");
+}
+
+#[test]
+fn a_long_title_pushes_the_location_two_spaces_past_it() {
+    let title = "t".repeat(40);
+    let text = block("FAM0002", &title, &Location::file("fam.project"), "r");
+    assert_eq!(
+        text,
+        format!("FAM0002  {title}  fam.project\n         r\n\n")
+    );
+}
+
+#[test]
+fn summary_counts_problems() {
+    assert_eq!(Report::new(Vec::new()).text(), "no problems\n");
+    let two = Report::new(vec![
+        problem(Code::LanguageLine, "a", true),
+        problem(Code::LanguageLine, "b", true),
+    ]);
+    assert!(two.text().ends_with("\n\n2 problems\n"), "{}", two.text());
+}
+
+#[test]
+fn problems_sort_by_path_then_position_then_code() {
+    let at = |line, column| Some(Position { line, column });
+    let problems = [
+        ("b", at(1, 1), Code::LanguageLine),
+        ("a", at(2, 1), Code::LanguageLine),
+        ("a", at(1, 2), Code::LanguageLine),
+        ("a", at(1, 1), Code::LanguageLine),
+        ("a", at(1, 1), Code::NotUtf8),
+        ("a", None, Code::LanguageLine),
+        ("B", at(9, 9), Code::LanguageLine),
+    ];
+    let report = Report::new(
+        problems
+            .iter()
+            .map(|&(path, position, code)| {
+                let location = Location {
+                    path: path.to_owned(),
+                    position,
+                };
+                Problem::new(code, location, "")
+            })
+            .collect(),
+    );
+    let order: Vec<_> = report
+        .problems
+        .iter()
+        .map(|problem| {
+            let location = &problem.location;
+            (location.path.as_str(), location.position, problem.code)
+        })
+        .collect();
+    assert_eq!(
+        order,
+        [
+            ("B", at(9, 9), Code::LanguageLine),
+            ("a", None, Code::LanguageLine),
+            ("a", at(1, 1), Code::NotUtf8),
+            ("a", at(1, 1), Code::LanguageLine),
+            ("a", at(1, 2), Code::LanguageLine),
+            ("a", at(2, 1), Code::LanguageLine),
+            ("b", at(1, 1), Code::LanguageLine),
+        ]
     );
 }
