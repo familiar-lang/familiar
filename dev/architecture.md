@@ -13,7 +13,7 @@ How Familiar's code is laid out.
 | Module | Owns |
 | --- | --- |
 | `cli` | The table of commands, reading the arguments, and running a command |
-| `project` | Finding the project, reading `fam.project` and checking its `language` line, and the one place that lists a folder and the one that reads a file |
+| `project` | Finding the project, and reading `fam.project` and checking its `language` line. It holds the one function that lists a folder and the one that reads a file |
 | `problems` | The table of problem codes, problems and their locations, the report and its text, tool errors and their exit code, and escaping text for output |
 
 ## Calls run one way

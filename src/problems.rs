@@ -8,7 +8,15 @@ mod tests;
 const EXIT_CODE: u8 = 2;
 
 /// The bytes of a byte order mark at the start of a file.
-pub(crate) const BYTE_ORDER_MARK: &[u8] = b"\xEF\xBB\xBF";
+const BYTE_ORDER_MARK: &[u8] = b"\xEF\xBB\xBF";
+
+/// The offset where a file's text starts, after a leading byte order mark, and the text from there.
+pub(crate) fn after_byte_order_mark(bytes: &[u8]) -> (usize, &[u8]) {
+    match bytes.strip_prefix(BYTE_ORDER_MARK) {
+        Some(text) => (BYTE_ORDER_MARK.len(), text),
+        None => (0, bytes),
+    }
+}
 
 /// A problem code, the one table of them. The discriminant is the code's number, and a number is never reused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -64,11 +72,7 @@ impl LineStarts {
         reason = "an offset in a file held in memory is below `usize::MAX`"
     )]
     pub(crate) fn new(bytes: &[u8]) -> Self {
-        let first = if bytes.starts_with(BYTE_ORDER_MARK) {
-            BYTE_ORDER_MARK.len()
-        } else {
-            0
-        };
+        let (first, _) = after_byte_order_mark(bytes);
         let breaks = bytes
             .iter()
             .enumerate()

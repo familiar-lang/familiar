@@ -4,16 +4,15 @@ use tempfile::TempDir;
 
 use super::{check_project_file, find};
 use crate::problems::{Code, Position};
-use crate::tests::language_line;
+use crate::tests::{language_line, project};
 
-/// A temporary folder with each folder in `folders`, and each file in `files` holding the language line.
+/// A temporary project with each folder in `folders`, and each file in `files` holding the language line.
 fn layout(folders: &[&str], files: &[&str]) -> TempDir {
-    let dir = tempfile::tempdir().unwrap();
+    let line = format!("{}\n", language_line());
+    let files: Vec<(&str, &[u8])> = files.iter().map(|file| (*file, line.as_bytes())).collect();
+    let dir = project(&files);
     for folder in folders {
         std::fs::create_dir_all(dir.path().join(folder)).unwrap();
-    }
-    for file in files {
-        std::fs::write(dir.path().join(file), format!("{}\n", language_line())).unwrap();
     }
     dir
 }

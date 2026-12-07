@@ -129,7 +129,7 @@ fn every_code_has_its_examples_or_owes_them() {
             assert_ne!(
                 kind.of(code).is_some(),
                 is_owed,
-                "{code} needs exactly one of a {} and an owed line for it",
+                "{code} needs exactly one of its {} and an owed line for it",
                 kind.word()
             );
         }

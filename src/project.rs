@@ -3,7 +3,7 @@ use std::fs::FileType;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::problems::{BYTE_ORDER_MARK, Code, LineStarts, Location, Problem, ToolError};
+use crate::problems::{Code, LineStarts, Location, Problem, ToolError, after_byte_order_mark};
 
 #[cfg(test)]
 mod tests;
@@ -53,22 +53,16 @@ fn check_project_file(bytes: &[u8]) -> Vec<Problem> {
             "Files are UTF-8, and this byte isn't valid UTF-8.",
         )];
     }
-    let (start, text) = match bytes.strip_prefix(BYTE_ORDER_MARK) {
-        Some(rest) => (BYTE_ORDER_MARK.len(), rest),
-        None => (0, bytes),
-    };
-    let language_lines: Vec<_> = split(text, start, |&byte| byte == b'\n')
-        .into_iter()
-        .filter_map(|(offset, line)| {
-            let mut words = split(line, offset, u8::is_ascii_whitespace)
-                .into_iter()
-                .filter(|(_, word)| !word.is_empty());
+    let (start, text) = after_byte_order_mark(bytes);
+    let mut language_lines =
+        split(text, start, |&byte| byte == b'\n').filter_map(|(offset, line)| {
+            let mut words =
+                split(line, offset, u8::is_ascii_whitespace).filter(|(_, word)| !word.is_empty());
             match words.next() {
-                Some((offset, b"language")) => Some((offset, words.collect::<Vec<_>>())),
+                Some((offset, b"language")) => Some((offset, words)),
                 _ => None,
             }
-        })
-        .collect();
+        });
     let problem = |location| {
         Problem::new(
             Code::LanguageLine,
@@ -76,17 +70,17 @@ fn check_project_file(bytes: &[u8]) -> Vec<Problem> {
             format!("`fam.project` needs exactly one line `language {LANGUAGE_VERSION}`."),
         )
     };
-    let Some(((first, rest), others)) = language_lines.split_first() else {
+    let Some((first, mut words)) = language_lines.next() else {
         return vec![problem(Location::file(PROJECT_FILE))];
     };
-    let wrong = match rest.as_slice() {
-        [(_, version)] if *version == LANGUAGE_VERSION.as_bytes() => None,
-        [] => Some(*first),
-        [(second, _), ..] => Some(*second),
+    let wrong = match (words.next(), words.next()) {
+        (Some((_, version)), None) if version == LANGUAGE_VERSION.as_bytes() => None,
+        (None, _) => Some(first),
+        (Some((second, _)), _) => Some(second),
     };
     wrong
         .into_iter()
-        .chain(others.iter().map(|(offset, _)| *offset))
+        .chain(language_lines.map(|(offset, _)| offset))
         .map(|offset| problem(at(offset)))
         .collect()
 }
@@ -96,16 +90,16 @@ fn check_project_file(bytes: &[u8]) -> Vec<Problem> {
     clippy::arithmetic_side_effects,
     reason = "offsets in a file held in memory stay below `usize::MAX`"
 )]
-fn split(bytes: &[u8], start: usize, is_break: impl Fn(&u8) -> bool) -> Vec<(usize, &[u8])> {
-    let mut offset = start;
-    bytes
-        .split(is_break)
-        .map(|piece| {
-            let at = offset;
-            offset += piece.len() + 1;
-            (at, piece)
-        })
-        .collect()
+fn split(
+    bytes: &[u8],
+    start: usize,
+    is_break: impl Fn(&u8) -> bool,
+) -> impl Iterator<Item = (usize, &[u8])> {
+    bytes.split(is_break).scan(start, |offset, piece| {
+        let at = *offset;
+        *offset += piece.len() + 1;
+        Some((at, piece))
+    })
 }
 
 fn holds_project_file(dir: &Path) -> io::Result<bool> {
