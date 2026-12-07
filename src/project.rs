@@ -79,28 +79,28 @@ fn walk(root: &Path, entries: Entries, problems: &mut Vec<Problem>) -> Result<()
         path: root.to_path_buf(),
         relative: String::new(),
     };
-    let mut folders: Vec<Folder> = take(&project, entries, problems)?
-        .into_iter()
-        .rev()
-        .collect();
+    let mut folders = Vec::new();
+    take(&project, entries, problems, &mut folders)?;
     while let Some(folder) = folders.pop() {
         let entries =
             list(&folder.path).map_err(|_| cant("list", &format!("`{}`", folder.relative)))?;
         if holds(&entries) {
             continue;
         }
-        folders.extend(take(&folder, entries, problems)?.into_iter().rev());
+        take(&folder, entries, problems, &mut folders)?;
     }
     Ok(())
 }
 
 /// Takes each entry of `folder` in name order: adds each linked source's problem and each source's problems to `problems`,
-/// and returns the subfolders to walk, in name order. A skipped entry's name is never checked.
+/// and pushes the subfolders onto `folders`, the walk's stack, so that they pop in name order.
+/// A skipped entry's name is never checked.
 fn take(
     folder: &Folder,
     mut entries: Entries,
     problems: &mut Vec<Problem>,
-) -> Result<Vec<Folder>, ToolError> {
+    folders: &mut Vec<Folder>,
+) -> Result<(), ToolError> {
     entries.sort_by(|(a, _), (b, _)| a.cmp(b));
     let mut subfolders = Vec::new();
     for (name, kind) in entries {
@@ -127,7 +127,8 @@ fn take(
             }
         }
     }
-    Ok(subfolders)
+    folders.extend(subfolders.into_iter().rev());
+    Ok(())
 }
 
 /// A file named `name` is a source when its extension, as `Path::extension` gives it, is exactly `fam`.

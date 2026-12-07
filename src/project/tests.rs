@@ -290,6 +290,17 @@ fn the_walk_skips_the_root_build_folder_dot_names_and_nested_projects() {
     link_file(&root.join("gone"), &root.join(".gone"));
     link_file(&root.join("gone"), &root.join("linked/fam.project"));
     assert_eq!(walked(root), ["FAM0001 bad.fam"]);
+
+    let linked_build = project(&[("bad.fam", b"\xff")]);
+    let root = linked_build.path();
+    link_file(&root.join("gone"), &root.join("build"));
+    assert_eq!(walked(root), ["FAM0001 bad.fam"]);
+}
+
+#[test]
+fn a_folder_named_fam_project_doesnt_make_a_nested_project() {
+    let dir = project(&[("not_nested/fam.project/x.fam", b"\xff")]);
+    assert_eq!(walked(dir.path()), ["FAM0001 not_nested/fam.project/x.fam"]);
 }
 
 #[test]
@@ -394,6 +405,19 @@ fn a_name_that_isnt_unicode_is_a_tool_error() {
     link_file(&link.path().join("gone"), &named(link.path(), b"\xff"));
     assert_eq!(error(&link), message("\u{fffd}"));
 
+    let before_listing = layout(&["a"], &[]);
+    std::fs::create_dir(named(before_listing.path(), b"\xff")).unwrap();
+    let a = before_listing.path().join("a");
+    set_mode(&a, 0o000);
+    let listed = can_list(&a);
+    let found = error(&before_listing);
+    set_mode(&a, 0o755);
+    assert!(
+        !listed,
+        "the tests that take away read access can't run as root"
+    );
+    assert_eq!(found, message("\u{fffd}"));
+
     let skipped = project(&[("bad.fam", b"\xff")]);
     std::fs::create_dir(named(skipped.path(), b".\xff")).unwrap();
     std::fs::write(named(skipped.path(), b"\xff.txt"), b"").unwrap();
@@ -446,7 +470,7 @@ fn an_unreadable_folder_or_file_is_a_tool_error() {
 #[test]
 fn the_first_tool_error_in_name_order_stops_the_walk() {
     assert_eq!(
-        closed_error(&["a", "b"], &[], &["a", "b"]),
+        closed_error(&["b", "a", "c"], &[], &["b", "a", "c"]),
         Some(cant("list", "a"))
     );
     assert_eq!(
@@ -456,6 +480,14 @@ fn the_first_tool_error_in_name_order_stops_the_walk() {
     assert_eq!(
         closed_error(&["a/z", "b"], &[], &["a/z", "b"]),
         Some(cant("list", "a/z"))
+    );
+    assert_eq!(
+        closed_error(&["a/x", "a/y"], &[], &["a/x", "a/y"]),
+        Some(cant("list", "a/x"))
+    );
+    assert_eq!(
+        closed_error(&["a"], &[], &["fam.project", "a"]),
+        Some(cant("read", "fam.project"))
     );
 }
 

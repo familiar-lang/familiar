@@ -26,5 +26,6 @@ disallowed-methods = [
   { path = "std::path::Path::canonicalize", reason = "follows links" },
   { path = "std::path::Path::symlink_metadata", reason = "a link is judged by its name alone" },
   { path = "std::path::Path::read_link", reason = "a link is judged by its name alone" },
+  { path = "std::path::Path::is_symlink", reason = "a link is judged by its name alone" },
   { path = "std::process::exit", reason = "skips destructors and coverage data; return an `ExitCode`" },
 ]
