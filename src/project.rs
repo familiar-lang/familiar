@@ -16,11 +16,7 @@ const PROJECT_FILE: &str = "fam.project";
 /// The nearest folder at or above `start`, the folder `fam` runs in, that holds `fam.project`, or `None` up to the root.
 /// Fails when `start` can't be listed. A folder above it that can't be listed holds no `fam.project`.
 pub(crate) fn find(start: &Path) -> Result<Option<PathBuf>, ToolError> {
-    let held = holds_project_file(start).map_err(|_| {
-        ToolError::new(
-            "can't list the current folder. Check that you can read it, then run `fam` again.",
-        )
-    })?;
+    let held = holds_project_file(start).map_err(|_| cant("list", "the current folder"))?;
     if held {
         return Ok(Some(start.to_path_buf()));
     }
@@ -34,19 +30,11 @@ pub(crate) fn find(start: &Path) -> Result<Option<PathBuf>, ToolError> {
 /// Reads `fam.project` in `root`, the project folder, then every source below it, and returns their problems.
 /// Fails at the first folder or file that can't be listed or read, or name that isn't valid Unicode, in walk order.
 pub(crate) fn read(root: &Path) -> Result<Vec<Problem>, ToolError> {
-    let entries = list(root).map_err(|_| {
-        ToolError::new(
-            "can't list the project folder. Check that you can read it, then run `fam` again.",
-        )
-    })?;
+    let entries = list(root).map_err(|_| cant("list", "the project folder"))?;
     let kind = entries
         .iter()
         .find_map(|(name, kind)| (name == PROJECT_FILE).then_some(*kind));
-    let unreadable = || {
-        ToolError::new(
-            "can't read `fam.project`. Check that you can read it, then run `fam` again.",
-        )
-    };
+    let unreadable = || cant("read", "`fam.project`");
     let mut problems = match kind {
         Some(kind) if kind.is_symlink() => vec![linked_source(PROJECT_FILE)],
         Some(kind) if kind.is_file() => {
@@ -86,28 +74,19 @@ impl Folder {
 /// Adds the problems of every source below `root`, whose entries are `entries`, to `problems`.
 /// Each folder's files and links come before its subfolders, and each subfolder is walked whole before the next.
 /// The stack is explicit, so a deep tree can't overflow the native one.
-fn walk(
-    root: &Path,
-    entries: Vec<(OsString, FileType)>,
-    problems: &mut Vec<Problem>,
-) -> Result<(), ToolError> {
+fn walk(root: &Path, entries: Entries, problems: &mut Vec<Problem>) -> Result<(), ToolError> {
     let project = Folder {
         path: root.to_path_buf(),
         relative: String::new(),
     };
-    let mut folders = take(&project, entries, problems)?;
-    folders.reverse();
+    let mut folders: Vec<Folder> = take(&project, entries, problems)?
+        .into_iter()
+        .rev()
+        .collect();
     while let Some(folder) = folders.pop() {
-        let entries = list(&folder.path).map_err(|_| {
-            ToolError::new(format!(
-                "can't list `{}`. Check that you can read it, then run `fam` again.",
-                folder.relative
-            ))
-        })?;
-        if entries
-            .iter()
-            .any(|(name, kind)| is_project_file(name, *kind))
-        {
+        let entries =
+            list(&folder.path).map_err(|_| cant("list", &format!("`{}`", folder.relative)))?;
+        if holds(&entries) {
             continue;
         }
         folders.extend(take(&folder, entries, problems)?.into_iter().rev());
@@ -119,7 +98,7 @@ fn walk(
 /// and returns the subfolders to walk, in name order. A skipped entry's name is never checked.
 fn take(
     folder: &Folder,
-    mut entries: Vec<(OsString, FileType)>,
+    mut entries: Entries,
     problems: &mut Vec<Problem>,
 ) -> Result<Vec<Folder>, ToolError> {
     entries.sort_by(|(a, _), (b, _)| a.cmp(b));
@@ -141,11 +120,8 @@ fn take(
             });
         } else if kind.is_file() && is_source(&name) {
             let relative = folder.child(&name)?;
-            let bytes = read_file(&folder.path.join(&name)).map_err(|_| {
-                ToolError::new(format!(
-                    "can't read `{relative}`. Check that you can read it, then run `fam` again."
-                ))
-            })?;
+            let bytes = read_file(&folder.path.join(&name))
+                .map_err(|_| cant("read", &format!("`{relative}`")))?;
             if let Err(problem) = decode(&relative, &bytes) {
                 problems.push(problem);
             }
@@ -242,9 +218,14 @@ fn split(
 }
 
 fn holds_project_file(dir: &Path) -> io::Result<bool> {
-    Ok(list(dir)?
+    Ok(holds(&list(dir)?))
+}
+
+/// Whether a folder whose entries are `entries` holds `fam.project`.
+fn holds(entries: &Entries) -> bool {
+    entries
         .iter()
-        .any(|(name, kind)| is_project_file(name, *kind)))
+        .any(|(name, kind)| is_project_file(name, *kind))
 }
 
 /// A link counts without being followed, so a dangling one does too.
@@ -252,18 +233,28 @@ fn is_project_file(name: &OsStr, kind: FileType) -> bool {
     name == PROJECT_FILE && (kind.is_file() || kind.is_symlink())
 }
 
+/// A folder's entries, each a name and its kind.
+type Entries = Vec<(OsString, FileType)>;
+
 /// Each entry's name and kind, read without following links.
 #[expect(
     clippy::disallowed_methods,
     reason = "the one place that lists a folder, and it never follows a link"
 )]
-fn list(dir: &Path) -> io::Result<Vec<(OsString, FileType)>> {
+fn list(dir: &Path) -> io::Result<Entries> {
     std::fs::read_dir(dir)?
         .map(|entry| {
             let entry = entry?;
             Ok((entry.file_name(), entry.file_type()?))
         })
         .collect()
+}
+
+/// The tool error for a folder or file `fam` can't list or read. `what` names it as the message shows it.
+fn cant(verb: &str, what: &str) -> ToolError {
+    ToolError::new(format!(
+        "can't {verb} {what}. Check that you can read it, then run `fam` again."
+    ))
 }
 
 #[expect(clippy::disallowed_methods, reason = "the one place that reads a file")]
