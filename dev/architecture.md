@@ -12,9 +12,9 @@ How Familiar's code is laid out.
 
 | Module | Owns |
 | --- | --- |
-| `cli` | The table of commands, reading the arguments, and running a command |
+| `cli` | The table of commands and the table of `check`'s options, reading the arguments, and running a command |
 | `project` | Finding the project, reading `fam.project` and checking its `language` line, and walking the project to read every source. It judges a link by its name alone and never follows it. It holds the one function that lists a folder and the one that reads a file |
-| `problems` | The table of problem codes, problems and their locations, positions in a file and the byte order mark rule, the report and its text, tool errors and their exit code, and escaping text for output |
+| `problems` | The table of problem codes, problems and their locations, positions in a file and the byte order mark rule, the report with its text and its JSON, tool errors and their exit code, and escaping text for output. `schemas/check.schema.json` is generated from its report types |
 
 ## Calls run one way
 

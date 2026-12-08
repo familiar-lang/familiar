@@ -29,7 +29,8 @@ What `fam` prints for people and as `--json` is pinned by golden files, so a cha
 - insta turns CR LF into LF, drops leading blank lines and drops all trailing whitespace. So the runner in `tests/fam/common.rs` checks raw stdout and stderr itself: no CR, no leading blank line, and when not empty, one final LF with no whitespace before it.
 - A golden file changes only in the commit that changes the rule behind it, and the commit body says why.
 - Each problem code that `fam` reports has a golden in `tests/fam/check.rs`, which pins its title, its reason and the layout.
-- `--json` has a schema file in the repo, and the text for people is rendered from the same fields.
+- `--json` is rendered from the same fields as the text for people, and has a schema file in the repo: `schemas/check.schema.json` for `check`. `schemars` generates it from the report types, so their doc comments are its descriptions.
+- A unit test fails when the schema file differs from the generated schema, and prints the generated schema. Copy that into the file and read the diff in review, as for a golden. Another unit test validates real output against the file with `jsonschema`.
 - Bytes that git or an editor would normalize, such as CR LF, a byte order mark, tabs, a missing final newline or invalid UTF-8, are built in test code, never stored as fixture files.
 
 ## Determinism

@@ -1,11 +1,19 @@
-use std::fmt;
+use std::fmt::{self, Write as _};
 use std::io::Write;
+
+use serde::Serialize;
 
 #[cfg(test)]
 mod tests;
 
 /// The exit code of a tool error.
 const EXIT_CODE: u8 = 2;
+
+/// The version of the `--json` report format.
+const FORMAT_VERSION: u32 = 1;
+
+/// The unit a column counts, by LSP's name for it.
+const POSITION_ENCODING: &str = "utf-8";
 
 /// The bytes of a byte order mark at the start of a file.
 const BYTE_ORDER_MARK: &[u8] = b"\xEF\xBB\xBF";
@@ -55,10 +63,22 @@ impl fmt::Display for Code {
     }
 }
 
+/// The code as `Display` writes it, as in `FAM0031`.
+impl Serialize for Code {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
 /// A line and a column, each counted from 1. A column counts UTF-8 code units from the line's start.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 pub(crate) struct Position {
+    /// The line, counted from 1.
+    #[cfg_attr(test, schemars(range(min = 1)))]
     line: usize,
+    /// The column, counted from 1 in UTF-8 code units from the line's start.
+    #[cfg_attr(test, schemars(range(min = 1)))]
     column: usize,
 }
 
@@ -103,11 +123,18 @@ impl LineStarts {
     }
 }
 
-/// A path, relative to the project folder with `/`, and the position in it for a problem with a place in the file.
-/// Locations order by the path's bytes, then by position, a whole file first.
-#[derive(PartialEq, Eq, PartialOrd, Ord)]
+/// Where a problem is: a file, and a line and column in it unless the problem is about the whole file.
+#[derive(PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[cfg_attr(
+    test,
+    schemars(extend("dependentRequired" = {"line": ["column"], "column": ["line"]}))
+)]
 pub(crate) struct Location {
+    /// The file's path, relative to the project folder, with `/`.
+    #[cfg_attr(test, schemars(extend("sourceText" = true)))]
     path: String,
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
     position: Option<Position>,
 }
 
@@ -140,10 +167,17 @@ impl fmt::Display for Location {
     }
 }
 
-/// What `fam` reports about the code: a code, a location and a reason. The title comes from the code.
+/// What `fam` reports about the code.
+#[derive(Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 pub(crate) struct Problem {
+    /// The problem code, a fixed id such as `FAM0031`.
+    #[cfg_attr(test, schemars(with = "String", regex(pattern = r"^FAM[0-9]{4}$")))]
     code: Code,
+    /// A short phrase for the code, such as `language line`.
+    title: &'static str,
     location: Location,
+    /// Why this is a problem, in one line.
     reason: String,
 }
 
@@ -152,22 +186,37 @@ impl Problem {
     pub(crate) fn new(code: Code, location: Location, reason: impl Into<String>) -> Self {
         Self {
             code,
+            title: code.title(),
             location,
             reason: reason.into(),
         }
     }
 }
 
-/// The problems of one run, in order. Problem text renders from it.
+/// The problems one run of `fam check` found.
+#[derive(Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct Report {
+    /// The version of this format.
+    #[cfg_attr(test, schemars(extend("const" = FORMAT_VERSION)))]
+    format_version: u32,
+    /// The unit a column counts, by LSP's name for it.
+    #[cfg_attr(test, schemars(extend("const" = POSITION_ENCODING)))]
+    position_encoding: &'static str,
+    /// The problems, ordered by path, then line and column with a whole file first, then code.
     problems: Vec<Problem>,
 }
 
 impl Report {
-    /// Orders the problems by location, then by code.
+    /// Orders the problems by path, then by position with a whole file first, then by code.
     pub(crate) fn new(mut problems: Vec<Problem>) -> Self {
         problems.sort_by(|a, b| (&a.location, a.code).cmp(&(&b.location, b.code)));
-        Self { problems }
+        Self {
+            format_version: FORMAT_VERSION,
+            position_encoding: POSITION_ENCODING,
+            problems,
+        }
     }
 
     /// Each problem's block, then a count, or `no problems` when there are none.
@@ -178,7 +227,7 @@ impl Report {
             .map(|problem| {
                 block(
                     &problem.code.to_string(),
-                    problem.code.title(),
+                    problem.title,
                     &problem.location,
                     &problem.reason,
                 )
@@ -190,6 +239,29 @@ impl Report {
             count => format!("{count} problems"),
         };
         format!("{blocks}{count}\n")
+    }
+
+    /// The report as one line of JSON, with every control character escaped.
+    #[expect(
+        clippy::expect_used,
+        reason = "the report's types always serialize: their keys are strings, and they hold no floats and no maps"
+    )]
+    pub(crate) fn json(&self) -> String {
+        let json = serde_json::to_string(self).expect("the report's types always serialize");
+        // serde_json escapes the C0 controls but writes DEL and the C1 controls raw. Outside
+        // strings the output holds only JSON's own ASCII punctuation, letters and digits, so
+        // this rewrites only text inside strings.
+        let mut escaped = String::with_capacity(json.len());
+        for c in json.chars() {
+            if matches!(c, '\u{7f}'..='\u{9f}') {
+                // Writing to a `String` never fails.
+                let _ = write!(escaped, "\\u{:04x}", u32::from(c));
+            } else {
+                escaped.push(c);
+            }
+        }
+        escaped.push('\n');
+        escaped
     }
 
     /// 0 when there are no problems, and 1 when there are any.

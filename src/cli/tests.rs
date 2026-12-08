@@ -112,7 +112,7 @@ fn an_argument_that_isnt_unicode_is_a_tool_error() {
     ];
     let (code, _, err) = call(&args, dir.path());
     assert_eq!(code, 2);
-    assert!(err.contains("`check` takes no options"));
+    assert!(err.contains("isn't valid Unicode"));
 }
 
 #[test]

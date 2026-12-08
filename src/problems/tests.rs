@@ -1,8 +1,12 @@
+use serde_json::{Value, json};
 use strum::IntoEnumIterator;
 
 use super::{Code, LineStarts, Location, Position, Problem, Report, block, escape};
 
 mod examples;
+
+/// The schema of `fam check --json`, as committed.
+const SCHEMA_FILE: &str = include_str!("../../schemas/check.schema.json");
 
 impl Problem {
     pub(crate) fn code(&self) -> Code {
@@ -118,6 +122,79 @@ fn summary_counts_problems() {
         problem(Code::LanguageLine, "b", true),
     ]);
     assert!(two.text().ends_with("\n\n2 problems\n"), "{}", two.text());
+}
+
+#[test]
+fn json_escapes_esc_del_and_c1_in_a_path() {
+    let report = Report::new(vec![problem(
+        Code::NotUtf8,
+        "a\u{1b}\u{7f}\u{9b}é.fam",
+        true,
+    )]);
+    let json = report.json();
+    assert!(
+        json.contains(r#""path":"a\u001b\u007f\u009bé.fam""#),
+        "{json}"
+    );
+    assert!(!json.contains(['\u{1b}', '\u{7f}', '\u{9b}']), "{json}");
+}
+
+/// The schema the report types give, pretty-printed with a final LF.
+fn generated_schema() -> String {
+    let schema = schemars::schema_for!(Report);
+    format!("{}\n", serde_json::to_string_pretty(&schema).unwrap())
+}
+
+#[test]
+fn the_schema_file_matches_the_report() {
+    let generated = generated_schema();
+    assert!(
+        SCHEMA_FILE == generated,
+        "schemas/check.schema.json differs from the schema the report types give. Copy this into it:\n{generated}"
+    );
+}
+
+#[test]
+fn the_schema_fixes_the_version_the_unit_and_the_code_shape() {
+    let schema: Value = serde_json::from_str(&generated_schema()).unwrap();
+    let properties = &schema["properties"];
+    assert_eq!(properties["formatVersion"]["const"], 1);
+    assert_eq!(properties["positionEncoding"]["const"], "utf-8");
+    let problem = &schema["$defs"]["Problem"]["properties"];
+    assert_eq!(problem["code"]["pattern"], "^FAM[0-9]{4}$");
+    let location = &schema["$defs"]["Location"];
+    assert_eq!(location["properties"]["line"]["minimum"], 1);
+    assert_eq!(location["properties"]["column"]["minimum"], 1);
+    assert_eq!(
+        location["dependentRequired"],
+        json!({"line": ["column"], "column": ["line"]})
+    );
+    assert_eq!(location["properties"]["path"]["sourceText"], true);
+    let text = schema.to_string();
+    assert!(!text.contains("severity"), "{text}");
+    assert!(!text.contains("additionalProperties"), "{text}");
+}
+
+#[test]
+fn json_output_matches_the_schema() {
+    let schema: Value = serde_json::from_str(SCHEMA_FILE).unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    let parse = |json: &str| -> Value { serde_json::from_str(json).unwrap() };
+    let clean = Report::new(Vec::new()).json();
+    let positioned = Report::new(vec![problem(Code::NotUtf8, "a.fam", true)]).json();
+    let whole_file = Report::new(vec![problem(Code::LinkedSource, "a.fam", false)]).json();
+    for json in [&clean, &positioned, &whole_file] {
+        let instance = parse(json);
+        let result = validator.validate(&instance);
+        assert!(result.is_ok(), "{json}: {result:?}");
+    }
+
+    let mut with_fixes = parse(&positioned);
+    with_fixes["problems"][0]["fixes"] = json!([]);
+    assert!(validator.is_valid(&with_fixes), "{with_fixes}");
+
+    let version_2 = clean.replace(r#""formatVersion":1"#, r#""formatVersion":2"#);
+    assert!(!validator.is_valid(&parse(&version_2)), "{version_2}");
 }
 
 #[test]
