@@ -55,18 +55,13 @@ pub(super) fn lex(text: &str) -> Vec<Token> {
     Lexer::new(text).tokens()
 }
 
-/// The tokens of `text`, and how many bytes the searches for `*/` read.
-#[cfg(test)]
-pub(super) fn lex_counting(text: &str) -> (Vec<Token>, usize) {
-    let mut lexer = Lexer::new(text);
-    let tokens = lexer.tokens();
-    (tokens, lexer.examined)
-}
+/// A place in a text and the characters after it.
+type Cursor<'a> = Peekable<CharIndices<'a>>;
 
 /// One pass over a text, front to back.
 struct Lexer<'a> {
     text: &'a str,
-    chars: Peekable<CharIndices<'a>>,
+    chars: Cursor<'a>,
     /// Whether a search for `*/` has failed. No `*/` lies past it, so later searches are skipped, which keeps lexing linear.
     unclosed: bool,
     #[cfg(test)]
@@ -105,9 +100,10 @@ impl<'a> Lexer<'a> {
     }
 
     /// Takes the rest of the token that starts with `first` into `text`, and returns its kind.
+    /// A guard takes at most one character, since a guard that fails after taking one would lose it. A longer token looks ahead first, as `===` does.
     fn rest(&mut self, first: char, text: &mut String) -> TokenKind {
         match first {
-            ' ' | '\t' => {
+            c if is_space(c) => {
                 self.take_while(text, is_space);
                 TokenKind::Space
             }
@@ -125,7 +121,7 @@ impl<'a> Lexer<'a> {
                 TokenKind::SingleQuoted
             }
             '/' if self.take(text, '/') => {
-                self.take_line(text);
+                take_line(&mut self.chars, text);
                 TokenKind::Comment
             }
             '/' if self.take(text, '*') => {
@@ -138,7 +134,7 @@ impl<'a> Lexer<'a> {
             '}' => TokenKind::CloseBrace,
             '-' if self.take(text, '>') => TokenKind::Arrow,
             ';' => TokenKind::Semicolon,
-            '=' if self.ahead_is("==") => {
+            '=' if ahead_is(&self.chars, "==") => {
                 self.take(text, '=');
                 self.take(text, '=');
                 TokenKind::TripleEquals
@@ -166,30 +162,10 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    /// Takes characters into `text` up to the next line break or the end of the text.
-    fn take_line(&mut self, text: &mut String) {
-        while !self.at_line_break()
-            && let Some((_, c)) = self.chars.next()
-        {
-            text.push(c);
-        }
-    }
-
-    /// Whether the text ahead starts with `s`.
-    fn ahead_is(&self, s: &str) -> bool {
-        let mut ahead = self.chars.clone().map(|(_, c)| c);
-        s.chars().all(|c| ahead.next() == Some(c))
-    }
-
-    /// Whether a line break, LF or CR LF, comes next.
-    fn at_line_break(&self) -> bool {
-        self.ahead_is("\n") || self.ahead_is("\r\n")
-    }
-
     /// Takes a quoted text after its opening `quote`, up to its closing one or the end of its line, and returns whether it closed.
     /// A backslash takes the next character unless that starts a line break.
     fn quoted(&mut self, quote: char, text: &mut String) -> bool {
-        while !self.at_line_break()
+        while !at_line_break(&self.chars)
             && let Some((_, c)) = self.chars.next()
         {
             text.push(c);
@@ -197,7 +173,7 @@ impl<'a> Lexer<'a> {
                 return true;
             }
             if c == '\\'
-                && !self.at_line_break()
+                && !at_line_break(&self.chars)
                 && let Some((_, escaped)) = self.chars.next()
             {
                 text.push(escaped);
@@ -213,17 +189,11 @@ impl<'a> Lexer<'a> {
             return;
         }
         loop {
-            if self.at_line_break() {
-                if self.strong_line_follows() {
-                    return;
-                }
-                self.take(text, '\r');
-                self.take(text, '\n');
-            } else if let Some((_, c)) = self.chars.next() {
-                text.push(c);
-            } else {
+            take_line(&mut self.chars, text);
+            if !at_line_break(&self.chars) || self.strong_line_follows() {
                 return;
             }
+            take_line_break(&mut self.chars, text);
         }
     }
 
@@ -252,12 +222,11 @@ impl<'a> Lexer<'a> {
 
     /// Whether the line after the line break that comes next strongly starts a declaration.
     fn strong_line_follows(&self) -> bool {
-        let mut ahead = self.chars.clone().map(|(_, c)| c);
-        if ahead.next() == Some('\r') {
-            ahead.next();
-        }
-        let line: String = ahead.take_while(|&c| c != '\n').collect();
-        declaration_start(line.strip_suffix('\r').unwrap_or(&line)) == Start::Strong
+        let mut ahead = self.chars.clone();
+        take_line_break(&mut ahead, &mut String::new());
+        let mut line = String::new();
+        take_line(&mut ahead, &mut line);
+        declaration_start(&line) == Start::Strong
     }
 
     #[cfg(test)]
@@ -267,5 +236,43 @@ impl<'a> Lexer<'a> {
     )]
     fn count(&mut self, bytes: usize) {
         self.examined += bytes;
+    }
+}
+
+/// Whether the text at `cursor` starts with `s`.
+fn ahead_is(cursor: &Cursor, s: &str) -> bool {
+    let mut ahead = cursor.clone().map(|(_, c)| c);
+    s.chars().all(|c| ahead.next() == Some(c))
+}
+
+/// The line break, LF or CR LF, that comes next at `cursor`, if one does.
+fn line_break_at(cursor: &Cursor) -> Option<&'static str> {
+    ["\n", "\r\n"]
+        .into_iter()
+        .find(|line_break| ahead_is(cursor, line_break))
+}
+
+fn at_line_break(cursor: &Cursor) -> bool {
+    line_break_at(cursor).is_some()
+}
+
+/// Takes the line break that comes next at `cursor` into `text`, if one does.
+fn take_line_break(cursor: &mut Cursor, text: &mut String) {
+    if let Some(line_break) = line_break_at(cursor) {
+        text.extend(
+            cursor
+                .by_ref()
+                .take(line_break.chars().count())
+                .map(|(_, c)| c),
+        );
+    }
+}
+
+/// Takes characters at `cursor` into `text` up to the next line break or the end of the text.
+fn take_line(cursor: &mut Cursor, text: &mut String) {
+    while !at_line_break(cursor)
+        && let Some((_, c)) = cursor.next()
+    {
+        text.push(c);
     }
 }

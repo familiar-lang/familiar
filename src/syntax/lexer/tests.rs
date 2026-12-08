@@ -2,8 +2,15 @@ use super::TokenKind::{
     Arrow, BlockComment, ByteOrderMark, CloseBrace, CloseParen, Comment, Name, Newline, OpenBrace,
     OpenParen, Semicolon, SingleQuoted, Space, TripleEquals, UnclosedString, Unknown,
 };
-use super::{TokenKind, lex, lex_counting};
+use super::{Lexer, Token, TokenKind, lex};
 use crate::syntax::tests::INPUTS;
+
+/// The tokens of `text`, and how many bytes the searches for `*/` read.
+fn lex_counting(text: &str) -> (Vec<Token>, usize) {
+    let mut lexer = Lexer::new(text);
+    let tokens = lexer.tokens();
+    (tokens, lexer.examined)
+}
 
 /// Asserts that `text` lexes to `expected`, each token given as its kind and its text.
 fn assert_lexes(text: &str, expected: &[(TokenKind, &str)]) {
@@ -90,9 +97,13 @@ fn an_unclosed_block_comment_stops_before_a_declaration_line() {
 
 #[test]
 fn a_block_comment_closes_at_the_first_star_slash_after_its_start() {
-    assert_lexes("/*/", &[(BlockComment, "/*/")]);
+    assert_lexes("/*/ */x", &[(BlockComment, "/*/ */"), (Name, "x")]);
     assert_lexes("/**/", &[(BlockComment, "/**/")]);
     assert_lexes("/**/x", &[(BlockComment, "/**/"), (Name, "x")]);
+    assert_lexes(
+        "/* a /* b */x",
+        &[(BlockComment, "/* a /* b */"), (Name, "x")],
+    );
 }
 
 #[test]
@@ -140,6 +151,12 @@ fn a_string_closes_on_its_line() {
         &[(UnclosedString, "\"a\\"), (Newline, "\r\n"), (Name, "b")],
     );
     assert_lexes("'a\\'b'", &[(SingleQuoted, "'a\\'b'")]);
+    assert_lexes("\"it's\"", &[(TokenKind::String, "\"it's\"")]);
+    assert_lexes("'say \"hi\"'", &[(SingleQuoted, "'say \"hi\"'")]);
+    assert_lexes(
+        "\"\"\"",
+        &[(TokenKind::String, "\"\""), (UnclosedString, "\"")],
+    );
 }
 
 #[test]
@@ -158,17 +175,10 @@ fn a_byte_order_mark_is_a_token_only_at_the_start() {
 }
 
 #[test]
-fn block_comments_dont_nest_and_other_characters_are_one_unknown_each() {
-    assert_lexes(
-        "/* a /* b */x",
-        &[(BlockComment, "/* a /* b */"), (Name, "x")],
-    );
+fn names_and_punctuation_are_tokens_and_other_characters_are_one_unknown_each() {
     assert_lexes("a\rb", &[(Name, "a"), (Unknown, "\r"), (Name, "b")]);
     assert_lexes("_1", &[(Unknown, "_"), (Unknown, "1")]);
-    assert_lexes(
-        "\"\"\"",
-        &[(TokenKind::String, "\"\""), (UnclosedString, "\"")],
-    );
+    assert_lexes("aé1", &[(Name, "a"), (Unknown, "é"), (Unknown, "1")]);
     assert_lexes(
         "a1 {}-> - /",
         &[
