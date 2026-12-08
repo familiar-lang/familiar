@@ -100,7 +100,7 @@ impl<'a> Lexer<'a> {
     }
 
     /// Takes the rest of the token that starts with `first` into `text`, and returns its kind.
-    /// A guard takes at most one character, since a guard that fails after taking one would lose it. A longer token looks ahead first, as `===` does.
+    /// A guard takes at most one character, since a guard that fails after taking one leaves it in a token of another arm's kind. A longer token looks ahead first, as `===` does.
     fn rest(&mut self, first: char, text: &mut String) -> TokenKind {
         match first {
             c if is_space(c) => {
