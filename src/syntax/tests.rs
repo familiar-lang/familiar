@@ -1,11 +1,13 @@
+use std::ops::Range;
+
 use strum::IntoEnumIterator;
 
 use super::lexer::{TokenKind, lex};
-use super::{NodeKind, Start, declaration_start, parse};
+use super::{Node, NodeId, NodeKind, Start, Tree, declaration_start, parse};
+use crate::tests::HELLO;
 
-/// A description comment and one function that returns a string.
-const HELLO: &str =
-    "// Says hello.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
+/// The path every syntax test parses its text at.
+pub(super) const PATH: &str = "test.fam";
 
 /// Texts that a lexer or a parser could get wrong: line breaks, a byte order mark, open strings and comments, controls.
 pub(super) const INPUTS: [&str; 10] = [
@@ -87,12 +89,48 @@ fn parsing_any_prefix_never_fails_and_prints_back_exactly() {
         .chain([SAMPLE.len()])
         .map(|end| SAMPLE.get(..end).unwrap());
     for text in prefixes.chain(INPUTS) {
-        let tree = parse(text).tree;
+        let tree = parse(PATH, text).tree;
         tree.check_ranges();
         let root = tree.root();
         assert_eq!(tree.kind(root), NodeKind::File, "{text:?}");
-        assert!(tree.children(root).is_empty(), "{text:?}");
         assert_eq!(tree.text(), text);
         assert_eq!(tree.text_of(root), text);
     }
+}
+
+/// A tree of the tokens of `text` with `nodes`, the first one its root.
+fn hand_built(text: &str, nodes: Vec<Node>) -> Tree {
+    Tree {
+        tokens: lex(text),
+        nodes,
+    }
+}
+
+/// A node over the tokens in `tokens`, with the nodes at the indexes in `children`.
+fn node(kind: NodeKind, tokens: Range<usize>, children: &[usize]) -> Node {
+    Node {
+        kind,
+        tokens,
+        children: children.iter().copied().map(NodeId).collect(),
+    }
+}
+
+#[test]
+#[should_panic(expected = "isn't reached from the root")]
+fn check_ranges_fails_on_a_node_the_root_doesnt_reach() {
+    let nodes = vec![
+        node(NodeKind::File, 0..3, &[]),
+        node(NodeKind::Skipped, 0..3, &[]),
+    ];
+    hand_built("say hello", nodes).check_ranges();
+}
+
+#[test]
+#[should_panic(expected = "is reached twice from the root")]
+fn check_ranges_fails_on_a_child_listed_twice() {
+    let nodes = vec![
+        node(NodeKind::File, 0..3, &[1, 1]),
+        node(NodeKind::Skipped, 3..3, &[]),
+    ];
+    hand_built("say hello", nodes).check_ranges();
 }

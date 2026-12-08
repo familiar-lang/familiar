@@ -32,21 +32,7 @@ pub(super) enum TokenKind {
 
 /// A token: its kind, where it starts as a byte offset in the source, and its own text.
 pub(super) struct Token {
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "nothing in `fam` reads a token's kind yet, and the tests do"
-        )
-    )]
     pub(super) kind: TokenKind,
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "nothing in `fam` reads a token's start yet, and the tests do"
-        )
-    )]
     pub(super) start: usize,
     pub(super) text: String,
 }

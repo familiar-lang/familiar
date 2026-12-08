@@ -34,9 +34,10 @@ pub fn run() -> ExitCode {
 /// Only when the tree doesn't print back the text or `Tree::check_ranges` fails.
 #[cfg(fuzzing)]
 pub fn fuzz_source(bytes: &[u8]) {
-    let problems = match project::decode("fuzz.fam", bytes) {
+    let path = "fuzz.fam";
+    let problems = match project::decode(path, bytes) {
         Ok(text) => {
-            let parse = syntax::parse(text);
+            let parse = syntax::parse(path, text);
             assert_eq!(parse.tree.text(), text, "the tree prints back the text");
             parse.tree.check_ranges();
             parse.problems
