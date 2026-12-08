@@ -139,3 +139,32 @@ fn check_json_escapes_esc_in_a_path() {
     );
     assert!(!run.stdout.contains('\u{1b}'), "{}", run.stdout);
 }
+
+/// A source in the one layout. Its comment holds `é`, two bytes in UTF-8, so one cut falls inside a character.
+const HELLO: &str = "// Says hello from the café.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
+
+#[test]
+fn check_survives_truncated_and_odd_files() {
+    let mut files: Vec<(String, Vec<u8>)> = (0..=HELLO.len())
+        .map(|n| (format!("cut-{n:03}.fam"), HELLO.as_bytes()[..n].to_vec()))
+        .collect();
+    files.push((
+        "ascii.fam".to_owned(),
+        (0..=127u8).cycle().take(512).collect(),
+    ));
+    let files: Vec<(&str, &[u8])> = files
+        .iter()
+        .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+        .collect();
+    let dir = project(&files);
+    for args in [vec!["check"], vec!["check", "--json"]] {
+        let run = fam(dir.path(), &args);
+        assert!(
+            matches!(run.code, 0 | 1),
+            "{args:?} exit {}: {}",
+            run.code,
+            run.stderr
+        );
+        assert_eq!(run.stderr, "", "{args:?}");
+    }
+}

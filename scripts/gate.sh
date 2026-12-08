@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Verifies the tree: bash scripts/gate.sh
 #
-# Runs, in order: the format check, clippy with warnings as errors, the tests,
-# a search for the em dash in every file git tracks or doesn't ignore, and the
-# length limits on AGENTS.md and CLAUDE.md. A pass prints
-# "gate: green, <n> tests". A failure prints "gate: <check>" and exits 1, and
-# so does a test run where no test passed.
+# Runs, in order: the format check of the package and of the fuzz crate,
+# clippy with warnings as errors, clippy again on the library built with
+# `--cfg fuzzing`, the tests, a search for the em dash in every file git tracks
+# or doesn't ignore, and the length limits on AGENTS.md and CLAUDE.md. A pass
+# prints "gate: green, <n> tests". A failure prints "gate: <check>" and exits
+# 1, and so does a test run where no test passed.
 # Never skip or weaken a check to get green, and never report green from a run
 # you didn't see.
 set -euo pipefail
@@ -15,7 +16,10 @@ fail() { echo "gate: $*" >&2; exit 1; }
 cd "$(dirname "$0")/.."
 
 cargo fmt --all --check || fail "format"
+cargo fmt --manifest-path fuzz/Cargo.toml --check || fail "format"
 cargo clippy --locked --all-targets -- -D warnings || fail "clippy"
+# Flags after `--` reach only `fam`, so the dependencies aren't rebuilt for `cfg(fuzzing)`.
+cargo clippy --locked --lib -- --cfg fuzzing -D warnings || fail "clippy"
 
 # The copy for the count goes to a file. tee /dev/stderr would reopen stderr and truncate it when it is a file.
 log=$(mktemp)

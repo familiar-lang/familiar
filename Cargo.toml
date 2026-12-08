@@ -13,6 +13,7 @@ strsim = "0.11"
 [lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
 
 [lints.clippy]
 pedantic = { level = "warn", priority = -1 }

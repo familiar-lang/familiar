@@ -1,0 +1,26 @@
+[package]
+name = "fam-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+fam = { path = ".." }
+libfuzzer-sys = "0.4"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[[bin]]
+name = "parse"
+path = "fuzz_targets/parse.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
+members = ["."]

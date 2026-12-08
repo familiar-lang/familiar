@@ -178,7 +178,7 @@ fn linked_source(path: &str) -> Problem {
 }
 
 /// The text of the file at `path`, or the problem at its first byte that isn't valid UTF-8.
-fn decode<'a>(path: &str, bytes: &'a [u8]) -> Result<&'a str, Problem> {
+pub(crate) fn decode<'a>(path: &str, bytes: &'a [u8]) -> Result<&'a str, Problem> {
     std::str::from_utf8(bytes).map_err(|error| {
         Problem::new(
             Code::NotUtf8,
