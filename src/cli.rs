@@ -21,7 +21,7 @@ enum CheckOption {
     Json,
 }
 
-/// Every option of `check`, in the order messages name them.
+/// Every option of `check`.
 const CHECK_OPTIONS: [(&str, CheckOption); 1] = [("--json", CheckOption::Json)];
 
 /// Runs the command in `args`, the arguments after the program name, from the folder `cwd`, and returns the exit code.

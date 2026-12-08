@@ -132,10 +132,10 @@ impl LineStarts {
     schemars(extend("dependentRequired" = {"line": ["column"], "column": ["line"]}))
 )]
 pub(crate) struct Location {
-    /// The file's path, relative to the project folder, with `/`.
+    /// The file's path, relative to the project folder, with `/` between folders. It is project text and may hold control characters.
     #[cfg_attr(test, schemars(extend("sourceText" = true)))]
     path: String,
-    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    #[serde(flatten)]
     position: Option<Position>,
 }
 
@@ -178,7 +178,7 @@ pub(crate) struct Problem {
     /// A short phrase for the code, such as `language line`.
     title: &'static str,
     location: Location,
-    /// Why this is a problem, in one line.
+    /// Why this is a problem.
     reason: String,
 }
 
@@ -245,7 +245,7 @@ impl Report {
     /// The report as one line of JSON, with every control character escaped.
     #[expect(
         clippy::expect_used,
-        reason = "the report's types always serialize: their keys are strings, and they hold no floats and no maps"
+        reason = "no `Serialize` impl here fails, and every key is a field name"
     )]
     pub(crate) fn json(&self) -> String {
         let json = serde_json::to_string(self).expect("the report's types always serialize");

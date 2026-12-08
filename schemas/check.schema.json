@@ -47,7 +47,7 @@
           "minimum": 1
         },
         "path": {
-          "description": "The file's path, relative to the project folder, with `/`.",
+          "description": "The file's path, relative to the project folder, with `/` between folders. It is project text and may hold control characters.",
           "type": "string",
           "sourceText": true
         }
@@ -77,7 +77,7 @@
           "$ref": "#/$defs/Location"
         },
         "reason": {
-          "description": "Why this is a problem, in one line.",
+          "description": "Why this is a problem.",
           "type": "string"
         },
         "title": {

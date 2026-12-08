@@ -116,6 +116,24 @@ fn an_argument_that_isnt_unicode_is_a_tool_error() {
 }
 
 #[test]
+fn a_wrong_argument_before_one_that_isnt_unicode_is_the_error() {
+    let dir = project(&[]);
+    for (wrong, message) in [
+        ("--jsno", "unknown option `--jsno`"),
+        ("extra", "`check` takes no arguments"),
+    ] {
+        let args = [
+            OsString::from("check"),
+            OsString::from(wrong),
+            not_unicode(),
+        ];
+        let (code, out, err) = call(&args, dir.path());
+        assert_eq!((code, out.as_str()), (2, ""));
+        assert!(err.contains(message), "{err}");
+    }
+}
+
+#[test]
 fn a_tool_error_escapes_control_characters() {
     let dir = project(&[]);
     let (code, _, err) = call(&[OsString::from("a\u{1b}b")], dir.path());
