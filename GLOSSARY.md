@@ -7,6 +7,8 @@ Familiar's own words, from `dev/design.md`, which owns their full meaning. Use t
 | problem | What `fam` reports about the code: a code, a location, a title, a reason and fixes | error, diagnostic, warning (Familiar has no warnings) |
 | tool error | `fam` itself couldn't do what was asked, such as an unknown command. It exits 2 | problem, failure |
 | problem code | A problem's fixed id, as in `FAM0031` | error code |
+| source | A `.fam` file below the project that `fam check` reads | |
+| link | A symbolic link or junction. `fam` never follows one | symlink |
 | lint | A problem about legal code that is likely a mistake. It fails `check` but lets `test` and `dev` run | warning |
 | habit | A form brought from another language, reported with the Familiar form and a fix | anti-pattern |
 | safe fix | A fix `fam check --fix` applies, because calling code sees no change | auto-fix |

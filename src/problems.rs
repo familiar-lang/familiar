@@ -25,6 +25,7 @@ pub(crate) fn after_byte_order_mark(bytes: &[u8]) -> (usize, &[u8]) {
 pub(crate) enum Code {
     NotUtf8 = 1,
     LanguageLine = 2,
+    LinkedSource = 3,
     #[cfg_attr(
         not(test),
         expect(
@@ -41,6 +42,7 @@ impl Code {
         match self {
             Code::NotUtf8 => "not UTF-8",
             Code::LanguageLine => "language line",
+            Code::LinkedSource => "linked source",
             Code::UnhandledFailure => "unhandled failure",
         }
     }
