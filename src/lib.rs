@@ -3,6 +3,7 @@
 mod cli;
 mod problems;
 mod project;
+mod syntax;
 
 #[cfg(test)]
 mod tests;

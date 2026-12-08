@@ -3,7 +3,7 @@ use std::io::Write;
 use std::path::Path;
 
 use crate::problems::{Report, ToolError};
-use crate::project;
+use crate::{project, syntax};
 
 #[cfg(test)]
 mod tests;
@@ -116,7 +116,12 @@ fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, T
 
 /// Checks the project whose folder is `root`.
 pub(crate) fn check(root: &Path) -> Result<Report, ToolError> {
-    Ok(Report::new(project::read(root)?))
+    let project = project::read(root)?;
+    let mut problems = project.problems;
+    for source in &project.sources {
+        problems.extend(syntax::parse(&source.text).problems);
+    }
+    Ok(Report::new(problems))
 }
 
 fn unicode(arg: &OsStr) -> Result<&str, ToolError> {

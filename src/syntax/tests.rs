@@ -1,0 +1,70 @@
+use super::{NodeKind, Start, declaration_start, parse};
+
+/// The stage's `hello.fam`: a description comment and one function that returns a string.
+const HELLO: &str =
+    "// Says hello.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
+
+/// Texts that a lexer or a parser could get wrong: line breaks, a byte order mark, open strings and comments, controls.
+pub(super) const INPUTS: [&str; 10] = [
+    "",
+    HELLO,
+    "a\r\nb",
+    "\tx",
+    "\u{feff}// c",
+    "\"open",
+    "/* open",
+    "'it\\'s",
+    "\u{1b}é",
+    "a\u{feff}b",
+];
+
+/// A text that holds every kind of token, and `é`.
+const SAMPLE: &str = "\u{feff}// Says hello.\r\nfunction hello() -> String\n{\n\treturn \"Hello, é\";\n}\n/* a\n*/ x === 'c' _1\n\"open";
+
+#[test]
+fn declaration_start_reads_a_keyword_then_a_name_or_string() {
+    for (line, start) in [
+        ("function f()", Start::Strong),
+        ("  private function f", Start::Strong),
+        ("test \"a name\"", Start::Strong),
+        ("function \"open", Start::Strong),
+        ("export function f", Start::Strong),
+        ("export private function f", Start::Strong),
+        ("private export function f", Start::Strong),
+        ("\t export\tfunction \tf", Start::Strong),
+        ("function\"a\"", Start::Strong),
+        ("function (", Start::Keyword),
+        ("type", Start::Keyword),
+        ("function 'a'", Start::Keyword),
+        ("export function (", Start::Keyword),
+        ("function(x)", Start::Keyword),
+        ("function_f", Start::Keyword),
+        ("/* x */ function f", Start::None),
+        ("private x", Start::None),
+        ("export x", Start::None),
+        ("let x", Start::None),
+        ("// function f", Start::None),
+        ("functions f", Start::None),
+        ("exportfunction f", Start::None),
+        ("\u{feff}function f", Start::None),
+    ] {
+        assert_eq!(declaration_start(line), start, "{line:?}");
+    }
+}
+
+#[test]
+fn parsing_any_prefix_never_fails_and_prints_back_exactly() {
+    let prefixes = SAMPLE
+        .char_indices()
+        .map(|(end, _)| end)
+        .chain([SAMPLE.len()])
+        .map(|end| SAMPLE.get(..end).unwrap());
+    for text in prefixes.chain(INPUTS) {
+        let tree = parse(text).tree;
+        tree.check_ranges();
+        let root = tree.root();
+        assert_eq!(tree.kind(root), NodeKind::File, "{text:?}");
+        assert_eq!(tree.text(), text);
+        assert_eq!(tree.text_of(root), text);
+    }
+}

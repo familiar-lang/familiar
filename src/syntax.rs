@@ -1,0 +1,220 @@
+use std::ops::Range;
+
+use crate::problems::Problem;
+use lexer::{Token, continues_name, is_space, starts_name};
+
+mod lexer;
+#[cfg(test)]
+mod tests;
+
+/// The words that start a declaration, after an optional `export` and an optional `private`.
+pub(crate) const DECLARATION_KEYWORDS: [&str; 9] = [
+    "type", "data", "enum", "const", "external", "provide", "function", "api", "test",
+];
+
+/// How a line starts a declaration: not at all, with a keyword, or with a keyword and then a name or a string.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Start {
+    None,
+    Keyword,
+    Strong,
+}
+
+/// How `line`, a line's text without its line break, starts a declaration.
+/// After spaces and tabs, an optional `export` and an optional `private`, in either order and each followed by spaces or tabs, the next word must be a keyword.
+/// The start is strong when the next token after the keyword is a name or a string, closed or not.
+pub(crate) fn declaration_start(line: &str) -> Start {
+    let mut rest = line.trim_start_matches(is_space);
+    for (first, second) in [("export", "private"), ("private", "export")] {
+        if let Some(after) = after_prefix(rest, first) {
+            rest = after_prefix(after, second).unwrap_or(after);
+            break;
+        }
+    }
+    let Some(after) = DECLARATION_KEYWORDS
+        .iter()
+        .find_map(|keyword| after_word(rest, keyword))
+    else {
+        return Start::None;
+    };
+    let next = after.trim_start_matches(is_space);
+    if next.starts_with(starts_name) || next.starts_with('"') {
+        Start::Strong
+    } else {
+        Start::Keyword
+    }
+}
+
+/// The text after the word `word` and the spaces and tabs that must follow it, when `text` starts with them.
+fn after_prefix<'a>(text: &'a str, word: &str) -> Option<&'a str> {
+    let after = after_word(text, word)?.strip_prefix(is_space)?;
+    Some(after.trim_start_matches(is_space))
+}
+
+/// The text after `word`, when `text` starts with it and the word ends there, as a name would.
+fn after_word<'a>(text: &'a str, word: &str) -> Option<&'a str> {
+    text.strip_prefix(word)
+        .filter(|after| !after.starts_with(continues_name))
+}
+
+/// A source's syntax tree and its problems.
+pub(crate) struct Parse {
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "nothing in `fam` reads the tree yet, and the tests do"
+        )
+    )]
+    pub(crate) tree: Tree,
+    pub(crate) problems: Vec<Problem>,
+}
+
+/// Parses `text`, a source's whole text. Parsing never fails: any text gives a tree.
+pub(crate) fn parse(text: &str) -> Parse {
+    let tokens = lexer::lex(text);
+    let file = Node {
+        kind: NodeKind::File,
+        tokens: 0..tokens.len(),
+        children: Vec::new(),
+    };
+    Parse {
+        tree: Tree {
+            tokens,
+            nodes: vec![file],
+        },
+        problems: Vec::new(),
+    }
+}
+
+/// A source's syntax tree, which keeps every character. Its tokens and nodes are flat lists, so nothing recurses over it.
+pub(crate) struct Tree {
+    tokens: Vec<Token>,
+    nodes: Vec<Node>,
+}
+
+/// A node of a tree, made only by the tree that holds it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct NodeId(usize);
+
+/// What a node is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum NodeKind {
+    File,
+}
+
+struct Node {
+    kind: NodeKind,
+    /// The node's tokens, as a range of the tree's token list.
+    tokens: Range<usize>,
+    children: Vec<NodeId>,
+}
+
+impl Tree {
+    /// The `File` node, which holds every token.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "nothing in `fam` reads the tree yet, and the tests do"
+        )
+    )]
+    #[expect(
+        clippy::unused_self,
+        reason = "the root is always the first node, and callers still ask the tree for it"
+    )]
+    pub(crate) fn root(&self) -> NodeId {
+        NodeId(0)
+    }
+
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "nothing in `fam` reads the tree yet, and the tests do"
+        )
+    )]
+    pub(crate) fn kind(&self, id: NodeId) -> NodeKind {
+        self.node(id).kind
+    }
+
+    /// The node's children, in order.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "nothing in `fam` reads the tree yet, and the tests do"
+        )
+    )]
+    pub(crate) fn children(&self, id: NodeId) -> &[NodeId] {
+        &self.node(id).children
+    }
+
+    /// The text of the node's tokens.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "nothing in `fam` reads the tree yet, and the tests do"
+        )
+    )]
+    pub(crate) fn text_of(&self, id: NodeId) -> String {
+        let range = &self.node(id).tokens;
+        self.tokens
+            .iter()
+            .skip(range.start)
+            .take(range.len())
+            .map(|token| token.text.as_str())
+            .collect()
+    }
+
+    /// The text of every token, which is the source's text.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "nothing in `fam` reads the tree yet, and the tests do"
+        )
+    )]
+    pub(crate) fn text(&self) -> String {
+        self.tokens
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect()
+    }
+
+    #[expect(
+        clippy::expect_used,
+        reason = "a `NodeId` is made only by the tree that holds its node"
+    )]
+    fn node(&self, id: NodeId) -> &Node {
+        self.nodes
+            .get(id.0)
+            .expect("a `NodeId` is made only by the tree that holds its node")
+    }
+
+    /// Asserts that the root covers every token, and that each node's children lie inside it, in order, without overlap.
+    #[cfg(test)]
+    pub(crate) fn check_ranges(&self) {
+        let root = self.root();
+        assert_eq!(
+            self.node(root).tokens,
+            0..self.tokens.len(),
+            "the root covers every token"
+        );
+        let mut stack = vec![root];
+        while let Some(id) = stack.pop() {
+            let outer = &self.node(id).tokens;
+            let mut end = outer.start;
+            for &child in self.children(id) {
+                let inner = &self.node(child).tokens;
+                assert!(
+                    end <= inner.start && inner.start <= inner.end && inner.end <= outer.end,
+                    "{child:?} at {inner:?} isn't inside {id:?} at {outer:?} after {end}"
+                );
+                end = inner.end;
+                stack.push(child);
+            }
+        }
+    }
+}

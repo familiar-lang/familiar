@@ -27,23 +27,46 @@ pub(crate) fn find(start: &Path) -> Result<Option<PathBuf>, ToolError> {
         .map(Path::to_path_buf))
 }
 
-/// Reads `fam.project` in `root`, the project folder, then every source below it, and returns their problems.
+/// What reading a project found: each source that is UTF-8, in walk order, and the problems.
+pub(crate) struct Project {
+    pub(crate) sources: Vec<Source>,
+    pub(crate) problems: Vec<Problem>,
+}
+
+/// A source's path, relative to the project folder with `/`, and its text.
+pub(crate) struct Source {
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "nothing in `fam` reads a source's path yet, and the tests do"
+        )
+    )]
+    pub(crate) path: String,
+    pub(crate) text: String,
+}
+
+/// Reads `fam.project` in `root`, the project folder, then every source below it.
 /// Fails at the first folder or file that can't be listed or read, or name that isn't valid Unicode, in walk order.
-pub(crate) fn read(root: &Path) -> Result<Vec<Problem>, ToolError> {
+pub(crate) fn read(root: &Path) -> Result<Project, ToolError> {
     let entries = list(root).map_err(|_| cant("list", "the project folder"))?;
     let kind = entries
         .iter()
         .find_map(|(name, kind)| (name == PROJECT_FILE).then_some(*kind));
     let unreadable = || cant("read", "`fam.project`");
-    let mut problems = match kind {
+    let problems = match kind {
         Some(kind) if kind.is_symlink() => vec![linked_source(PROJECT_FILE)],
         Some(kind) if kind.is_file() => {
             check_project_file(&read_file(&root.join(PROJECT_FILE)).map_err(|_| unreadable())?)
         }
         _ => return Err(unreadable()),
     };
-    walk(root, entries, &mut problems)?;
-    Ok(problems)
+    let mut project = Project {
+        sources: Vec::new(),
+        problems,
+    };
+    walk(root, entries, &mut project)?;
+    Ok(project)
 }
 
 /// A folder the walk takes: where it is, and its path relative to the project with `/`, empty for the project folder.
@@ -71,34 +94,34 @@ impl Folder {
     }
 }
 
-/// Adds the problems of every source below `root`, whose entries are `entries`, to `problems`.
+/// Adds every source below `root`, whose entries are `entries`, and their problems to `project`.
 /// Each folder's files and links come before its subfolders, and each subfolder is walked whole before the next.
 /// The stack is explicit, so a deep tree can't overflow the native one.
-fn walk(root: &Path, entries: Entries, problems: &mut Vec<Problem>) -> Result<(), ToolError> {
-    let project = Folder {
+fn walk(root: &Path, entries: Entries, project: &mut Project) -> Result<(), ToolError> {
+    let top = Folder {
         path: root.to_path_buf(),
         relative: String::new(),
     };
     let mut folders = Vec::new();
-    take(&project, entries, problems, &mut folders)?;
+    take(&top, entries, project, &mut folders)?;
     while let Some(folder) = folders.pop() {
         let entries =
             list(&folder.path).map_err(|_| cant("list", &format!("`{}`", folder.relative)))?;
         if holds_project_file(&entries) {
             continue;
         }
-        take(&folder, entries, problems, &mut folders)?;
+        take(&folder, entries, project, &mut folders)?;
     }
     Ok(())
 }
 
-/// Takes each entry of `folder` in name order: adds each linked source's problem and each source's problems to `problems`,
+/// Takes each entry of `folder` in name order: adds each linked source's problem, and each source or its problem, to `project`,
 /// and pushes the subfolders onto `folders`, the walk's stack, so that they pop in name order.
 /// A skipped entry's name is never checked.
 fn take(
     folder: &Folder,
     mut entries: Entries,
-    problems: &mut Vec<Problem>,
+    project: &mut Project,
     folders: &mut Vec<Folder>,
 ) -> Result<(), ToolError> {
     entries.sort_by(|(a, _), (b, _)| a.cmp(b));
@@ -111,7 +134,7 @@ fn take(
         }
         if kind.is_symlink() {
             if is_linked_source(&name) {
-                problems.push(linked_source(&folder.child(&name)?));
+                project.problems.push(linked_source(&folder.child(&name)?));
             }
         } else if kind.is_dir() {
             subfolders.push(Folder {
@@ -122,8 +145,12 @@ fn take(
             let relative = folder.child(&name)?;
             let bytes = read_file(&folder.path.join(&name))
                 .map_err(|_| cant("read", &format!("`{relative}`")))?;
-            if let Err(problem) = decode(&relative, &bytes) {
-                problems.push(problem);
+            match decode(&relative, &bytes) {
+                Ok(text) => project.sources.push(Source {
+                    path: relative,
+                    text: text.to_owned(),
+                }),
+                Err(problem) => project.problems.push(problem),
             }
         }
     }

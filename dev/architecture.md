@@ -13,13 +13,14 @@ How Familiar's code is laid out.
 | Module | Owns |
 | --- | --- |
 | `cli` | The table of commands and the table of `check`'s options, reading the arguments, and running a command |
-| `project` | Finding the project, reading `fam.project` and checking its `language` line, and walking the project to read every source. It judges a link by its name alone and never follows it. It holds the one function that lists a folder and the one that reads a file |
+| `project` | Finding the project, reading `fam.project` and checking its `language` line, and walking the project to read every source and keep its text. It judges a link by its name alone and never follows it. It holds the one function that lists a folder and the one that reads a file |
+| `syntax` | Parsing a source into its syntax tree, a flat list of tokens and one of nodes, and the tree's readers. The one function that says where a line starts a declaration, and the declaration keywords. Its lexer is a private submodule, `src/syntax/lexer.rs` |
 | `problems` | The table of problem codes, problems and their locations, positions in a file and the byte order mark rule, the report with its text and its JSON, tool errors and their exit code, and escaping text for output. `schemas/check.schema.json` is generated from its report types |
 
 ## Calls run one way
 
-- `cli` calls `project` and `problems`.
-- `project` reports through `problems`.
+- `cli` calls `project`, `syntax` and `problems`.
+- `project` and `syntax` report through `problems`.
 - `problems` calls nothing.
 - `fam::run` calls `cli`, and `problems` only when it can't read the current folder.
 - These arrows bind product code. The problem code examples in `src/problems/tests/` run the whole check through `cli`.
