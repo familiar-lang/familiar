@@ -216,6 +216,7 @@ fn a_project_file_that_isnt_utf8_is_one_problem_at_its_first_bad_byte() {
 fn walked(root: &Path) -> Vec<String> {
     let mut found: Vec<_> = read(root)
         .unwrap()
+        .problems
         .iter()
         .map(|problem| (problem.path().to_owned(), problem.code()))
         .collect();
@@ -350,12 +351,34 @@ fn a_linked_project_file_is_one_problem_and_isnt_read() {
 #[test]
 fn a_source_that_isnt_utf8_is_a_problem_at_its_first_bad_byte() {
     let dir = project(&[("sub/a.fam", b"// caf\xc3\xa9\n\xff")]);
-    let problems = read(dir.path()).unwrap();
+    let problems = read(dir.path()).unwrap().problems;
     let found: Vec<_> = problems
         .iter()
         .map(|problem| (problem.code(), problem.path(), problem.position()))
         .collect();
     assert_eq!(found, [(Code::NotUtf8, "sub/a.fam", Some(at(2, 1)))]);
+}
+
+#[test]
+fn reading_gives_each_utf8_source_in_walk_order() {
+    let dir = project(&[
+        ("b.fam", b"// b\n"),
+        ("a/x.fam", b"// x\r\n"),
+        ("a/bad.fam", b"\xff"),
+    ]);
+    let project = read(dir.path()).unwrap();
+    let sources: Vec<_> = project
+        .sources
+        .iter()
+        .map(|source| (source.path.as_str(), source.text.as_str()))
+        .collect();
+    assert_eq!(sources, [("b.fam", "// b\n"), ("a/x.fam", "// x\r\n")]);
+    let problems: Vec<_> = project
+        .problems
+        .iter()
+        .map(|problem| (problem.code(), problem.path()))
+        .collect();
+    assert_eq!(problems, [(Code::NotUtf8, "a/bad.fam")]);
 }
 
 #[cfg(unix)]
