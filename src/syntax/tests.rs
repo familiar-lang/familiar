@@ -1,6 +1,6 @@
 use super::{NodeKind, Start, declaration_start, parse};
 
-/// The stage's `hello.fam`: a description comment and one function that returns a string.
+/// A description comment and one function that returns a string.
 const HELLO: &str =
     "// Says hello.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
 

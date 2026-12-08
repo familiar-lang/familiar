@@ -1,7 +1,7 @@
 use std::iter::Peekable;
 use std::str::CharIndices;
 
-use super::{Start, declaration_start};
+use super::{Start, continues_name, declaration_start, is_space, starts_name};
 use crate::problems::after_byte_order_mark;
 
 #[cfg(test)]
@@ -48,21 +48,6 @@ pub(super) struct Token {
     )]
     pub(super) start: usize,
     pub(super) text: String,
-}
-
-/// A space or a tab.
-pub(super) fn is_space(c: char) -> bool {
-    c == ' ' || c == '\t'
-}
-
-/// A name starts with an ASCII letter.
-pub(super) fn starts_name(c: char) -> bool {
-    c.is_ascii_alphabetic()
-}
-
-/// A name goes on with ASCII letters and digits.
-pub(super) fn continues_name(c: char) -> bool {
-    c.is_ascii_alphanumeric()
 }
 
 /// The tokens of `text`, whose texts join to `text`.

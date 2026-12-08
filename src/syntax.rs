@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use crate::problems::Problem;
-use lexer::{Token, continues_name, is_space, starts_name};
+use lexer::Token;
 
 mod lexer;
 #[cfg(test)]
@@ -55,6 +55,21 @@ fn after_prefix<'a>(text: &'a str, word: &str) -> Option<&'a str> {
 fn after_word<'a>(text: &'a str, word: &str) -> Option<&'a str> {
     text.strip_prefix(word)
         .filter(|after| !after.starts_with(continues_name))
+}
+
+/// A space or a tab.
+fn is_space(c: char) -> bool {
+    c == ' ' || c == '\t'
+}
+
+/// A name starts with an ASCII letter.
+fn starts_name(c: char) -> bool {
+    c.is_ascii_alphabetic()
+}
+
+/// A name goes on with ASCII letters and digits.
+fn continues_name(c: char) -> bool {
+    c.is_ascii_alphanumeric()
 }
 
 /// A source's syntax tree and its problems.
@@ -160,12 +175,7 @@ impl Tree {
     )]
     pub(crate) fn text_of(&self, id: NodeId) -> String {
         let range = &self.node(id).tokens;
-        self.tokens
-            .iter()
-            .skip(range.start)
-            .take(range.len())
-            .map(|token| token.text.as_str())
-            .collect()
+        join(self.tokens.iter().skip(range.start).take(range.len()))
     }
 
     /// The text of every token, which is the source's text.
@@ -177,10 +187,7 @@ impl Tree {
         )
     )]
     pub(crate) fn text(&self) -> String {
-        self.tokens
-            .iter()
-            .map(|token| token.text.as_str())
-            .collect()
+        join(self.tokens.iter())
     }
 
     #[expect(
@@ -217,4 +224,9 @@ impl Tree {
             }
         }
     }
+}
+
+/// The texts of `tokens`, joined.
+fn join<'a>(tokens: impl Iterator<Item = &'a Token>) -> String {
+    tokens.map(|token| token.text.as_str()).collect()
 }
