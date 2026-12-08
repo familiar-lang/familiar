@@ -3,11 +3,7 @@ use tempfile::TempDir;
 
 use crate::cli;
 use crate::problems::Code;
-use crate::tests::{language_line, link_file, project};
-
-/// A source in the one layout: a description comment and one function.
-const HELLO: &str =
-    "// Says hello.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
+use crate::tests::{HELLO, language_line, link_file, project};
 
 /// A stage, as its major and minor numbers.
 type Stage = (u32, u32);

@@ -89,8 +89,7 @@ pub(crate) struct Parse {
 /// Parses `text`, the whole text of the source at `path`. Parsing never fails: any text gives a tree.
 pub(crate) fn parse(path: &str, text: &str) -> Parse {
     let lines = LineStarts::new(text.as_bytes());
-    let (tree, problems) = parser::parse_file(path, &lines, lexer::lex(text));
-    Parse { tree, problems }
+    parser::parse_file(path, &lines, lexer::lex(text))
 }
 
 /// A source's syntax tree, which keeps every character. Its tokens and nodes are flat lists, so nothing recurses over it.
@@ -121,6 +120,19 @@ struct Node {
 }
 
 impl Tree {
+    /// A tree of `tokens` whose `File` node holds every token and has the nodes of `top_level` as its children, in order.
+    fn new(tokens: Vec<Token>, top_level: Vec<Node>) -> Self {
+        let file = Node {
+            kind: NodeKind::File,
+            tokens: 0..tokens.len(),
+            children: (1..=top_level.len()).map(NodeId).collect(),
+        };
+        Self {
+            tokens,
+            nodes: std::iter::once(file).chain(top_level).collect(),
+        }
+    }
+
     /// The `File` node, which holds every token.
     #[cfg_attr(
         not(any(test, fuzzing)),

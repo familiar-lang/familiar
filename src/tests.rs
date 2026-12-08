@@ -4,6 +4,10 @@ use tempfile::TempDir;
 
 use crate::project::LANGUAGE_VERSION;
 
+/// A source in the one layout: a description comment and one function that returns a string.
+pub(crate) const HELLO: &str =
+    "// Says hello.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
+
 /// The `language` line for the version `fam` reads, without its line break.
 pub(crate) fn language_line() -> String {
     format!("language {LANGUAGE_VERSION}")

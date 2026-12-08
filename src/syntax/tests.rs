@@ -4,13 +4,10 @@ use strum::IntoEnumIterator;
 
 use super::lexer::{TokenKind, lex};
 use super::{Node, NodeId, NodeKind, Start, Tree, declaration_start, parse};
+use crate::tests::HELLO;
 
 /// The path every syntax test parses its text at.
 pub(super) const PATH: &str = "test.fam";
-
-/// A description comment and one function that returns a string.
-const HELLO: &str =
-    "// Says hello.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
 
 /// Texts that a lexer or a parser could get wrong: line breaks, a byte order mark, open strings and comments, controls.
 pub(super) const INPUTS: [&str; 10] = [
