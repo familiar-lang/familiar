@@ -3,9 +3,10 @@ use crate::problems::{Code, Position, Problem};
 use crate::syntax::NodeKind::{self, Skipped};
 use crate::syntax::parse;
 use crate::syntax::tests::PATH;
+use crate::tests::HELLO;
 
-/// A function in the one layout.
-const HELLO: &str = "function hello() -> String\n{\n    return \"Hello, world!\"\n}";
+/// The `hello` function in the one layout, without its description comment or final line break.
+const FUNCTION: &str = "function hello() -> String\n{\n    return \"Hello, world!\"\n}";
 
 /// The root's children after parsing `text`, each as its kind and its text, and the problems.
 /// It also checks the tree's ranges, and that the tree prints back `text`.
@@ -42,13 +43,13 @@ fn any_not_a_declaration(problems: &[Problem]) -> bool {
 
 #[test]
 fn a_top_level_line_that_isnt_a_declaration_is_one_problem() {
-    let (children, problems) = parsed(&format!("say hello\n\n// Says hello.\n{HELLO}\n"));
+    let (children, problems) = parsed(&format!("say hello\n\n{HELLO}"));
     assert_eq!(found(&problems), [(NotADeclaration, at(1, 1))]);
     assert_eq!(problems[0].path(), PATH);
     assert_eq!(children.len(), 2, "{children:?}");
     assert_eq!(children[0], (Skipped, "say hello".to_owned()));
     assert_ne!(children[1].0, Skipped);
-    assert_eq!(children[1].1, format!("// Says hello.\n{HELLO}"));
+    assert_eq!(children[1].1, format!("// Says hello.\n{FUNCTION}"));
 }
 
 #[test]
@@ -154,16 +155,53 @@ fn a_declaration_holds_the_blank_lines_in_its_body() {
 
 #[test]
 fn comments_directly_above_a_declaration_belong_to_it() {
-    let (children, _) = parsed(&format!("say hello\n// Says hello.\n{HELLO}\n"));
+    let (children, _) = parsed(&format!("say hello\n{HELLO}"));
     assert_eq!(children.len(), 2, "{children:?}");
     assert_eq!(children[0], (Skipped, "say hello".to_owned()));
     assert_ne!(children[1].0, Skipped);
-    assert_eq!(children[1].1, format!("// Says hello.\n{HELLO}"));
+    assert_eq!(children[1].1, format!("// Says hello.\n{FUNCTION}"));
 
-    let (children, _) = parsed(&format!("// Not its own.\n\n// Says hello.\n{HELLO}\n"));
+    let (children, _) = parsed(&format!("// Not its own.\n\n{HELLO}"));
     assert_eq!(children.len(), 1, "{children:?}");
     assert_ne!(children[0].0, Skipped);
-    assert_eq!(children[0].1, format!("// Says hello.\n{HELLO}"));
+    assert_eq!(children[0].1, format!("// Says hello.\n{FUNCTION}"));
+
+    let (children, _) = parsed(&format!("// one\n// two\n{FUNCTION}\n"));
+    assert_eq!(children.len(), 1, "{children:?}");
+    assert_ne!(children[0].0, Skipped);
+    assert!(
+        children[0].1.starts_with("// one\n// two\n"),
+        "{children:?}"
+    );
+
+    let (children, _) = parsed(&format!("// above\nsay hello\n{FUNCTION}\n"));
+    assert_eq!(children.len(), 2, "{children:?}");
+    assert_eq!(children[0], (Skipped, "say hello".to_owned()));
+    assert_ne!(children[1].0, Skipped);
+    assert!(children[1].1.starts_with("function"), "{children:?}");
+}
+
+#[test]
+fn a_last_line_without_a_line_break_is_read() {
+    let (children, problems) = parsed("say hello");
+    assert_eq!(found(&problems), [(NotADeclaration, at(1, 1))]);
+    assert_eq!(children, [(Skipped, "say hello".to_owned())]);
+
+    let text = "function f() -> String\n{\n}";
+    let (children, problems) = parsed(text);
+    assert!(!any_not_a_declaration(&problems));
+    assert_eq!(children.len(), 1, "{children:?}");
+    assert_ne!(children[0].0, Skipped);
+    assert_eq!(children[0].1, text);
+}
+
+#[test]
+fn a_keyword_alone_ends_a_run() {
+    let (children, problems) = parsed("say hello\nfunction (\n{\n}\n");
+    assert_eq!(found(&problems), [(NotADeclaration, at(1, 1))]);
+    assert_eq!(children.len(), 2, "{children:?}");
+    assert_eq!(children[0], (Skipped, "say hello".to_owned()));
+    assert_ne!(children[1].0, Skipped);
 }
 
 #[test]

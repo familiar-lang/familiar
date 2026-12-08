@@ -24,7 +24,7 @@ pub(super) fn parse_file(path: &str, lines: &LineStarts, tokens: Vec<Token>) -> 
                 comments.get_or_insert(line.tokens.start);
                 continue;
             }
-            LineKind::Code(start, offset) => (start, offset),
+            LineKind::Code { start, offset } => (start, offset),
         };
         let above = comments.take();
         if let Some(node) = top_level.last_mut()
@@ -33,7 +33,7 @@ pub(super) fn parse_file(path: &str, lines: &LineStarts, tokens: Vec<Token>) -> 
             node.tokens.end = line.tokens.end;
             continue;
         }
-        let (kind, first) = if start == Start::None {
+        let (kind, from) = if start == Start::None {
             problems.push(Problem::new(
                 Code::NotADeclaration,
                 Location::at(path, lines, offset),
@@ -45,7 +45,7 @@ pub(super) fn parse_file(path: &str, lines: &LineStarts, tokens: Vec<Token>) -> 
         };
         top_level.push(Node {
             kind,
-            tokens: first..line.tokens.end,
+            tokens: from..line.tokens.end,
             children: Vec::new(),
         });
     }
@@ -58,10 +58,9 @@ pub(super) fn parse_file(path: &str, lines: &LineStarts, tokens: Vec<Token>) -> 
 /// Whether a code line that starts a declaration as `start` stays in the last node, of kind `kind`.
 /// A run of lines that aren't declarations ends at any declaration line, and a declaration at the next strong one.
 fn stays_in(kind: NodeKind, start: Start) -> bool {
-    if kind == NodeKind::Skipped {
-        start == Start::None
-    } else {
-        start != Start::Strong
+    match kind {
+        NodeKind::Skipped => start == Start::None,
+        NodeKind::Declaration | NodeKind::File => start != Start::Strong,
     }
 }
 
@@ -86,7 +85,7 @@ enum LineKind {
     /// A `//` comment after any spaces and tabs.
     Comment,
     /// Anything else: how the line starts a declaration, and the offset of its first token that isn't spaces or tabs.
-    Code(Start, usize),
+    Code { start: Start, offset: usize },
 }
 
 /// The lines of `tokens`. A block comment that spans line breaks belongs to the line it starts on.
@@ -96,37 +95,40 @@ enum LineKind {
 )]
 fn split_lines(tokens: &[Token]) -> Vec<Line> {
     let mut lines = Vec::new();
-    let mut start = 0;
+    let mut line_start = 0;
     let mut text = String::new();
-    let mut first = None;
+    let mut first_code = None;
     for (index, token) in tokens.iter().enumerate() {
         match token.kind {
-            TokenKind::ByteOrderMark => start = index + 1,
+            TokenKind::ByteOrderMark => line_start = index + 1,
             TokenKind::Newline => {
-                lines.push(Line::new(start..index, &text, first));
-                start = index + 1;
+                lines.push(Line::new(line_start..index, &text, first_code));
+                line_start = index + 1;
                 text.clear();
-                first = None;
+                first_code = None;
             }
             kind => {
                 text.push_str(&token.text);
                 if kind != TokenKind::Space {
-                    first.get_or_insert((kind, token.start));
+                    first_code.get_or_insert((kind, token.start));
                 }
             }
         }
     }
-    lines.push(Line::new(start..tokens.len(), &text, first));
+    lines.push(Line::new(line_start..tokens.len(), &text, first_code));
     lines
 }
 
 impl Line {
-    /// The line of the tokens in `tokens`, whose text is `text` and whose first token that isn't spaces or tabs is `first`, as its kind and offset.
-    fn new(tokens: Range<usize>, text: &str, first: Option<(TokenKind, usize)>) -> Self {
-        let kind = match first {
+    /// The line of the tokens in `tokens`, whose text is `text` and whose first token that isn't spaces or tabs is `first_code`, as its kind and offset.
+    fn new(tokens: Range<usize>, text: &str, first_code: Option<(TokenKind, usize)>) -> Self {
+        let kind = match first_code {
             None => LineKind::Blank,
             Some((TokenKind::Comment, _)) => LineKind::Comment,
-            Some((_, offset)) => LineKind::Code(declaration_start(text), offset),
+            Some((_, offset)) => LineKind::Code {
+                start: declaration_start(text),
+                offset,
+            },
         };
         Self { tokens, kind }
     }
