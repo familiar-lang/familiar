@@ -143,8 +143,8 @@ fn check_survives_truncated_and_odd_files() {
         .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
         .collect();
     let dir = project(&files);
-    for args in [&["check"][..], &["check", "--json"]] {
-        let run = fam(dir.path(), args);
+    for args in [vec!["check"], vec!["check", "--json"]] {
+        let run = fam(dir.path(), &args);
         assert!(
             matches!(run.code, 0 | 1),
             "exit {}: {}",
