@@ -124,6 +124,7 @@ impl LineStarts {
 }
 
 /// Where a problem is: a file, and a line and column in it unless the problem is about the whole file.
+// The derived order is the report's order: by the path's bytes, then by position, a whole file first.
 #[derive(PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 #[cfg_attr(
