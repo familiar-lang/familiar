@@ -161,7 +161,7 @@ fn check_survives_truncated_and_odd_files() {
         let run = fam(dir.path(), &args);
         assert!(
             matches!(run.code, 0 | 1),
-            "exit {}: {}",
+            "{args:?} exit {}: {}",
             run.code,
             run.stderr
         );
