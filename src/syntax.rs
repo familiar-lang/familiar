@@ -45,10 +45,10 @@ pub(crate) fn declaration_start(line: &str) -> Start {
     }
 }
 
-/// The text after the word `word` and the spaces and tabs that must follow it, when `text` starts with them.
+/// The text after the word `word` and the spaces and tabs after it, when `text` starts with that word.
+/// The word's end is what separates it from the next word: a keyword is all letters, so none can follow without a space or a tab.
 fn after_prefix<'a>(text: &'a str, word: &str) -> Option<&'a str> {
-    let after = after_word(text, word)?.strip_prefix(is_space)?;
-    Some(after.trim_start_matches(is_space))
+    after_word(text, word).map(|after| after.trim_start_matches(is_space))
 }
 
 /// The text after `word`, when `text` starts with it and the word ends there, as a name would.
@@ -142,6 +142,7 @@ impl Tree {
         NodeId(0)
     }
 
+    /// What the node is.
     #[cfg_attr(
         not(test),
         expect(

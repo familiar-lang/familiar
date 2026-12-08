@@ -104,6 +104,15 @@ fn a_block_comment_closes_at_the_first_star_slash_after_its_start() {
         "/* a /* b */x",
         &[(BlockComment, "/* a /* b */"), (Name, "x")],
     );
+    assert_lexes(
+        "/* a */x/* b */y",
+        &[
+            (BlockComment, "/* a */"),
+            (Name, "x"),
+            (BlockComment, "/* b */"),
+            (Name, "y"),
+        ],
+    );
 }
 
 #[test]
@@ -151,6 +160,7 @@ fn a_string_closes_on_its_line() {
         &[(UnclosedString, "\"a\\"), (Newline, "\r\n"), (Name, "b")],
     );
     assert_lexes("'a\\'b'", &[(SingleQuoted, "'a\\'b'")]);
+    assert_lexes("\"a\\\\\"", &[(TokenKind::String, "\"a\\\\\"")]);
     assert_lexes("\"it's\"", &[(TokenKind::String, "\"it's\"")]);
     assert_lexes("'say \"hi\"'", &[(SingleQuoted, "'say \"hi\"'")]);
     assert_lexes(

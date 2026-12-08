@@ -9,6 +9,7 @@ mod tests;
 
 /// What a token is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(strum::EnumIter))]
 pub(super) enum TokenKind {
     Space,
     Newline,
@@ -56,6 +57,7 @@ pub(super) fn lex(text: &str) -> Vec<Token> {
 }
 
 /// A place in a text and the characters after it.
+/// Helpers that read only characters take a cursor, so they also run on a copy that looks ahead.
 type Cursor<'a> = Peekable<CharIndices<'a>>;
 
 /// One pass over a text, front to back.
@@ -91,40 +93,44 @@ impl<'a> Lexer<'a> {
                 text: mark.to_string(),
             });
         }
-        while let Some((start, first)) = self.chars.next() {
-            let mut text = first.to_string();
-            let kind = self.rest(first, &mut text);
+        while let Some(&(start, first)) = self.chars.peek() {
+            let mut text = String::new();
+            let kind = if take_line_break(&mut self.chars, &mut text) {
+                TokenKind::Newline
+            } else {
+                self.chars.next();
+                text.push(first);
+                self.rest(first, &mut text)
+            };
             tokens.push(Token { kind, start, text });
         }
         tokens
     }
 
     /// Takes the rest of the token that starts with `first` into `text`, and returns its kind.
-    /// A guard takes at most one character, since a guard that fails after taking one leaves it in a token of another arm's kind. A longer token looks ahead first, as `===` does.
     fn rest(&mut self, first: char, text: &mut String) -> TokenKind {
+        let chars = &mut self.chars;
         match first {
             c if is_space(c) => {
-                self.take_while(text, is_space);
+                take_while(chars, text, is_space);
                 TokenKind::Space
             }
-            '\n' => TokenKind::Newline,
-            '\r' if self.take(text, '\n') => TokenKind::Newline,
             '"' => {
-                if self.quoted('"', text) {
+                if quoted(chars, text, '"') {
                     TokenKind::String
                 } else {
                     TokenKind::UnclosedString
                 }
             }
             '\'' => {
-                self.quoted('\'', text);
+                quoted(chars, text, '\'');
                 TokenKind::SingleQuoted
             }
-            '/' if self.take(text, '/') => {
-                take_line(&mut self.chars, text);
+            '/' if take(chars, text, "/") => {
+                take_line(chars, text);
                 TokenKind::Comment
             }
-            '/' if self.take(text, '*') => {
+            '/' if take(chars, text, "*") => {
                 self.block_comment(text);
                 TokenKind::BlockComment
             }
@@ -132,54 +138,15 @@ impl<'a> Lexer<'a> {
             ')' => TokenKind::CloseParen,
             '{' => TokenKind::OpenBrace,
             '}' => TokenKind::CloseBrace,
-            '-' if self.take(text, '>') => TokenKind::Arrow,
+            '-' if take(chars, text, ">") => TokenKind::Arrow,
             ';' => TokenKind::Semicolon,
-            '=' if ahead_is(&self.chars, "==") => {
-                self.take(text, '=');
-                self.take(text, '=');
-                TokenKind::TripleEquals
-            }
+            '=' if take(chars, text, "==") => TokenKind::TripleEquals,
             c if starts_name(c) => {
-                self.take_while(text, continues_name);
+                take_while(chars, text, continues_name);
                 TokenKind::Name
             }
             _ => TokenKind::Unknown,
         }
-    }
-
-    /// Takes the next character into `text` when it is `c`, and returns whether it did.
-    fn take(&mut self, text: &mut String, c: char) -> bool {
-        let taken = self.chars.next_if(|&(_, next)| next == c).is_some();
-        if taken {
-            text.push(c);
-        }
-        taken
-    }
-
-    fn take_while(&mut self, text: &mut String, keep: fn(char) -> bool) {
-        while let Some((_, c)) = self.chars.next_if(|&(_, c)| keep(c)) {
-            text.push(c);
-        }
-    }
-
-    /// Takes a quoted text after its opening `quote`, up to its closing one or the end of its line, and returns whether it closed.
-    /// A backslash takes the next character unless that starts a line break.
-    fn quoted(&mut self, quote: char, text: &mut String) -> bool {
-        while !at_line_break(&self.chars)
-            && let Some((_, c)) = self.chars.next()
-        {
-            text.push(c);
-            if c == quote {
-                return true;
-            }
-            if c == '\\'
-                && !at_line_break(&self.chars)
-                && let Some((_, escaped)) = self.chars.next()
-            {
-                text.push(escaped);
-            }
-        }
-        false
     }
 
     /// Takes a block comment after its `/*`, up to the first `*/`.
@@ -190,10 +157,9 @@ impl<'a> Lexer<'a> {
         }
         loop {
             take_line(&mut self.chars, text);
-            if !at_line_break(&self.chars) || self.strong_line_follows() {
+            if self.strong_line_follows() || !take_line_break(&mut self.chars, text) {
                 return;
             }
-            take_line_break(&mut self.chars, text);
         }
     }
 
@@ -239,33 +205,32 @@ impl<'a> Lexer<'a> {
     }
 }
 
-/// Whether the text at `cursor` starts with `s`.
-fn ahead_is(cursor: &Cursor, s: &str) -> bool {
-    let mut ahead = cursor.clone().map(|(_, c)| c);
-    s.chars().all(|c| ahead.next() == Some(c))
+/// Takes `s` into `text` when the text at `cursor` starts with it, all of it or nothing, and returns whether it did.
+fn take(cursor: &mut Cursor, text: &mut String, s: &str) -> bool {
+    let mut ahead = cursor.clone();
+    let found = s
+        .chars()
+        .all(|c| ahead.next().is_some_and(|(_, next)| next == c));
+    if found {
+        *cursor = ahead;
+        text.push_str(s);
+    }
+    found
 }
 
-/// The line break, LF or CR LF, that comes next at `cursor`, if one does.
-fn line_break_at(cursor: &Cursor) -> Option<&'static str> {
-    ["\n", "\r\n"]
-        .into_iter()
-        .find(|line_break| ahead_is(cursor, line_break))
+fn take_while(cursor: &mut Cursor, text: &mut String, keep: fn(char) -> bool) {
+    while let Some((_, c)) = cursor.next_if(|&(_, c)| keep(c)) {
+        text.push(c);
+    }
+}
+
+/// Takes the line break, LF or CR LF, that comes next at `cursor` into `text`, and returns whether one did.
+fn take_line_break(cursor: &mut Cursor, text: &mut String) -> bool {
+    take(cursor, text, "\n") || take(cursor, text, "\r\n")
 }
 
 fn at_line_break(cursor: &Cursor) -> bool {
-    line_break_at(cursor).is_some()
-}
-
-/// Takes the line break that comes next at `cursor` into `text`, if one does.
-fn take_line_break(cursor: &mut Cursor, text: &mut String) {
-    if let Some(line_break) = line_break_at(cursor) {
-        text.extend(
-            cursor
-                .by_ref()
-                .take(line_break.chars().count())
-                .map(|(_, c)| c),
-        );
-    }
+    take_line_break(&mut cursor.clone(), &mut String::new())
 }
 
 /// Takes characters at `cursor` into `text` up to the next line break or the end of the text.
@@ -275,4 +240,24 @@ fn take_line(cursor: &mut Cursor, text: &mut String) {
     {
         text.push(c);
     }
+}
+
+/// Takes a quoted text after its opening `quote`, up to its closing one or the end of its line, and returns whether it closed.
+/// A backslash takes the next character unless that starts a line break.
+fn quoted(cursor: &mut Cursor, text: &mut String, quote: char) -> bool {
+    while !at_line_break(cursor)
+        && let Some((_, c)) = cursor.next()
+    {
+        text.push(c);
+        if c == quote {
+            return true;
+        }
+        if c == '\\'
+            && !at_line_break(cursor)
+            && let Some((_, escaped)) = cursor.next()
+        {
+            text.push(escaped);
+        }
+    }
+    false
 }

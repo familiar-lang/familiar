@@ -1,3 +1,6 @@
+use strum::IntoEnumIterator;
+
+use super::lexer::{TokenKind, lex};
 use super::{NodeKind, Start, declaration_start, parse};
 
 /// A description comment and one function that returns a string.
@@ -20,6 +23,14 @@ pub(super) const INPUTS: [&str; 10] = [
 
 /// A text that holds every kind of token, and `é`.
 const SAMPLE: &str = "\u{feff}// Says hello.\r\nfunction hello() -> String\n{\n\treturn \"Hello, é\";\n}\n/* a\n*/ x === 'c' _1\n\"open";
+
+#[test]
+fn the_sample_holds_every_kind_of_token() {
+    let kinds: Vec<_> = lex(SAMPLE).iter().map(|token| token.kind).collect();
+    for kind in TokenKind::iter() {
+        assert!(kinds.contains(&kind), "the sample holds no {kind:?}");
+    }
+}
 
 #[test]
 fn declaration_start_reads_a_keyword_then_a_name_or_string() {
