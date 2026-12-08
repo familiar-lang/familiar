@@ -45,6 +45,18 @@ fn nearest<'a>(word: &str, candidates: &[&'a str]) -> &'a str {
         .expect("callers pass at least one candidate")
 }
 
+/// The value `word` names in `table`, matched exactly, or else the nearest name in it.
+fn lookup<T: Copy>(word: &str, table: &[(&'static str, T)]) -> Result<T, &'static str> {
+    table
+        .iter()
+        .find(|(name, _)| *name == word)
+        .map(|&(_, value)| value)
+        .ok_or_else(|| {
+            let names: Vec<&'static str> = table.iter().map(|&(name, _)| name).collect();
+            nearest(word, &names)
+        })
+}
+
 fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, ToolError> {
     let Some((first, rest)) = args.split_first() else {
         return Err(ToolError::new(format!(
@@ -59,12 +71,11 @@ fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
             command_list()
         )));
     }
-    let Some(&(_, command)) = COMMANDS.iter().find(|(name, _)| *name == word) else {
-        let nearest = nearest(word, &COMMANDS.map(|(name, _)| name));
-        return Err(ToolError::new(format!(
+    let command = lookup(word, &COMMANDS).map_err(|nearest| {
+        ToolError::new(format!(
             "unknown command `{word}`. Did you mean `{nearest}`?"
-        )));
-    };
+        ))
+    })?;
     match command {
         Command::Check => run_check(rest, cwd, out),
     }
@@ -79,12 +90,11 @@ fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, T
                 "`check` takes no arguments, but got `{word}`. Run `fam check` alone."
             )));
         }
-        let Some(&(_, option)) = CHECK_OPTIONS.iter().find(|(name, _)| *name == word) else {
-            let nearest = nearest(word, &CHECK_OPTIONS.map(|(name, _)| name));
-            return Err(ToolError::new(format!(
+        let option = lookup(word, &CHECK_OPTIONS).map_err(|nearest| {
+            ToolError::new(format!(
                 "unknown option `{word}` for `check`. Did you mean `{nearest}`?"
-            )));
-        };
+            ))
+        })?;
         match option {
             CheckOption::Json => json = true,
         }

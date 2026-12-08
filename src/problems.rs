@@ -249,10 +249,9 @@ impl Report {
     )]
     pub(crate) fn json(&self) -> String {
         let json = serde_json::to_string(self).expect("the report's types always serialize");
-        // serde_json escapes the C0 controls but writes DEL and the C1 controls raw. Outside
-        // strings the output holds only JSON's own ASCII punctuation, letters and digits, so
-        // this rewrites only text inside strings.
-        let mut escaped = String::with_capacity(json.len());
+        // serde_json escapes the C0 controls but writes DEL and the C1 controls raw.
+        // Outside strings the output holds only JSON's own ASCII punctuation, letters and digits, so this rewrites only text inside strings.
+        let mut escaped = String::with_capacity(json.len().saturating_add(1));
         for c in json.chars() {
             if matches!(c, '\u{7f}'..='\u{9f}') {
                 // Writing to a `String` never fails.

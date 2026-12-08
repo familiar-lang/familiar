@@ -89,8 +89,16 @@ fn an_unknown_option_names_the_nearest_however_far() {
     for option in ["--fix", "--junitxml", "--json=x", "-", "--"] {
         let run = fam(dir.path(), &["check", option]);
         assert_eq!((run.code, run.stdout.as_str()), (2, ""));
-        assert!(run.stderr.contains(&format!("unknown option `{option}`")));
-        assert!(run.stderr.contains("Did you mean `--json`?"));
+        assert!(
+            run.stderr.contains(&format!("unknown option `{option}`")),
+            "{option}: {}",
+            run.stderr
+        );
+        assert!(
+            run.stderr.contains("Did you mean `--json`?"),
+            "{option}: {}",
+            run.stderr
+        );
     }
 }
 
@@ -163,9 +171,15 @@ fn the_first_wrong_argument_after_an_option_is_the_error() {
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
     assert!(
         run.stderr
-            .contains("`check` takes no arguments, but got `extra`")
+            .contains("`check` takes no arguments, but got `extra`"),
+        "{}",
+        run.stderr
     );
     let run = fam(dir.path(), &["check", "--json", "--jsno", "extra"]);
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
-    assert!(run.stderr.contains("unknown option `--jsno`"));
+    assert!(
+        run.stderr.contains("unknown option `--jsno`"),
+        "{}",
+        run.stderr
+    );
 }
