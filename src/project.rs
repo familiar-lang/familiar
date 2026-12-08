@@ -16,14 +16,14 @@ const PROJECT_FILE: &str = "fam.project";
 /// The nearest folder at or above `start`, the folder `fam` runs in, that holds `fam.project`, or `None` up to the root.
 /// Fails when `start` can't be listed. A folder above it that can't be listed holds no `fam.project`.
 pub(crate) fn find(start: &Path) -> Result<Option<PathBuf>, ToolError> {
-    let held = holds_project_file(start).map_err(|_| cant("list", "the current folder"))?;
-    if held {
+    let entries = list(start).map_err(|_| cant("list", "the current folder"))?;
+    if holds_project_file(&entries) {
         return Ok(Some(start.to_path_buf()));
     }
     Ok(start
         .ancestors()
         .skip(1)
-        .find(|dir| holds_project_file(dir).unwrap_or(false))
+        .find(|dir| list(dir).is_ok_and(|entries| holds_project_file(&entries)))
         .map(Path::to_path_buf))
 }
 
@@ -84,7 +84,7 @@ fn walk(root: &Path, entries: Entries, problems: &mut Vec<Problem>) -> Result<()
     while let Some(folder) = folders.pop() {
         let entries =
             list(&folder.path).map_err(|_| cant("list", &format!("`{}`", folder.relative)))?;
-        if holds(&entries) {
+        if holds_project_file(&entries) {
             continue;
         }
         take(&folder, entries, problems, &mut folders)?;
@@ -218,12 +218,8 @@ fn split(
     })
 }
 
-fn holds_project_file(dir: &Path) -> io::Result<bool> {
-    Ok(holds(&list(dir)?))
-}
-
 /// Whether a folder whose entries are `entries` holds `fam.project`.
-fn holds(entries: &Entries) -> bool {
+fn holds_project_file(entries: &Entries) -> bool {
     entries
         .iter()
         .any(|(name, kind)| is_project_file(name, *kind))

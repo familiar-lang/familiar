@@ -192,18 +192,10 @@ fn can_read(path: &Path) -> bool {
 #[cfg(unix)]
 #[test]
 fn an_unreadable_project_file_is_a_tool_error() {
-    let dir = project(&[]);
-    let file = dir.path().join("fam.project");
-    set_mode(&file, 0o000);
-    let readable = can_read(&file);
-    let read = super::read(dir.path());
-    set_mode(&file, 0o644);
-    assert!(
-        !readable,
-        "the tests that take away read access can't run as root"
+    assert_eq!(
+        closed_read(&project(&[]), &["fam.project"]),
+        Some(cant("read", "fam.project"))
     );
-    let error = read.err().unwrap().to_string();
-    assert!(error.contains("`fam.project`"), "{error}");
 }
 
 #[test]
@@ -408,7 +400,11 @@ fn a_name_that_isnt_unicode_is_a_tool_error() {
     let before_listing = layout(&["a"], &[]);
     std::fs::create_dir(named(before_listing.path(), b"\xff")).unwrap();
     assert_eq!(closed_read(&before_listing, &["a"]), message("\u{fffd}"));
+}
 
+#[cfg(unix)]
+#[test]
+fn a_skipped_entrys_name_is_never_checked() {
     let skipped = project(&[("bad.fam", b"\xff")]);
     std::fs::create_dir(named(skipped.path(), b".\xff")).unwrap();
     std::fs::write(named(skipped.path(), b"\xff.txt"), b"").unwrap();
@@ -432,6 +428,7 @@ fn closed_read(dir: &TempDir, closed: &[&str]) -> Option<String> {
     for path in &paths {
         set_mode(path, 0o000);
     }
+    // Each probe fails on the other kind anyway, so this holds only when access is really gone, which it never is for root.
     let denied = paths.iter().all(|path| !can_list(path) && !can_read(path));
     let error = read(dir.path()).err().map(|error| error.to_string());
     for path in &paths {
@@ -467,23 +464,28 @@ fn an_unreadable_folder_or_file_is_a_tool_error() {
 fn the_first_tool_error_in_name_order_stops_the_walk() {
     assert_eq!(
         closed_error(&["b", "a", "c"], &[], &["b", "a", "c"]),
-        Some(cant("list", "a"))
+        Some(cant("list", "a")),
+        "entries are taken in name order"
     );
     assert_eq!(
         closed_error(&["a"], &["b.fam"], &["a", "b.fam"]),
-        Some(cant("read", "b.fam"))
+        Some(cant("read", "b.fam")),
+        "a folder's files come before its subfolders"
     );
     assert_eq!(
         closed_error(&["a/z", "b"], &[], &["a/z", "b"]),
-        Some(cant("list", "a/z"))
+        Some(cant("list", "a/z")),
+        "a subfolder is walked whole before its next sibling"
     );
     assert_eq!(
         closed_error(&["a/x", "a/y"], &[], &["a/x", "a/y"]),
-        Some(cant("list", "a/x"))
+        Some(cant("list", "a/x")),
+        "subfolders below the project folder pop in name order too"
     );
     assert_eq!(
         closed_error(&["a"], &[], &["fam.project", "a"]),
-        Some(cant("read", "fam.project"))
+        Some(cant("read", "fam.project")),
+        "`fam.project` comes before the walk"
     );
 }
 

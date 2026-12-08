@@ -57,5 +57,6 @@ pub(crate) fn link_file(target: &Path, link: &Path) {
 /// Makes `link` a link to the file `target`, which needn't exist. It needs Developer Mode or an admin.
 #[cfg(windows)]
 pub(crate) fn link_file(target: &Path, link: &Path) {
-    std::os::windows::fs::symlink_file(target, link).unwrap();
+    std::os::windows::fs::symlink_file(target, link)
+        .expect("a file link needs Developer Mode or an elevated shell on Windows");
 }
