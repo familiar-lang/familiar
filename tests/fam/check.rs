@@ -71,3 +71,71 @@ fn check_stops_at_the_first_tool_error_and_prints_no_report() {
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
     assert!(run.stderr.starts_with("fam: the name `"), "{}", run.stderr);
 }
+
+#[test]
+fn check_json_on_a_clean_project_is_exactly_one_line() {
+    let dir = project(&[]);
+    let run = fam(dir.path(), &["check", "--json"]);
+    assert_eq!((run.code, run.stderr.as_str()), (0, ""));
+    assert_eq!(
+        run.stdout,
+        "{\"formatVersion\":1,\"positionEncoding\":\"utf-8\",\"problems\":[]}\n"
+    );
+}
+
+#[test]
+fn check_json_on_a_problem() {
+    let dir = project(&[("fam.project", b"language\n")]);
+    let run = fam(dir.path(), &["check", "--json"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    insta::assert_snapshot!("check_language_line_json", run.stdout);
+}
+
+#[test]
+fn check_json_on_a_whole_file_problem_has_no_line_or_column() {
+    let dir = project(&[]);
+    link_file(&dir.path().join("gone"), &dir.path().join("hello.fam"));
+    let run = fam(dir.path(), &["check", "--json"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    insta::assert_snapshot!("check_linked_source_json", run.stdout);
+}
+
+#[test]
+fn json_columns_count_utf8_code_units() {
+    let dir = project(&[("a.fam", b"\xc3\xa9\xff")]);
+    let run = fam(dir.path(), &["check", "--json"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    assert!(
+        run.stdout
+            .contains(r#""location":{"path":"a.fam","line":1,"column":3}"#),
+        "{}",
+        run.stdout
+    );
+}
+
+#[test]
+fn check_json_escapes_del_and_c1_in_a_path() {
+    let dir = project(&[("\u{7f}\u{9b}.fam", b"\xff")]);
+    let run = fam(dir.path(), &["check", "--json"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    assert!(
+        run.stdout.contains(r#""path":"\u007f\u009b.fam""#),
+        "{}",
+        run.stdout
+    );
+    assert!(!run.stdout.contains(['\u{7f}', '\u{9b}']), "{}", run.stdout);
+}
+
+#[cfg(unix)]
+#[test]
+fn check_json_escapes_esc_in_a_path() {
+    let dir = project(&[("a\u{1b}.fam", b"\xff")]);
+    let run = fam(dir.path(), &["check", "--json"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    assert!(
+        run.stdout.contains(r#""path":"a\u001b.fam""#),
+        "{}",
+        run.stdout
+    );
+    assert!(!run.stdout.contains('\u{1b}'), "{}", run.stdout);
+}

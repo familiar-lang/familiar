@@ -16,6 +16,14 @@ enum Command {
 /// Every command, in the order messages name them.
 const COMMANDS: [(&str, Command); 1] = [("check", Command::Check)];
 
+#[derive(Clone, Copy)]
+enum CheckOption {
+    Json,
+}
+
+/// Every option of `check`.
+const CHECK_OPTIONS: [(&str, CheckOption); 1] = [("--json", CheckOption::Json)];
+
 /// Runs the command in `args`, the arguments after the program name, from the folder `cwd`, and returns the exit code.
 pub(crate) fn run(args: &[OsString], cwd: &Path, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
     match dispatch(args, cwd, out) {
@@ -27,7 +35,7 @@ pub(crate) fn run(args: &[OsString], cwd: &Path, out: &mut dyn Write, err: &mut 
 /// The candidate nearest to `word` by optimal string alignment distance, the earliest among equals.
 #[expect(
     clippy::expect_used,
-    reason = "callers pass the command table, which is never empty"
+    reason = "callers pass a table of commands or options, which is never empty"
 )]
 fn nearest<'a>(word: &str, candidates: &[&'a str]) -> &'a str {
     candidates
@@ -35,6 +43,18 @@ fn nearest<'a>(word: &str, candidates: &[&'a str]) -> &'a str {
         .copied()
         .min_by_key(|candidate| strsim::osa_distance(word, candidate))
         .expect("callers pass at least one candidate")
+}
+
+/// The value `word` names in `table`, matched exactly, or else the nearest name in it.
+fn lookup<T: Copy>(word: &str, table: &[(&'static str, T)]) -> Result<T, &'static str> {
+    table
+        .iter()
+        .find(|(name, _)| *name == word)
+        .map(|&(_, value)| value)
+        .ok_or_else(|| {
+            let names: Vec<&'static str> = table.iter().map(|&(name, _)| name).collect();
+            nearest(word, &names)
+        })
 }
 
 fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, ToolError> {
@@ -51,28 +71,33 @@ fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
             command_list()
         )));
     }
-    let Some(&(_, command)) = COMMANDS.iter().find(|(name, _)| *name == word) else {
-        let nearest = nearest(word, &COMMANDS.map(|(name, _)| name));
-        return Err(ToolError::new(format!(
+    let command = lookup(word, &COMMANDS).map_err(|nearest| {
+        ToolError::new(format!(
             "unknown command `{word}`. Did you mean `{nearest}`?"
-        )));
-    };
+        ))
+    })?;
     match command {
         Command::Check => run_check(rest, cwd, out),
     }
 }
 
 fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, ToolError> {
-    if let Some(arg) = args.first() {
+    let mut json = false;
+    for arg in args {
         let word = unicode(arg)?;
-        let what = if word.starts_with('-') {
-            "options"
-        } else {
-            "arguments"
-        };
-        return Err(ToolError::new(format!(
-            "`check` takes no {what}, but got `{word}`. Run `fam check` alone."
-        )));
+        if !word.starts_with('-') {
+            return Err(ToolError::new(format!(
+                "`check` takes no arguments, but got `{word}`. Run `fam check` alone."
+            )));
+        }
+        let option = lookup(word, &CHECK_OPTIONS).map_err(|nearest| {
+            ToolError::new(format!(
+                "unknown option `{word}` for `check`. Did you mean `{nearest}`?"
+            ))
+        })?;
+        match option {
+            CheckOption::Json => json = true,
+        }
     }
     let Some(root) = project::find(cwd)? else {
         return Err(ToolError::new(
@@ -80,7 +105,8 @@ fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, T
         ));
     };
     let report = check(&root)?;
-    out.write_all(report.text().as_bytes())
+    let output = if json { report.json() } else { report.text() };
+    out.write_all(output.as_bytes())
         .and_then(|()| out.flush())
         .map_err(|_| {
             ToolError::new("can't write to stdout. Check that it is open, then run `fam` again.")

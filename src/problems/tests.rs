@@ -1,8 +1,12 @@
+use serde_json::{Value, json};
 use strum::IntoEnumIterator;
 
 use super::{Code, LineStarts, Location, Position, Problem, Report, block, escape};
 
 mod examples;
+
+/// The schema of `fam check --json`, as committed.
+const SCHEMA_FILE: &str = include_str!("../../schemas/check.schema.json");
 
 impl Problem {
     pub(crate) fn code(&self) -> Code {
@@ -118,6 +122,118 @@ fn summary_counts_problems() {
         problem(Code::LanguageLine, "b", true),
     ]);
     assert!(two.text().ends_with("\n\n2 problems\n"), "{}", two.text());
+}
+
+#[test]
+fn json_escapes_esc_del_and_c1_in_a_path() {
+    let report = Report::new(vec![problem(
+        Code::NotUtf8,
+        "a\u{1b}\u{7f}\u{9b}é.fam",
+        true,
+    )]);
+    let json = report.json();
+    assert!(
+        json.contains(r#""path":"a\u001b\u007f\u009bé.fam""#),
+        "{json}"
+    );
+    assert!(!json.contains(['\u{1b}', '\u{7f}', '\u{9b}']), "{json}");
+}
+
+#[test]
+fn json_escapes_all_of_del_and_c1_and_nothing_past_them() {
+    let path = "\t~\u{7f}\u{80}\u{9f}\u{a0}é";
+    let json = Report::new(vec![problem(Code::NotUtf8, path, true)]).json();
+    let expected = format!(r#""path":"\t~\u007f\u0080\u009f{}é""#, '\u{a0}');
+    assert!(json.contains(&expected), "{json}");
+    assert!(
+        !json.contains(['\t', '\u{7f}', '\u{80}', '\u{9f}']),
+        "{json}"
+    );
+}
+
+/// The schema the report types give, pretty-printed with a final LF.
+fn generated_schema() -> String {
+    let schema = schemars::schema_for!(Report);
+    format!("{}\n", serde_json::to_string_pretty(&schema).unwrap())
+}
+
+/// A validator for the committed schema file.
+fn validator() -> jsonschema::Validator {
+    let schema: Value = serde_json::from_str(SCHEMA_FILE).unwrap();
+    jsonschema::validator_for(&schema).unwrap()
+}
+
+#[test]
+fn the_schema_file_matches_the_report() {
+    let generated = generated_schema();
+    assert!(
+        SCHEMA_FILE == generated,
+        "schemas/check.schema.json differs from the schema the report types give. Copy this into it:\n{generated}"
+    );
+}
+
+#[test]
+fn the_schema_fixes_the_version_the_unit_and_the_code_shape() {
+    let schema: Value = serde_json::from_str(&generated_schema()).unwrap();
+    let properties = &schema["properties"];
+    assert_eq!(properties["formatVersion"]["const"], 1);
+    assert_eq!(properties["positionEncoding"]["const"], "utf-8");
+    let problem = &schema["$defs"]["Problem"]["properties"];
+    assert_eq!(problem["code"]["pattern"], "^FAM[0-9]{4}$");
+    let location = &schema["$defs"]["Location"];
+    assert_eq!(location["properties"]["line"]["minimum"], 1);
+    assert_eq!(location["properties"]["column"]["minimum"], 1);
+    assert_eq!(
+        location["dependentRequired"],
+        json!({"line": ["column"], "column": ["line"]})
+    );
+    assert_eq!(location["properties"]["path"]["sourceText"], true);
+    let text = schema.to_string();
+    assert!(!text.contains("severity"), "{text}");
+    assert!(!text.contains("additionalProperties"), "{text}");
+}
+
+#[test]
+fn json_output_matches_the_schema() {
+    let validator = validator();
+    let parse = |json: &str| -> Value { serde_json::from_str(json).unwrap() };
+    let clean = Report::new(Vec::new()).json();
+    let positioned = Report::new(vec![problem(Code::NotUtf8, "a.fam", true)]).json();
+    let whole_file = Report::new(vec![problem(Code::LinkedSource, "a.fam", false)]).json();
+    for json in [&clean, &positioned, &whole_file] {
+        let instance = parse(json);
+        let result = validator.validate(&instance);
+        assert!(result.is_ok(), "{json}: {result:?}");
+    }
+
+    let mut with_fixes = parse(&positioned);
+    with_fixes["problems"][0]["fixes"] = json!([]);
+    assert!(validator.is_valid(&with_fixes), "{with_fixes}");
+
+    let version_2 = clean.replace(r#""formatVersion":1"#, r#""formatVersion":2"#);
+    assert!(!validator.is_valid(&parse(&version_2)), "{version_2}");
+}
+
+#[test]
+fn the_schema_rejects_half_a_position_and_accepts_every_code() {
+    let validator = validator();
+    let positioned = Report::new(vec![problem(Code::NotUtf8, "a.fam", true)]).json();
+    for key in ["line", "column"] {
+        let mut half: Value = serde_json::from_str(&positioned).unwrap();
+        let location = half["problems"][0]["location"].as_object_mut().unwrap();
+        assert!(location.remove(key).is_some(), "{positioned}");
+        assert!(!validator.is_valid(&half), "{half}");
+    }
+
+    let every_code = Report::new(
+        Code::iter()
+            .map(|code| problem(code, "a.fam", true))
+            .collect(),
+    )
+    .json();
+    let instance: Value = serde_json::from_str(&every_code).unwrap();
+    let result = validator.validate(&instance);
+    assert!(result.is_ok(), "{every_code}: {result:?}");
 }
 
 #[test]

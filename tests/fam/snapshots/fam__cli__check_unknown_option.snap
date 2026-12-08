@@ -1,0 +1,5 @@
+---
+source: tests/fam/cli.rs
+expression: run.stderr
+---
+fam: unknown option `--jsno` for `check`. Did you mean `--json`?

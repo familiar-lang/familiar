@@ -1,0 +1,5 @@
+---
+source: tests/fam/check.rs
+expression: run.stdout
+---
+{"formatVersion":1,"positionEncoding":"utf-8","problems":[{"code":"FAM0002","title":"language line","location":{"path":"fam.project","line":1,"column":1},"reason":"`fam.project` needs exactly one line `language 0.1`."}]}

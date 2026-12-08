@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Report",
+  "description": "The problems one run of `fam check` found.",
+  "type": "object",
+  "properties": {
+    "formatVersion": {
+      "description": "The version of this format.",
+      "type": "integer",
+      "format": "uint32",
+      "const": 1,
+      "minimum": 0
+    },
+    "positionEncoding": {
+      "description": "The unit a column counts, by LSP's name for it.",
+      "type": "string",
+      "const": "utf-8"
+    },
+    "problems": {
+      "description": "The problems, ordered by path, then line and column with a whole file first, then code.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Problem"
+      }
+    }
+  },
+  "required": [
+    "formatVersion",
+    "positionEncoding",
+    "problems"
+  ],
+  "$defs": {
+    "Location": {
+      "description": "Where a problem is: a file, and a line and column in it unless the problem is about the whole file.",
+      "type": "object",
+      "properties": {
+        "column": {
+          "description": "The column, counted from 1 in UTF-8 code units from the line's start.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 1
+        },
+        "line": {
+          "description": "The line, counted from 1.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 1
+        },
+        "path": {
+          "description": "The file's path, relative to the project folder, with `/` between folders. It is project text and may hold control characters.",
+          "type": "string",
+          "sourceText": true
+        }
+      },
+      "dependentRequired": {
+        "column": [
+          "line"
+        ],
+        "line": [
+          "column"
+        ]
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "Problem": {
+      "description": "What `fam` reports about the code.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "The problem code, a fixed id such as `FAM0031`.",
+          "type": "string",
+          "pattern": "^FAM[0-9]{4}$"
+        },
+        "location": {
+          "$ref": "#/$defs/Location"
+        },
+        "reason": {
+          "description": "Why this is a problem.",
+          "type": "string"
+        },
+        "title": {
+          "description": "A short phrase for the code, such as `language line`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "title",
+        "location",
+        "reason"
+      ]
+    }
+  }
+}

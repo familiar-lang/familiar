@@ -76,14 +76,53 @@ fn no_command_exits_2_and_names_the_commands() {
 }
 
 #[test]
-fn check_takes_no_options_yet() {
-    let dir = tempfile::tempdir().unwrap();
-    for option in ["--json", "-", "--"] {
+fn an_unknown_option_exits_2_and_names_the_nearest() {
+    let dir = project(&[]);
+    let run = fam(dir.path(), &["check", "--jsno"]);
+    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+    insta::assert_snapshot!("check_unknown_option", run.stderr);
+}
+
+#[test]
+fn an_unknown_option_names_the_nearest_however_far() {
+    let dir = project(&[]);
+    for option in ["--fix", "--junitxml", "--json=x", "-", "--"] {
         let run = fam(dir.path(), &["check", option]);
         assert_eq!((run.code, run.stdout.as_str()), (2, ""));
-        assert!(run.stderr.contains("`check` takes no options"));
-        assert!(run.stderr.contains(&format!("`{option}`")));
+        assert!(
+            run.stderr.contains(&format!("unknown option `{option}`")),
+            "{option}: {}",
+            run.stderr
+        );
+        assert!(
+            run.stderr.contains("Did you mean `--json`?"),
+            "{option}: {}",
+            run.stderr
+        );
     }
+}
+
+#[test]
+fn json_given_twice_is_the_same_as_once() {
+    let dir = project(&[]);
+    let run = fam(dir.path(), &["check", "--json", "--json"]);
+    assert_eq!((run.code, run.stderr.as_str()), (0, ""));
+    assert_eq!(
+        run.stdout,
+        "{\"formatVersion\":1,\"positionEncoding\":\"utf-8\",\"problems\":[]}\n"
+    );
+}
+
+#[test]
+fn a_tool_error_with_json_is_text_on_stderr() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = fam(dir.path(), &["check", "--json"]);
+    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+    assert!(
+        run.stderr.starts_with("fam: no `fam.project`"),
+        "{}",
+        run.stderr
+    );
 }
 
 #[test]
@@ -123,4 +162,24 @@ fn the_first_wrong_argument_is_the_error() {
     let run = fam(dir.path(), &["check", "extra", "--json"]);
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
     assert!(run.stderr.contains("`check` takes no arguments"));
+}
+
+#[test]
+fn the_first_wrong_argument_after_an_option_is_the_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = fam(dir.path(), &["check", "--json", "extra", "--jsno"]);
+    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+    assert!(
+        run.stderr
+            .contains("`check` takes no arguments, but got `extra`"),
+        "{}",
+        run.stderr
+    );
+    let run = fam(dir.path(), &["check", "--json", "--jsno", "extra"]);
+    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+    assert!(
+        run.stderr.contains("unknown option `--jsno`"),
+        "{}",
+        run.stderr
+    );
 }
