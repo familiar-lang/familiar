@@ -26,3 +26,24 @@ pub fn run() -> ExitCode {
     };
     ExitCode::from(code)
 }
+
+/// Runs one file's bytes through decoding, parsing and rendering, as `fam check` does.
+///
+/// # Panics
+///
+/// Only when the tree doesn't print back the text or `Tree::check_ranges` fails.
+#[cfg(fuzzing)]
+pub fn fuzz_source(bytes: &[u8]) {
+    let problems = match project::decode("fuzz.fam", bytes) {
+        Ok(text) => {
+            let parse = syntax::parse(text);
+            assert_eq!(parse.tree.text(), text, "the tree prints back the text");
+            parse.tree.check_ranges();
+            parse.problems
+        }
+        Err(problem) => vec![problem],
+    };
+    let report = problems::Report::new(problems);
+    report.text();
+    report.json();
+}

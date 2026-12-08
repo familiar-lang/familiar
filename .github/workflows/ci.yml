@@ -16,6 +16,8 @@ concurrency:
 env:
   CARGO_DENY_VERSION: 0.22.3
   CARGO_LLVM_COV_VERSION: 0.9.3
+  CARGO_FUZZ_VERSION: 0.13.2
+  FUZZ_TOOLCHAIN: nightly-2026-12-01
 
 defaults:
   run:
@@ -58,6 +60,7 @@ jobs:
       - run: cargo install --locked --version "$CARGO_DENY_VERSION" --root ~/tools/cargo-deny cargo-deny
       - run: echo "$HOME/tools/cargo-deny/bin" >> "$GITHUB_PATH"
       - run: cargo deny --locked check
+      - run: cargo deny --locked --manifest-path fuzz/Cargo.toml --config deny.toml check
 
   coverage:
     timeout-minutes: 30
@@ -74,3 +77,20 @@ jobs:
       - run: cargo install --locked --version "$CARGO_LLVM_COV_VERSION" --root ~/tools/cargo-llvm-cov cargo-llvm-cov
       - run: echo "$HOME/tools/cargo-llvm-cov/bin" >> "$GITHUB_PATH"
       - run: cargo llvm-cov --locked --fail-under-lines 85
+
+  fuzz:
+    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - run: rustup toolchain install "$FUZZ_TOOLCHAIN" --profile minimal
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/tools/cargo-fuzz
+          key: cargo-fuzz-${{ env.CARGO_FUZZ_VERSION }}
+      - run: cargo install --locked --version "$CARGO_FUZZ_VERSION" --root ~/tools/cargo-fuzz cargo-fuzz
+      - run: echo "$HOME/tools/cargo-fuzz/bin" >> "$GITHUB_PATH"
+      - run: cargo +"$FUZZ_TOOLCHAIN" fuzz run parse -- -max_total_time=60

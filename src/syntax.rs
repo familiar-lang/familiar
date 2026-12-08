@@ -75,10 +75,10 @@ fn continues_name(c: char) -> bool {
 /// A source's syntax tree and its problems.
 pub(crate) struct Parse {
     #[cfg_attr(
-        not(test),
+        not(any(test, fuzzing)),
         expect(
             dead_code,
-            reason = "nothing in `fam` reads the tree yet, and the tests do"
+            reason = "nothing in `fam` reads the tree yet, and the tests and the fuzz target do"
         )
     )]
     pub(crate) tree: Tree,
@@ -128,10 +128,10 @@ struct Node {
 impl Tree {
     /// The `File` node, which holds every token.
     #[cfg_attr(
-        not(test),
+        not(any(test, fuzzing)),
         expect(
             dead_code,
-            reason = "nothing in `fam` reads the tree yet, and the tests do"
+            reason = "nothing in `fam` reads the tree yet, and the tests and the fuzz target do"
         )
     )]
     #[expect(
@@ -156,10 +156,10 @@ impl Tree {
 
     /// The node's children, in order.
     #[cfg_attr(
-        not(test),
+        not(any(test, fuzzing)),
         expect(
             dead_code,
-            reason = "nothing in `fam` reads the tree yet, and the tests do"
+            reason = "nothing in `fam` reads the tree yet, and the tests and the fuzz target do"
         )
     )]
     pub(crate) fn children(&self, id: NodeId) -> &[NodeId] {
@@ -181,10 +181,10 @@ impl Tree {
 
     /// The text of every token, which is the source's text.
     #[cfg_attr(
-        not(test),
+        not(any(test, fuzzing)),
         expect(
             dead_code,
-            reason = "nothing in `fam` reads the tree yet, and the tests do"
+            reason = "nothing in `fam` reads the tree yet, and the tests and the fuzz target do"
         )
     )]
     pub(crate) fn text(&self) -> String {
@@ -202,7 +202,7 @@ impl Tree {
     }
 
     /// Asserts that the root covers every token, and that each node's children lie inside it, in order, without overlap.
-    #[cfg(test)]
+    #[cfg(any(test, fuzzing))]
     pub(crate) fn check_ranges(&self) {
         let root = self.root();
         assert_eq!(

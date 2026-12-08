@@ -9,6 +9,15 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: chore(deps)
+  - package-ecosystem: cargo
+    directory: /fuzz
+    schedule:
+      interval: weekly
+    groups:
+      cargo:
+        patterns: ["*"]
+    commit-message:
+      prefix: chore(deps)
   - package-ecosystem: github-actions
     directory: /
     schedule:
