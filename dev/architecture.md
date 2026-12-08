@@ -6,7 +6,7 @@ How Familiar's code is laid out.
 
 - One package, `fam`: a library in `src/lib.rs` and a thin binary in `src/main.rs` that calls `fam::run`.
 - `fam::run` is one of two `pub` items. It reads the arguments, the current folder and the streams, and hands them to `cli`.
-- `fam::fuzz_source` is the other, built only under `cfg(fuzzing)`. The fuzz target in `fuzz/` calls it with raw bytes.
+- `fam::fuzz_source` is the other, built only under `cfg(fuzzing)`. The fuzz target calls it with raw bytes. The target is its own package in `fuzz/`, outside the product, with its own workspace and lock file.
 - Each component is a private module, `src/<module>.rs`. Across modules, items are `pub(crate)`.
 
 ## Modules

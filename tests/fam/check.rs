@@ -126,7 +126,21 @@ fn check_json_escapes_del_and_c1_in_a_path() {
     assert!(!run.stdout.contains(['\u{7f}', '\u{9b}']), "{}", run.stdout);
 }
 
-/// A source in the one layout whose comment holds `é`, two bytes in UTF-8, so some cuts fall inside it.
+#[cfg(unix)]
+#[test]
+fn check_json_escapes_esc_in_a_path() {
+    let dir = project(&[("a\u{1b}.fam", b"\xff")]);
+    let run = fam(dir.path(), &["check", "--json"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    assert!(
+        run.stdout.contains(r#""path":"a\u001b.fam""#),
+        "{}",
+        run.stdout
+    );
+    assert!(!run.stdout.contains('\u{1b}'), "{}", run.stdout);
+}
+
+/// A source in the one layout. Its comment holds `é`, two bytes in UTF-8, so one cut falls inside a character.
 const HELLO: &str = "// Says hello from the café.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
 
 #[test]
@@ -153,18 +167,4 @@ fn check_survives_truncated_and_odd_files() {
         );
         assert_eq!(run.stderr, "", "{args:?}");
     }
-}
-
-#[cfg(unix)]
-#[test]
-fn check_json_escapes_esc_in_a_path() {
-    let dir = project(&[("a\u{1b}.fam", b"\xff")]);
-    let run = fam(dir.path(), &["check", "--json"]);
-    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    assert!(
-        run.stdout.contains(r#""path":"a\u001b.fam""#),
-        "{}",
-        run.stdout
-    );
-    assert!(!run.stdout.contains('\u{1b}'), "{}", run.stdout);
 }
