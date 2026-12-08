@@ -119,7 +119,7 @@ pub(crate) fn check(root: &Path) -> Result<Report, ToolError> {
     let project = project::read(root)?;
     let mut problems = project.problems;
     for source in &project.sources {
-        problems.extend(syntax::parse(&source.text).problems);
+        problems.extend(syntax::parse(&source.path, &source.text).problems);
     }
     Ok(Report::new(problems))
 }

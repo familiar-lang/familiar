@@ -35,13 +35,6 @@ pub(crate) struct Project {
 
 /// A source's path, relative to the project folder with `/`, and its text.
 pub(crate) struct Source {
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "nothing in `fam` reads a source's path yet, and the tests do"
-        )
-    )]
     pub(crate) path: String,
     pub(crate) text: String,
 }

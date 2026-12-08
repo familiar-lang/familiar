@@ -25,6 +25,15 @@ fn a_linked_source_prints_its_problem_and_exits_1() {
     insta::assert_snapshot!("check_linked_source", run.stdout);
 }
 
+#[test]
+fn a_line_that_isnt_a_declaration_prints_its_problem_and_exits_1() {
+    let text = "say hello\n\n// Says hello.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
+    let dir = project(&[("hello.fam", text.as_bytes())]);
+    let run = fam(dir.path(), &["check"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    insta::assert_snapshot!("check_not_a_declaration", run.stdout);
+}
+
 /// The location of each problem `fam check` printed, in order.
 fn locations(stdout: &str) -> Vec<&str> {
     stdout

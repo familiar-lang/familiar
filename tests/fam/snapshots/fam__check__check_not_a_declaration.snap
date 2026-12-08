@@ -1,0 +1,8 @@
+---
+source: tests/fam/check.rs
+expression: run.stdout
+---
+FAM0004  not a declaration                     hello.fam:1
+         A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
+
+1 problem

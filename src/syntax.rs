@@ -1,9 +1,10 @@
 use std::ops::Range;
 
-use crate::problems::Problem;
+use crate::problems::{LineStarts, Problem};
 use lexer::Token;
 
 mod lexer;
+mod parser;
 #[cfg(test)]
 mod tests;
 
@@ -85,21 +86,11 @@ pub(crate) struct Parse {
     pub(crate) problems: Vec<Problem>,
 }
 
-/// Parses `text`, a source's whole text. Parsing never fails: any text gives a tree.
-pub(crate) fn parse(text: &str) -> Parse {
-    let tokens = lexer::lex(text);
-    let file = Node {
-        kind: NodeKind::File,
-        tokens: 0..tokens.len(),
-        children: Vec::new(),
-    };
-    Parse {
-        tree: Tree {
-            tokens,
-            nodes: vec![file],
-        },
-        problems: Vec::new(),
-    }
+/// Parses `text`, the whole text of the source at `path`. Parsing never fails: any text gives a tree.
+pub(crate) fn parse(path: &str, text: &str) -> Parse {
+    let lines = LineStarts::new(text.as_bytes());
+    let (tree, problems) = parser::parse_file(path, &lines, lexer::lex(text));
+    Parse { tree, problems }
 }
 
 /// A source's syntax tree, which keeps every character. Its tokens and nodes are flat lists, so nothing recurses over it.
@@ -116,6 +107,10 @@ pub(crate) struct NodeId(usize);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum NodeKind {
     File,
+    /// A declaration, from its description comments to its last line.
+    Declaration,
+    /// Text that recovery passed over, such as a run of top-level lines that aren't declarations.
+    Skipped,
 }
 
 struct Node {
@@ -201,7 +196,8 @@ impl Tree {
             .expect("a `NodeId` is made only by the tree that holds its node")
     }
 
-    /// Asserts that the root covers every token, and that each node's children lie inside it, in order, without overlap.
+    /// Asserts that the root covers every token, that each node's children lie inside it, in order, without overlap,
+    /// and that every node is reached exactly once from the root.
     #[cfg(any(test, fuzzing))]
     pub(crate) fn check_ranges(&self) {
         let root = self.root();
@@ -210,9 +206,14 @@ impl Tree {
             0..self.tokens.len(),
             "the root covers every token"
         );
+        let mut reached = vec![false; self.nodes.len()];
         let mut stack = vec![root];
         while let Some(id) = stack.pop() {
             let outer = &self.node(id).tokens;
+            let first_time = reached
+                .get_mut(id.0)
+                .is_some_and(|seen| !std::mem::replace(seen, true));
+            assert!(first_time, "{id:?} is reached twice from the root");
             let mut end = outer.start;
             for &child in self.children(id) {
                 let inner = &self.node(child).tokens;
@@ -224,6 +225,10 @@ impl Tree {
                 stack.push(child);
             }
         }
+        assert!(
+            reached.iter().all(|&seen| seen),
+            "a node isn't reached from the root"
+        );
     }
 }
 

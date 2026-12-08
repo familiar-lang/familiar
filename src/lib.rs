@@ -36,7 +36,7 @@ pub fn run() -> ExitCode {
 pub fn fuzz_source(bytes: &[u8]) {
     let problems = match project::decode("fuzz.fam", bytes) {
         Ok(text) => {
-            let parse = syntax::parse(text);
+            let parse = syntax::parse("fuzz.fam", text);
             assert_eq!(parse.tree.text(), text, "the tree prints back the text");
             parse.tree.check_ranges();
             parse.problems
