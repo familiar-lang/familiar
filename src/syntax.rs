@@ -118,6 +118,7 @@ pub(crate) enum NodeKind {
     Body,
     /// A `return` and what it returns.
     Return,
+    /// A string with its closing quote.
     String,
     /// An expression that breaks off, such as a string with no closing quote.
     Incomplete,

@@ -1,5 +1,5 @@
 use super::lexer::{Token, TokenKind};
-use super::{DECLARATION_KEYWORDS, NodeId, NodeKind, Parse, Start, Tree, declaration_start};
+use super::{DECLARATION_KEYWORDS, NodeId, NodeKind, Parse, Start, Tree, declaration_start, join};
 use crate::problems::{Code, LineStarts, Location, Problem};
 
 #[cfg(test)]
@@ -84,34 +84,29 @@ impl Parser<'_> {
                     }
                 }
             }
-            self.take_line();
+            self.at = self.line_end(self.at);
             self.take(TokenKind::Newline);
         }
     }
 
     /// The line that starts at the next token. A block comment that spans line breaks belongs to the line it starts on.
-    #[expect(
-        clippy::arithmetic_side_effects,
-        reason = "`end` counts tokens in the list, so it is at most the list's length"
-    )]
     fn line(&self) -> Line {
-        let mut end = self.at;
-        let mut text = String::new();
-        let mut first = None;
-        let rest = self.tree.tokens.iter().skip(self.at);
-        for token in rest.take_while(|token| token.kind != TokenKind::Newline) {
-            end += 1;
-            text.push_str(&token.text);
-            if token.kind != TokenKind::Space {
-                first.get_or_insert(token.kind);
-            }
-        }
-        let kind = match first {
+        let end = self.line_end(self.at);
+        let tokens = self.tree.tokens.iter().take(end).skip(self.at);
+        let mut kinds = tokens.clone().map(|token| token.kind);
+        let kind = match kinds.find(|&kind| kind != TokenKind::Space) {
             None => LineKind::Blank,
             Some(TokenKind::Comment) => LineKind::Comment,
-            Some(_) => LineKind::Code(declaration_start(&text)),
+            Some(_) => LineKind::Code(declaration_start(&join(tokens))),
         };
         Line { end, kind }
+    }
+
+    /// The index of the first line break at or after the token at `from`, or the number of tokens.
+    fn line_end(&self, from: usize) -> usize {
+        let mut rest = self.tree.tokens.iter().enumerate().skip(from);
+        rest.find(|(_, token)| token.kind == TokenKind::Newline)
+            .map_or(self.tree.tokens.len(), |(index, _)| index)
     }
 
     /// Reads the declaration whose first word is the next token, into a node that starts at the token `start`.
@@ -147,15 +142,10 @@ impl Parser<'_> {
         if self.signature(node).is_err() || self.body(node).is_err() {
             self.skip(node, |_| false);
         }
-        self.take(TokenKind::Space);
-        if !self.peek().is_none_or(ends_line) {
-            self.expected("the end of the line");
+        if self.require_end(ends_line).is_err() {
             self.skip(node, |kind| kind == TokenKind::Newline);
         }
-        // A skip to the end of the file went past the function's last line.
-        self.at = self.code_end();
-        self.take_line();
-        self.tree.end(node, self.at);
+        self.tree.end(node, self.line_end(self.code_end()));
     }
 
     /// Reads a function's name, parentheses, return type and header lines.
@@ -252,12 +242,7 @@ impl Parser<'_> {
             Some(_) => self.unread_statement(body, "statements other than `return`"),
             None => return Err(self.expected("a statement")),
         }
-        self.take(TokenKind::Space);
-        if self.peek().is_none_or(ends_statement) {
-            Ok(())
-        } else {
-            Err(self.expected("the end of the line"))
-        }
+        self.require_end(ends_statement)
     }
 
     /// Reads a `return`, the next token, and what it returns.
@@ -384,17 +369,22 @@ impl Parser<'_> {
         }
     }
 
-    /// Takes the rest of the line, up to its line break.
-    fn take_line(&mut self) {
-        self.take_until(|kind| kind == TokenKind::Newline);
-    }
-
     /// Takes the next token when it is of `kind`, which a reason calls `what`, or reports that it was expected.
     fn require(&mut self, kind: TokenKind, what: &str) -> Result<(), Unexpected> {
         if self.take(kind) {
             Ok(())
         } else {
             Err(self.expected(what))
+        }
+    }
+
+    /// Takes spaces and tabs up to a token that `ends` the line or the end of the file, or reports that the line's end was expected.
+    fn require_end(&mut self, ends: fn(TokenKind) -> bool) -> Result<(), Unexpected> {
+        self.take(TokenKind::Space);
+        if self.peek().is_none_or(ends) {
+            Ok(())
+        } else {
+            Err(self.expected("the end of the line"))
         }
     }
 
