@@ -104,8 +104,13 @@ impl Parser<'_> {
 
     /// The index of the first line break at or after the token at `from`, or the number of tokens.
     fn line_end(&self, from: usize) -> usize {
+        self.find(from, |kind| kind == TokenKind::Newline)
+    }
+
+    /// The index of the first token at or after the one at `from` whose kind is `wanted`, or the number of tokens.
+    fn find(&self, from: usize, wanted: impl Fn(TokenKind) -> bool) -> usize {
         let mut rest = self.tree.tokens.iter().enumerate().skip(from);
-        rest.find(|(_, token)| token.kind == TokenKind::Newline)
+        rest.find(|(_, token)| wanted(token.kind))
             .map_or(self.tree.tokens.len(), |(index, _)| index)
     }
 
@@ -299,10 +304,11 @@ impl Parser<'_> {
 
     /// Takes text that can't be read into a `Skipped` node, from its first code to the first token that `ends` it. Text with no code in it gets no node.
     fn skip(&mut self, parent: NodeId, ends: impl FnMut(TokenKind) -> bool) {
-        self.take_until(is_code);
-        if self.peek().is_some() {
-            let node = self.tree.add(parent, NodeKind::Skipped, self.at);
-            self.take_until(ends);
+        let from = self.at;
+        self.take_until(ends);
+        let start = self.find(from, is_code);
+        if start < self.at {
+            let node = self.tree.add(parent, NodeKind::Skipped, start);
             self.end(node);
         }
     }

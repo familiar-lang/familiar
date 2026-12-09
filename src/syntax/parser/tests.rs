@@ -853,6 +853,11 @@ fn a_comment_where_something_was_expected_is_the_token_found() {
         &[],
         &[(at(1, 10), "Expected the function's name, found a comment.")],
     );
+    assert_function(
+        "function // why\n    hello()\n",
+        &[(2, Skipped, "hello()")],
+        &[(at(1, 10), "Expected the function's name, found a comment.")],
+    );
 }
 
 #[test]
@@ -936,6 +941,20 @@ fn an_unread_statement_doesnt_hide_a_missing_closing_brace() {
             (
                 at(3, 5),
                 "`fam` doesn't read statements other than `return` yet.",
+            ),
+        ],
+    );
+    assert_body(
+        "{\n    return 42",
+        &[(3, Return, "return 42"), (4, Unread, "42")],
+        &[
+            (
+                at(2, 1),
+                "Expected `}` to close the body, found the end of the file.",
+            ),
+            (
+                at(3, 12),
+                "`fam` doesn't read anything but a string after `return` yet.",
             ),
         ],
     );
