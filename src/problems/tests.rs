@@ -20,6 +20,10 @@ impl Problem {
     pub(crate) fn position(&self) -> Option<Position> {
         self.location.position
     }
+
+    pub(crate) fn reason(&self) -> &str {
+        &self.reason
+    }
 }
 
 impl Position {

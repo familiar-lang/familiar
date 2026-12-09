@@ -51,6 +51,10 @@ fn example(code: Code) -> Option<fn() -> TempDir> {
             let text = format!("say hello\n\n{HELLO}");
             project(&[("hello.fam", text.as_bytes())])
         }),
+        Code::Syntax => Some(|| {
+            let text = HELLO.replace("hello()", "hello(");
+            project(&[("hello.fam", text.as_bytes())])
+        }),
         Code::UnhandledFailure => None,
     }
 }
@@ -64,7 +68,9 @@ fn corrected(code: Code) -> Option<fn() -> TempDir> {
         }),
         Code::LanguageLine => Some(|| project(&[])),
         Code::LinkedSource => Some(|| project(&[("hello.fam", b"// Says hello.\n")])),
-        Code::NotADeclaration => Some(|| project(&[("hello.fam", HELLO.as_bytes())])),
+        Code::NotADeclaration | Code::Syntax => {
+            Some(|| project(&[("hello.fam", HELLO.as_bytes())]))
+        }
         Code::UnhandledFailure => None,
     }
 }

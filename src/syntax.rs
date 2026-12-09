@@ -106,8 +106,23 @@ pub(crate) struct NodeId(usize);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum NodeKind {
     File,
-    /// A declaration, from its description comments to its last line.
+    /// A declaration `fam` doesn't read yet, from its description comments to its last line.
     Declaration,
+    /// A function, from its description comments to the line that closes its body.
+    Function,
+    /// The parentheses after a function's name and what they hold.
+    Parameters,
+    /// A function's `->` and the type after it.
+    ReturnType,
+    /// A function's braces and the statements in them.
+    Body,
+    /// A `return` and what it returns.
+    Return,
+    String,
+    /// An expression that breaks off, such as a string with no closing quote.
+    Incomplete,
+    /// A form the design allows and `fam` doesn't read yet.
+    Unread,
     /// Text that recovery passed over, such as a run of top-level lines that aren't declarations.
     Skipped,
 }
@@ -120,27 +135,42 @@ struct Node {
 }
 
 impl Tree {
-    /// A tree of `tokens` whose `File` node holds every token and has the nodes of `top_level` as its children, in order.
-    fn new(tokens: Vec<Token>, top_level: Vec<Node>) -> Self {
+    /// A tree of `tokens` with only its `File` node, which holds every token.
+    fn new(tokens: Vec<Token>) -> Self {
         let file = Node {
             kind: NodeKind::File,
             tokens: 0..tokens.len(),
-            children: (1..=top_level.len()).map(NodeId).collect(),
+            children: Vec::new(),
         };
         Self {
             tokens,
-            nodes: std::iter::once(file).chain(top_level).collect(),
+            nodes: vec![file],
         }
     }
 
+    /// Adds a node of `kind` as the last child of `parent`, and returns it. It starts at the token at `start` and holds nothing until `end` says where it ends.
+    fn add(&mut self, parent: NodeId, kind: NodeKind, start: usize) -> NodeId {
+        let id = NodeId(self.nodes.len());
+        self.nodes.push(Node {
+            kind,
+            tokens: start..start,
+            children: Vec::new(),
+        });
+        self.node_mut(parent).children.push(id);
+        id
+    }
+
+    /// Ends the node before the token at `end`.
+    fn end(&mut self, id: NodeId, end: usize) {
+        self.node_mut(id).tokens.end = end;
+    }
+
+    /// The kind of the node added last.
+    fn last_kind(&self) -> Option<NodeKind> {
+        self.nodes.last().map(|node| node.kind)
+    }
+
     /// The `File` node, which holds every token.
-    #[cfg_attr(
-        not(any(test, fuzzing)),
-        expect(
-            dead_code,
-            reason = "nothing in `fam` reads the tree yet, and the tests and the fuzz target do"
-        )
-    )]
     #[expect(
         clippy::unused_self,
         reason = "the root is always the first node, and callers still ask the tree for it"
@@ -150,13 +180,6 @@ impl Tree {
     }
 
     /// What the node is.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "nothing in `fam` reads the tree yet, and the tests do"
-        )
-    )]
     pub(crate) fn kind(&self, id: NodeId) -> NodeKind {
         self.node(id).kind
     }
@@ -205,6 +228,16 @@ impl Tree {
     fn node(&self, id: NodeId) -> &Node {
         self.nodes
             .get(id.0)
+            .expect("a `NodeId` is made only by the tree that holds its node")
+    }
+
+    #[expect(
+        clippy::expect_used,
+        reason = "a `NodeId` is made only by the tree that holds its node"
+    )]
+    fn node_mut(&mut self, id: NodeId) -> &mut Node {
+        self.nodes
+            .get_mut(id.0)
             .expect("a `NodeId` is made only by the tree that holds its node")
     }
 

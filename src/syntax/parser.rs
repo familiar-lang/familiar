@@ -1,66 +1,439 @@
-use std::ops::Range;
-
 use super::lexer::{Token, TokenKind};
-use super::{DECLARATION_KEYWORDS, Node, NodeKind, Parse, Start, Tree, declaration_start};
+use super::{DECLARATION_KEYWORDS, NodeId, NodeKind, Parse, Start, Tree, declaration_start};
 use crate::problems::{Code, LineStarts, Location, Problem};
 
 #[cfg(test)]
 mod tests;
 
-/// The tree of `tokens`, the tokens of the source at `path` whose line starts are `lines`, and its problems.
-/// Each top-level line starts a declaration or belongs to a run of lines that aren't declarations, which is one problem.
+/// The words that start a function's header lines.
+const HEADER_WORDS: [&str; 4] = ["uses", "fails", "requires", "ensures"];
+
+/// The tree of `tokens`, the tokens of the source at `path` whose line starts are `lines`, and its problems in the order found.
 pub(super) fn parse_file(path: &str, lines: &LineStarts, tokens: Vec<Token>) -> Parse {
-    let mut top_level: Vec<Node> = Vec::new();
-    let mut problems = Vec::new();
-    // The first token of the comment lines right above the current line, with no blank line between.
-    let mut comments = None;
-    for line in split_lines(&tokens) {
-        let (start, offset) = match line.kind {
-            LineKind::Blank => {
-                comments = None;
-                continue;
+    let mut parser = Parser {
+        path,
+        lines,
+        tree: Tree::new(tokens),
+        problems: Vec::new(),
+        at: 0,
+    };
+    parser.file();
+    Parse {
+        tree: parser.tree,
+        problems: parser.problems,
+    }
+}
+
+/// One pass over a source's tokens, front to back.
+struct Parser<'a> {
+    path: &'a str,
+    lines: &'a LineStarts,
+    tree: Tree,
+    problems: Vec<Problem>,
+    /// The index of the next token, or the number of tokens at the end of the file.
+    at: usize,
+}
+
+/// A problem that says what was expected is reported at the next token, and the text from there can't be read.
+struct Unexpected;
+
+/// A line: the index of its line break, or the number of tokens, and what it holds.
+struct Line {
+    end: usize,
+    kind: LineKind,
+}
+
+enum LineKind {
+    /// Nothing, or only spaces and tabs.
+    Blank,
+    /// A `//` comment after any spaces and tabs.
+    Comment,
+    /// Anything else, and how it starts a declaration.
+    Code(Start),
+}
+
+impl Parser<'_> {
+    /// Reads every top-level line: it starts a declaration, stays in the one above, or belongs to a run of lines that aren't declarations, which is one problem.
+    fn file(&mut self) {
+        self.take(TokenKind::ByteOrderMark);
+        // The last node, when the next line may stay in it.
+        let mut open = None;
+        // The first token of the comment lines right above the current line, with no blank line between.
+        let mut comments = None;
+        while self.peek().is_some() {
+            let first = self.at;
+            let line = self.line();
+            match line.kind {
+                LineKind::Blank => comments = None,
+                LineKind::Comment => {
+                    comments.get_or_insert(first);
+                }
+                LineKind::Code(start) => {
+                    let above = comments.take();
+                    if !open.is_some_and(|node| stays_in(self.tree.kind(node), start)) {
+                        self.take(TokenKind::Space);
+                        open = if start == Start::None {
+                            self.report(self.at, Code::NotADeclaration, not_a_declaration_reason());
+                            Some(self.tree.add(self.tree.root(), NodeKind::Skipped, first))
+                        } else {
+                            self.declaration(above.unwrap_or(first))
+                        };
+                    }
+                    if let Some(node) = open {
+                        self.tree.end(node, line.end);
+                    }
+                }
             }
-            LineKind::Comment => {
-                comments.get_or_insert(line.tokens.start);
-                continue;
-            }
-            LineKind::Code { start, offset } => (start, offset),
-        };
-        let above = comments.take();
-        if let Some(node) = top_level.last_mut()
-            && stays_in(node.kind, start)
-        {
-            node.tokens.end = line.tokens.end;
-            continue;
+            self.take_line();
+            self.take(TokenKind::Newline);
         }
-        let (kind, from) = if start == Start::None {
-            problems.push(Problem::new(
-                Code::NotADeclaration,
-                Location::at(path, lines, offset),
-                not_a_declaration_reason(),
-            ));
-            (NodeKind::Skipped, line.tokens.start)
-        } else {
-            (NodeKind::Declaration, above.unwrap_or(line.tokens.start))
+    }
+
+    /// The line that starts at the next token. A block comment that spans line breaks belongs to the line it starts on.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "`end` counts tokens in the list, so it is at most the list's length"
+    )]
+    fn line(&self) -> Line {
+        let mut end = self.at;
+        let mut text = String::new();
+        let mut first = None;
+        let rest = self.tree.tokens.iter().skip(self.at);
+        for token in rest.take_while(|token| token.kind != TokenKind::Newline) {
+            end += 1;
+            text.push_str(&token.text);
+            if token.kind != TokenKind::Space {
+                first.get_or_insert(token.kind);
+            }
+        }
+        let kind = match first {
+            None => LineKind::Blank,
+            Some(TokenKind::Comment) => LineKind::Comment,
+            Some(_) => LineKind::Code(declaration_start(&text)),
         };
-        top_level.push(Node {
-            kind,
-            tokens: from..line.tokens.end,
-            children: Vec::new(),
+        Line { end, kind }
+    }
+
+    /// Reads the declaration whose first word is the next token, into a node that starts at the token `start`.
+    /// Returns the node of a declaration `fam` doesn't read yet, since the lines below may stay in it.
+    fn declaration(&mut self, start: usize) -> Option<NodeId> {
+        if self.next_name() == Some("private") {
+            self.advance();
+            self.take(TokenKind::Space);
+        }
+        let word = self.next_name();
+        if word == Some("function") {
+            self.function(start);
+            return None;
+        }
+        let keyword = DECLARATION_KEYWORDS
+            .iter()
+            .find(|&&keyword| word == Some(keyword));
+        // The line starts a declaration, so a word here that isn't a keyword is `export`.
+        match keyword {
+            Some(keyword) => self.report_unread(&format!("`{keyword}` declarations")),
+            None => self.report_unread("`export`"),
+        }
+        Some(
+            self.tree
+                .add(self.tree.root(), NodeKind::Declaration, start),
+        )
+    }
+
+    /// Reads a function from its keyword, the next token, to the end of its last line with code.
+    fn function(&mut self, start: usize) {
+        let node = self.tree.add(self.tree.root(), NodeKind::Function, start);
+        self.advance();
+        if self.signature(node).is_err() || self.body(node).is_err() {
+            self.skip(node, |_| false);
+        }
+        self.take(TokenKind::Space);
+        if !self.peek().is_none_or(ends_line) {
+            self.expected("the end of the line");
+            self.skip(node, |kind| kind == TokenKind::Newline);
+        }
+        // A skip to the end of the file went past the function's last line.
+        self.at = self.code_end();
+        self.take_line();
+        self.tree.end(node, self.at);
+    }
+
+    /// Reads a function's name, parentheses, return type and header lines.
+    fn signature(&mut self, function: NodeId) -> Result<(), Unexpected> {
+        self.take(TokenKind::Space);
+        self.require(TokenKind::Name, "the function's name")?;
+        self.take(TokenKind::Space);
+        self.parameters(function)?;
+        self.take(TokenKind::Space);
+        if self.peek() == Some(TokenKind::Arrow) {
+            self.return_type(function)?;
+        }
+        self.take_until(is_code);
+        if self
+            .next_name()
+            .is_some_and(|name| HEADER_WORDS.contains(&name))
+        {
+            self.unread(function, "header lines", |kind| {
+                kind == TokenKind::OpenBrace
+            });
+        }
+        Ok(())
+    }
+
+    fn parameters(&mut self, function: NodeId) -> Result<(), Unexpected> {
+        let start = self.at;
+        self.require(TokenKind::OpenParen, "`(`")?;
+        let node = self.tree.add(function, NodeKind::Parameters, start);
+        self.take_until(is_code);
+        if self.peek() == Some(TokenKind::Name) {
+            self.unread(node, "parameters", |kind| {
+                matches!(
+                    kind,
+                    TokenKind::CloseParen | TokenKind::Arrow | TokenKind::OpenBrace
+                )
+            });
+        }
+        let closed = self.require(TokenKind::CloseParen, "`)`");
+        self.end(node);
+        closed
+    }
+
+    /// Reads a return type from its `->`, the next token.
+    fn return_type(&mut self, function: NodeId) -> Result<(), Unexpected> {
+        let node = self.tree.add(function, NodeKind::ReturnType, self.at);
+        self.advance();
+        self.take(TokenKind::Space);
+        let named = self.require(TokenKind::Name, "a type name after `->`");
+        if named.is_ok() {
+            self.take(TokenKind::Space);
+            let ends = |kind| ends_line(kind) || kind == TokenKind::OpenBrace;
+            if !self.peek().is_none_or(ends) {
+                self.unread(node, "this return type", ends);
+            }
+        }
+        self.end(node);
+        named
+    }
+
+    /// Reads a body, its braces included. A body with no `}` runs to the end of the file.
+    fn body(&mut self, function: NodeId) -> Result<(), Unexpected> {
+        let open = self.at;
+        self.require(TokenKind::OpenBrace, "`{`")?;
+        let node = self.tree.add(function, NodeKind::Body, open);
+        self.take_until(is_code);
+        while !self.take(TokenKind::CloseBrace) {
+            if self.peek().is_none() {
+                // A skip or an unclosed string may have taken the `}`, so that a missing one follows from its problem.
+                if !matches!(
+                    self.tree.last_kind(),
+                    Some(NodeKind::Skipped | NodeKind::Incomplete)
+                ) {
+                    self.report(
+                        open,
+                        Code::Syntax,
+                        "Expected `}` to close the body, found the end of the file.",
+                    );
+                }
+                break;
+            }
+            if self.statement(node).is_err() {
+                self.skip(node, |_| false);
+            }
+            self.take_until(is_code);
+        }
+        self.end(node);
+        Ok(())
+    }
+
+    /// Reads a statement from its first token, the next one, to where it ends.
+    fn statement(&mut self, body: NodeId) -> Result<(), Unexpected> {
+        match self.next_name() {
+            Some("return") => self.return_statement(body),
+            Some(_) => self.unread_statement(body, "statements other than `return`"),
+            None => return Err(self.expected("a statement")),
+        }
+        self.take(TokenKind::Space);
+        if self.peek().is_none_or(ends_statement) {
+            Ok(())
+        } else {
+            Err(self.expected("the end of the line"))
+        }
+    }
+
+    /// Reads a `return`, the next token, and what it returns.
+    fn return_statement(&mut self, body: NodeId) {
+        let node = self.tree.add(body, NodeKind::Return, self.at);
+        self.advance();
+        self.take(TokenKind::Space);
+        match self.peek() {
+            Some(TokenKind::String) => self.leaf(node, NodeKind::String),
+            Some(TokenKind::UnclosedString) => {
+                self.report(
+                    self.at,
+                    Code::Syntax,
+                    "Expected the string's closing quote, found the end of the line.",
+                );
+                self.leaf(node, NodeKind::Incomplete);
+            }
+            Some(kind) if !ends_statement(kind) => {
+                self.unread_statement(node, "anything but a string after `return`");
+            }
+            _ => {}
+        }
+        self.end(node);
+    }
+
+    /// Takes unread text in a body up to where a statement ends outside the text's own braces.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "`depth` is at most the number of tokens, and a `}` at depth 0 ends the text"
+    )]
+    fn unread_statement(&mut self, parent: NodeId, form: &str) {
+        let mut depth = 0_usize;
+        self.unread(parent, form, |kind| {
+            if depth == 0 && ends_statement(kind) {
+                return true;
+            }
+            match kind {
+                TokenKind::OpenBrace => depth += 1,
+                TokenKind::CloseBrace => depth -= 1,
+                _ => {}
+            }
+            false
         });
     }
-    Parse {
-        tree: Tree::new(tokens, top_level),
-        problems,
+
+    /// Reports `form` as one `fam` doesn't read yet, and takes it into an `Unread` node, up to the first token that `ends` it.
+    fn unread(&mut self, parent: NodeId, form: &str, ends: impl FnMut(TokenKind) -> bool) {
+        self.report_unread(form);
+        let node = self.tree.add(parent, NodeKind::Unread, self.at);
+        self.take_until(ends);
+        self.end(node);
+    }
+
+    /// Takes text that can't be read into a `Skipped` node, up to the first token that `ends` it. Text with no code in it gets no node.
+    fn skip(&mut self, parent: NodeId, ends: impl FnMut(TokenKind) -> bool) {
+        let start = self.at;
+        self.take_until(ends);
+        if self.code_end() > start {
+            let node = self.tree.add(parent, NodeKind::Skipped, start);
+            self.end(node);
+        }
+    }
+
+    /// Takes the next token as a node of its own.
+    fn leaf(&mut self, parent: NodeId, kind: NodeKind) {
+        let node = self.tree.add(parent, kind, self.at);
+        self.advance();
+        self.end(node);
+    }
+
+    /// Ends a node inside a function with the last token taken that isn't a space, a line break or a comment.
+    fn end(&mut self, node: NodeId) {
+        self.tree.end(node, self.code_end());
+    }
+
+    /// The index after the last token taken that isn't a space, a line break or a comment.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "a token's index is below the length of the token list, so one more fits in `usize`"
+    )]
+    fn code_end(&self) -> usize {
+        let mut taken = self.tree.tokens.iter().take(self.at);
+        taken
+            .rposition(|token| is_code(token.kind))
+            .map_or(0, |last| last + 1)
+    }
+
+    /// The kind of the next token, or `None` at the end of the file.
+    fn peek(&self) -> Option<TokenKind> {
+        self.tree.tokens.get(self.at).map(|token| token.kind)
+    }
+
+    /// The text of the next token when it is a name.
+    fn next_name(&self) -> Option<&str> {
+        self.tree
+            .tokens
+            .get(self.at)
+            .filter(|token| token.kind == TokenKind::Name)
+            .map(|token| token.text.as_str())
+    }
+
+    /// Takes the next token, which the caller has seen.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "a token follows, so one more is at most the length of the token list"
+    )]
+    fn advance(&mut self) {
+        self.at += 1;
+    }
+
+    /// Takes the next token when it is of `kind`, and returns whether it was.
+    fn take(&mut self, kind: TokenKind) -> bool {
+        let found = self.peek() == Some(kind);
+        if found {
+            self.advance();
+        }
+        found
+    }
+
+    /// Takes tokens up to the first one that `ends` them or the end of the file.
+    fn take_until(&mut self, mut ends: impl FnMut(TokenKind) -> bool) {
+        while self.peek().is_some_and(|kind| !ends(kind)) {
+            self.advance();
+        }
+    }
+
+    /// Takes the rest of the line, up to its line break.
+    fn take_line(&mut self) {
+        self.take_until(|kind| kind == TokenKind::Newline);
+    }
+
+    /// Takes the next token when it is of `kind`, which a reason calls `what`, or reports that it was expected.
+    fn require(&mut self, kind: TokenKind, what: &str) -> Result<(), Unexpected> {
+        if self.take(kind) {
+            Ok(())
+        } else {
+            Err(self.expected(what))
+        }
+    }
+
+    /// Reports that `what` was expected at the next token.
+    fn expected(&mut self, what: &str) -> Unexpected {
+        let reason = format!("Expected {what}, found {}.", found(self.peek()));
+        self.report(self.at, Code::Syntax, reason);
+        Unexpected
+    }
+
+    /// Reports the next token as the start of a form that `fam` doesn't read yet.
+    fn report_unread(&mut self, form: &str) {
+        let reason = format!("`fam` doesn't read {form} yet.");
+        self.report(self.at, Code::Syntax, reason);
+    }
+
+    /// Reports a problem at the token at `index`, or at the end of the file when no token is there.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "an offset in a source held in memory is below `usize::MAX`"
+    )]
+    fn report(&mut self, index: usize, code: Code, reason: impl Into<String>) {
+        let tokens = &self.tree.tokens;
+        let offset = match tokens.get(index) {
+            Some(token) => token.start,
+            None => tokens.last().map_or(0, |last| last.start + last.text.len()),
+        };
+        let location = Location::at(self.path, self.lines, offset);
+        self.problems.push(Problem::new(code, location, reason));
     }
 }
 
 /// Whether a code line that starts a declaration as `start` stays in the last node, of kind `kind`.
 /// A run of lines that aren't declarations ends at any declaration line, and a declaration at the next strong one.
 fn stays_in(kind: NodeKind, start: Start) -> bool {
-    match kind {
-        NodeKind::Skipped => start == Start::None,
-        NodeKind::Declaration | NodeKind::File => start != Start::Strong,
+    if kind == NodeKind::Skipped {
+        start == Start::None
+    } else {
+        start != Start::Strong
     }
 }
 
@@ -73,63 +446,46 @@ fn not_a_declaration_reason() -> String {
     )
 }
 
-/// A line: its tokens up to its line break, without a leading byte order mark, and what it holds.
-struct Line {
-    tokens: Range<usize>,
-    kind: LineKind,
+/// Whether a token is more than a space, a line break or a comment.
+fn is_code(kind: TokenKind) -> bool {
+    !matches!(
+        kind,
+        TokenKind::Space | TokenKind::Newline | TokenKind::Comment
+    )
 }
 
-enum LineKind {
-    /// Nothing, or only spaces and tabs.
-    Blank,
-    /// A `//` comment after any spaces and tabs.
-    Comment,
-    /// Anything else: how the line starts a declaration, and the offset of its first token that isn't spaces or tabs.
-    Code { start: Start, offset: usize },
+/// Whether a token ends what a line holds: its line break, or a comment.
+fn ends_line(kind: TokenKind) -> bool {
+    matches!(kind, TokenKind::Newline | TokenKind::Comment)
 }
 
-/// The lines of `tokens`. A block comment that spans line breaks belongs to the line it starts on.
-#[expect(
-    clippy::arithmetic_side_effects,
-    reason = "a token's index is below the length of the token list, so one more fits in `usize`"
-)]
-fn split_lines(tokens: &[Token]) -> Vec<Line> {
-    let mut lines = Vec::new();
-    let mut line_start = 0;
-    let mut text = String::new();
-    let mut first_code = None;
-    for (index, token) in tokens.iter().enumerate() {
-        match token.kind {
-            TokenKind::ByteOrderMark => line_start = index + 1,
-            TokenKind::Newline => {
-                lines.push(Line::new(line_start..index, &text, first_code));
-                line_start = index + 1;
-                text.clear();
-                first_code = None;
-            }
-            kind => {
-                text.push_str(&token.text);
-                if kind != TokenKind::Space {
-                    first_code.get_or_insert((kind, token.start));
-                }
-            }
-        }
-    }
-    lines.push(Line::new(line_start..tokens.len(), &text, first_code));
-    lines
+/// Whether a token ends a statement.
+fn ends_statement(kind: TokenKind) -> bool {
+    ends_line(kind) || kind == TokenKind::CloseBrace
 }
 
-impl Line {
-    /// The line of the tokens in `tokens`, whose text is `text` and whose first token that isn't spaces or tabs is `first_code`, as its kind and offset.
-    fn new(tokens: Range<usize>, text: &str, first_code: Option<(TokenKind, usize)>) -> Self {
-        let kind = match first_code {
-            None => LineKind::Blank,
-            Some((TokenKind::Comment, _)) => LineKind::Comment,
-            Some((_, offset)) => LineKind::Code {
-                start: declaration_start(text),
-                offset,
-            },
-        };
-        Self { tokens, kind }
+/// What a reason calls the token found, by its kind and never by its text, or the end of the file.
+fn found(kind: Option<TokenKind>) -> &'static str {
+    let Some(kind) = kind else {
+        return "the end of the file";
+    };
+    match kind {
+        TokenKind::Space => "a space",
+        TokenKind::Newline => "the end of the line",
+        TokenKind::Comment => "a comment",
+        TokenKind::Name => "a name",
+        TokenKind::String => "a string",
+        TokenKind::UnclosedString => "an unclosed string",
+        TokenKind::OpenParen => "`(`",
+        TokenKind::CloseParen => "`)`",
+        TokenKind::OpenBrace => "`{`",
+        TokenKind::CloseBrace => "`}`",
+        TokenKind::Arrow => "`->`",
+        TokenKind::Semicolon => "`;`",
+        TokenKind::SingleQuoted => "a single-quoted string",
+        TokenKind::BlockComment => "a block comment",
+        TokenKind::TripleEquals => "`===`",
+        TokenKind::ByteOrderMark => "a byte order mark",
+        TokenKind::Unknown => "an unknown character",
     }
 }

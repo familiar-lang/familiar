@@ -1,0 +1,8 @@
+---
+source: tests/fam/check.rs
+expression: run.stdout
+---
+FAM0005  syntax problem                        hello.fam:2
+         Expected `)`, found `->`.
+
+1 problem
