@@ -136,6 +136,7 @@ impl Parser<'_> {
     }
 
     /// Reads a function from its keyword, the next token, to the end of its last line with code.
+    /// Leaves the parser on that line with no code left on it, or at the end of the file, since the caller goes on at the next line.
     fn function(&mut self, start: usize) {
         let node = self.tree.add(self.tree.root(), NodeKind::Function, start);
         self.advance();
@@ -210,54 +211,53 @@ impl Parser<'_> {
         let open = self.at;
         self.require(TokenKind::OpenBrace, "`{`")?;
         let node = self.tree.add(function, NodeKind::Body, open);
+        // Whether the last statement was a `return` with an unclosed string, which may have taken the `}`.
+        let mut unclosed = false;
         self.take_until(is_code);
         while !self.take(TokenKind::CloseBrace) {
             if self.peek().is_none() {
-                // A skip or an unclosed string may have taken the `}`, so that a missing one follows from its problem.
-                if !matches!(
-                    self.tree.last_kind(),
-                    Some(NodeKind::Skipped | NodeKind::Incomplete)
-                ) {
-                    self.report(
-                        open,
-                        Code::Syntax,
-                        "Expected `}` to close the body, found the end of the file.",
-                    );
+                if !unclosed {
+                    self.expected_at(open, "`}` to close the body", None);
                 }
                 break;
             }
-            if self.statement(node).is_err() {
+            let Ok(string_unclosed) = self.statement(node) else {
+                // The skip runs to the end of the file and may take the `}`, so a missing one isn't reported.
                 self.skip(node, |_| false);
-            }
+                break;
+            };
+            unclosed = string_unclosed;
             self.take_until(is_code);
         }
         self.end(node);
         Ok(())
     }
 
-    /// Reads a statement from its first token, the next one, to where it ends.
-    fn statement(&mut self, body: NodeId) -> Result<(), Unexpected> {
-        match self.next_name() {
+    /// Reads a statement from its first token, the next one, to where it ends. Returns whether it is a `return` with an unclosed string.
+    fn statement(&mut self, body: NodeId) -> Result<bool, Unexpected> {
+        let unclosed = match self.next_name() {
             Some("return") => self.return_statement(body),
-            Some(_) => self.unread_statement(body, "statements other than `return`"),
+            Some(_) => {
+                self.unread_statement(body, "statements other than `return`");
+                false
+            }
             None => return Err(self.expected("a statement")),
-        }
-        self.require_end(ends_statement)
+        };
+        self.require_end(ends_statement)?;
+        Ok(unclosed)
     }
 
-    /// Reads a `return`, the next token, and what it returns.
-    fn return_statement(&mut self, body: NodeId) {
+    /// Reads a `return`, the next token, and what it returns. Returns whether that is an unclosed string.
+    fn return_statement(&mut self, body: NodeId) -> bool {
         let node = self.tree.add(body, NodeKind::Return, self.at);
         self.advance();
         self.take(TokenKind::Space);
-        match self.peek() {
+        let value = self.peek();
+        match value {
             Some(TokenKind::String) => self.leaf(node, NodeKind::String),
             Some(TokenKind::UnclosedString) => {
-                self.report(
-                    self.at,
-                    Code::Syntax,
-                    "Expected the string's closing quote, found the end of the line.",
-                );
+                let line_end = Some(TokenKind::Newline);
+                self.expected_at(self.at, "the string's closing quote", line_end);
                 self.leaf(node, NodeKind::Incomplete);
             }
             Some(kind) if !ends_statement(kind) => {
@@ -266,6 +266,7 @@ impl Parser<'_> {
             _ => {}
         }
         self.end(node);
+        value == Some(TokenKind::UnclosedString)
     }
 
     /// Takes unread text in a body up to where a statement ends outside the text's own braces.
@@ -296,12 +297,12 @@ impl Parser<'_> {
         self.end(node);
     }
 
-    /// Takes text that can't be read into a `Skipped` node, up to the first token that `ends` it. Text with no code in it gets no node.
+    /// Takes text that can't be read into a `Skipped` node, from its first code to the first token that `ends` it. Text with no code in it gets no node.
     fn skip(&mut self, parent: NodeId, ends: impl FnMut(TokenKind) -> bool) {
-        let start = self.at;
-        self.take_until(ends);
-        if self.code_end() > start {
-            let node = self.tree.add(parent, NodeKind::Skipped, start);
+        self.take_until(is_code);
+        if self.peek().is_some() {
+            let node = self.tree.add(parent, NodeKind::Skipped, self.at);
+            self.take_until(ends);
             self.end(node);
         }
     }
@@ -362,7 +363,7 @@ impl Parser<'_> {
         found
     }
 
-    /// Takes tokens up to the first one that `ends` them or the end of the file.
+    /// Takes tokens up to the first one that `ends` them or the end of the file. It asks `ends` once for each token, in order, so `ends` may count.
     fn take_until(&mut self, mut ends: impl FnMut(TokenKind) -> bool) {
         while self.peek().is_some_and(|kind| !ends(kind)) {
             self.advance();
@@ -390,9 +391,14 @@ impl Parser<'_> {
 
     /// Reports that `what` was expected at the next token.
     fn expected(&mut self, what: &str) -> Unexpected {
-        let reason = format!("Expected {what}, found {}.", found(self.peek()));
-        self.report(self.at, Code::Syntax, reason);
+        self.expected_at(self.at, what, self.peek());
         Unexpected
+    }
+
+    /// Reports at the token at `index` that `what` was expected and a token of `kind`, or the end of the file, was found.
+    fn expected_at(&mut self, index: usize, what: &str, kind: Option<TokenKind>) {
+        let reason = format!("Expected {what}, found {}.", found(kind));
+        self.report(index, Code::Syntax, reason);
     }
 
     /// Reports the next token as the start of a form that `fam` doesn't read yet.
@@ -406,7 +412,7 @@ impl Parser<'_> {
         clippy::arithmetic_side_effects,
         reason = "an offset in a source held in memory is below `usize::MAX`"
     )]
-    fn report(&mut self, index: usize, code: Code, reason: impl Into<String>) {
+    fn report(&mut self, index: usize, code: Code, reason: String) {
         let tokens = &self.tree.tokens;
         let offset = match tokens.get(index) {
             Some(token) => token.start,

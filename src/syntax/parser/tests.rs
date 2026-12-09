@@ -311,18 +311,22 @@ fn assert_body(body: &str, statements: &[(usize, NodeKind, &str)], problems: &[(
     );
 }
 
-/// Asserts that `body`, under the line `function f()`, gives only `problem`, and holds nodes of the kinds in `statements`
+/// Asserts that `body`, under the line `function f()`, gives only `problem`, and holds `statements`, each as its depth and its kind,
 /// and then a `Skipped` that starts with `skipped`.
 fn assert_body_skips(
     body: &str,
-    statements: &[NodeKind],
+    statements: &[(usize, NodeKind)],
     skipped: &str,
     problem: (Position, &str),
 ) {
     let text = format!("function f()\n{body}\n");
     let (nodes, problems) = outline(&text);
-    let kinds: Vec<_> = nodes.iter().map(|&(_, kind, _)| kind).collect();
-    let expected = [&[Function, Parameters, Body], statements, &[Skipped]].concat();
+    let kinds: Vec<_> = nodes
+        .iter()
+        .map(|&(depth, kind, _)| (depth, kind))
+        .collect();
+    let function = [(1, Function), (2, Parameters), (2, Body)];
+    let expected = [&function, statements, &[(3, Skipped)]].concat();
     assert_eq!(kinds, expected, "{text:?}");
     let (_, _, last) = nodes.last().unwrap();
     assert!(last.starts_with(skipped), "{last:?}");
@@ -382,6 +386,23 @@ fn a_private_function_and_one_with_no_arrow_parse() {
 }
 
 #[test]
+fn an_indented_declaration_line_starts_a_declaration() {
+    for text in ["  function f() {}\n", "\tprivate \t function f() {}\n"] {
+        assert_function(text, &[(2, Parameters, "()"), (2, Body, "{}")], &[]);
+    }
+    assert_parses(
+        "  type A\n",
+        &[(1, Declaration, "  type A")],
+        &[(at(1, 3), "`fam` doesn't read `type` declarations yet.")],
+    );
+    assert_parses(
+        "  export type A\n",
+        &[(1, Declaration, "  export type A")],
+        &[(at(1, 3), "`fam` doesn't read `export` yet.")],
+    );
+}
+
+#[test]
 fn spaces_line_breaks_and_comments_inside_the_parentheses_are_fine() {
     for parameters in ["( )", "(\n)", "( // none\n\n    // yet\n)"] {
         assert_function(
@@ -416,13 +437,13 @@ fn statements_end_at_a_line_break_a_brace_or_a_comment() {
 fn a_token_after_a_statement_is_a_problem() {
     assert_body_skips(
         "{\n    return \"a\" return \"b\"\n}",
-        &[Return, NodeKind::String],
+        &[(3, Return), (4, NodeKind::String)],
         "return \"b\"",
         (at(3, 16), "Expected the end of the line, found a name."),
     );
     assert_body_skips(
         "{\n    return \"a\";\n\n}",
-        &[Return, NodeKind::String],
+        &[(3, Return), (4, NodeKind::String)],
         ";",
         (at(3, 15), "Expected the end of the line, found `;`."),
     );
@@ -570,7 +591,7 @@ fn header_lines_with_no_body_are_two_problems() {
 
 #[test]
 fn a_return_of_anything_but_a_string_is_unread() {
-    for value in ["42", "name", "('a')", "/* a */", "f(\"a"] {
+    for value in ["42", "name", "'a'", "('a')", "/* a */", "f(\"a"] {
         let statement = format!("return {value}");
         assert_body(
             &format!("{{\n    {statement}\n    return\n}}"),
@@ -695,7 +716,7 @@ fn a_function_needs_a_name_on_its_line() {
     );
     assert_function(
         "function\nhello()\n",
-        &[(2, Skipped, "\nhello()")],
+        &[(2, Skipped, "hello()")],
         &[(
             at(1, 9),
             "Expected the function's name, found the end of the line.",
@@ -730,6 +751,26 @@ fn a_function_needs_its_parentheses() {
         &[
             (at(1, 16), "`fam` doesn't read parameters yet."),
             (at(1, 23), "Expected `)`, found `->`."),
+        ],
+    );
+    assert_function(
+        "function hello(a: Int {\n",
+        &[
+            (2, Parameters, "(a: Int"),
+            (3, Unread, "a: Int"),
+            (2, Skipped, "{"),
+        ],
+        &[
+            (at(1, 16), "`fam` doesn't read parameters yet."),
+            (at(1, 23), "Expected `)`, found `{`."),
+        ],
+    );
+    assert_function(
+        "function hello(a: Int\n",
+        &[(2, Parameters, "(a: Int"), (3, Unread, "a: Int")],
+        &[
+            (at(1, 16), "`fam` doesn't read parameters yet."),
+            (at(2, 1), "Expected `)`, found the end of the file."),
         ],
     );
 }
@@ -833,7 +874,8 @@ fn a_problem_at_the_file_end_sits_there() {
         ("\r\n", at(2, 1)),
         ("\n// é", at(2, 6)),
     ] {
-        let (nodes, problems) = outline(&format!("function f() -> String{end}"));
+        let text = format!("function f() -> String{end}");
+        let (nodes, problems) = outline(&text);
         assert_eq!(
             nodes,
             [
@@ -843,7 +885,7 @@ fn a_problem_at_the_file_end_sits_there() {
             ]
         );
         assert_syntax_problems(
-            end,
+            &text,
             &problems,
             &[(position, "Expected `{`, found the end of the file.")],
         );
@@ -852,6 +894,21 @@ fn a_problem_at_the_file_end_sits_there() {
 
 #[test]
 fn a_body_with_no_closing_brace_is_a_problem_at_its_opening_one() {
+    let reason = "Expected `}` to close the body, found the end of the file.";
+    assert_function(
+        "function f() {",
+        &[(2, Parameters, "()"), (2, Body, "{")],
+        &[(at(1, 14), reason)],
+    );
+    assert_function(
+        "function f() {\n    return\n",
+        &[
+            (2, Parameters, "()"),
+            (2, Body, "{\n    return"),
+            (3, Return, "return"),
+        ],
+        &[(at(1, 14), reason)],
+    );
     assert_parses(
         "function f() {\n    return \"a\" // note\n\n// below\n",
         &[
@@ -861,10 +918,7 @@ fn a_body_with_no_closing_brace_is_a_problem_at_its_opening_one() {
             (3, Return, "return \"a\""),
             (4, NodeKind::String, "\"a\""),
         ],
-        &[(
-            at(1, 14),
-            "Expected `}` to close the body, found the end of the file.",
-        )],
+        &[(at(1, 14), reason)],
     );
 }
 
@@ -896,6 +950,29 @@ fn an_unclosed_string_may_hold_the_closing_brace() {
             at(2, 10),
             "Expected the string's closing quote, found the end of the line.",
         )],
+    );
+}
+
+#[test]
+fn an_earlier_unclosed_string_doesnt_hide_a_missing_closing_brace() {
+    assert_body(
+        "{\n    return \"a\n    return \"b\"",
+        &[
+            (3, Return, "return \"a"),
+            (4, Incomplete, "\"a"),
+            (3, Return, "return \"b\""),
+            (4, NodeKind::String, "\"b\""),
+        ],
+        &[
+            (
+                at(2, 1),
+                "Expected `}` to close the body, found the end of the file.",
+            ),
+            (
+                at(3, 12),
+                "Expected the string's closing quote, found the end of the line.",
+            ),
+        ],
     );
 }
 

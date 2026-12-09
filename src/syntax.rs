@@ -166,11 +166,6 @@ impl Tree {
         self.node_mut(id).tokens.end = end;
     }
 
-    /// The kind of the node added last.
-    fn last_kind(&self) -> Option<NodeKind> {
-        self.nodes.last().map(|node| node.kind)
-    }
-
     /// The `File` node, which holds every token.
     #[expect(
         clippy::unused_self,
