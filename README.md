@@ -11,13 +11,13 @@ Familiar is in early development.
 
 ## Quick start
 
-To try `fam`, install Rust with rustup. Then, from the repo's root:
+To try `fam`, install Rust with rustup and clone this repository. Then, from the repo's root:
 
 ```sh
 cargo install --locked --path .
 ```
 
-Make a folder for your project, with two files in it. `fam.project` names the language version:
+Make a folder for your project, with two files in it, both saved as UTF-8. `fam.project` names the language version:
 
 ```text
 language 0.1

@@ -189,6 +189,14 @@ fn check_survives_truncated_and_odd_files() {
     }
 }
 
+/// A source with one good function.
+const GOOD: &str = r#"// Says hello.
+function hello() -> String
+{
+    return "Hello, world"
+}
+"#;
+
 /// A source with a line that isn't a declaration, a function with a broken signature, a good function and another such line.
 const BROKEN: &str = r#"say hello
 
@@ -219,9 +227,8 @@ fn fam_in_root_and_notes(root: &Path, args: &[&str]) -> Run {
 
 #[test]
 fn check_reads_a_project_end_to_end() {
-    let hello = "// Says hello.\nfunction hello() -> String\n{\n    return \"Hello, world\"\n}\n";
     let dir = project(&[
-        ("hello.fam", hello.as_bytes()),
+        ("hello.fam", GOOD.as_bytes()),
         ("build/broken.fam", b"say hello\n"),
         (".hidden/broken.fam", b"say hello\n"),
         ("nested/broken.fam", b"say hello\n"),
@@ -245,7 +252,7 @@ fn check_reads_a_project_end_to_end() {
     insta::assert_snapshot!("check_end_to_end_json", run.stdout);
 
     std::fs::write(root.join("bad.fam"), b"\xff").unwrap();
-    // It holds no `fam.project`, since a folder with one is skipped even when a link to it is followed.
+    // The folder outside holds no `fam.project`: a folder with one is skipped, so a followed link to it would add no problem.
     let outside = tempfile::tempdir().unwrap();
     std::fs::write(outside.path().join("broken.fam"), "say hello\n").unwrap();
     link_folder(outside.path(), &root.join("shared"));
