@@ -1161,3 +1161,439 @@ fn crlf_tabs_and_a_byte_order_mark_parse_like_lf_spaces_and_nothing() {
         }
     }
 }
+
+#[test]
+fn a_body_reports_each_broken_line_and_goes_on() {
+    assert_body(
+        "{\n    ; x\n    ) y\n    return \"ok\"\n}",
+        &[
+            (3, Skipped, "; x"),
+            (3, Skipped, ") y"),
+            (3, Return, "return \"ok\""),
+            (4, NodeKind::String, "\"ok\""),
+        ],
+        &[
+            (at(3, 5), "Expected a statement, found `;`."),
+            (at(4, 5), "Expected a statement, found `)`."),
+        ],
+    );
+}
+
+#[test]
+fn a_broken_line_that_opens_a_block_is_skipped_with_it() {
+    let block = "; {\n        return \"a\"\n    } x";
+    assert_body(
+        &format!("{{\n    {block}\n    return \"b\"\n}}"),
+        &[
+            (3, Skipped, block),
+            (3, Return, "return \"b\""),
+            (4, NodeKind::String, "\"b\""),
+        ],
+        &[(at(3, 5), "Expected a statement, found `;`.")],
+    );
+}
+
+#[test]
+fn a_skip_in_a_body_ends_where_unread_text_does() {
+    for end in ["}", " }", "\n}", " // note\n}"] {
+        assert_body(
+            &format!("{{ ; x{end}"),
+            &[(3, Skipped, "; x")],
+            &[(at(2, 3), "Expected a statement, found `;`.")],
+        );
+        assert_body(
+            &format!("{{ return \"a\"; x{end}"),
+            &[
+                (3, Return, "return \"a\""),
+                (4, NodeKind::String, "\"a\""),
+                (3, Skipped, "; x"),
+            ],
+            &[(at(2, 13), "Expected the end of the line, found `;`.")],
+        );
+    }
+}
+
+#[test]
+fn a_skip_in_a_body_leaves_the_bodys_closing_brace() {
+    assert_function(
+        "function f()\n{ ; } {\n",
+        &[
+            (2, Parameters, "()"),
+            (2, Body, "{ ; }"),
+            (3, Skipped, ";"),
+            (2, Skipped, "{"),
+        ],
+        &[
+            (at(2, 3), "Expected a statement, found `;`."),
+            (at(2, 7), "Expected the end of the line, found `{`."),
+        ],
+    );
+}
+
+#[test]
+fn a_skip_after_the_closing_brace_ends_with_its_line() {
+    assert_parses(
+        "function f()\n{\n} {\nfunction (\n}\n",
+        &[
+            (1, Function, "function f()\n{\n} {"),
+            (2, Parameters, "()"),
+            (2, Body, "{\n}"),
+            (2, Skipped, "{"),
+            (1, Function, "function (\n}"),
+            (2, Skipped, "(\n}"),
+        ],
+        &[
+            (at(3, 3), "Expected the end of the line, found `{`."),
+            (at(4, 10), "Expected the function's name, found `(`."),
+        ],
+    );
+}
+
+#[test]
+fn a_skip_compares_tokens() {
+    for skipped in [
+        "; \"{\"",
+        "; '{'",
+        "; /* {\nfunction g() {}\n*/",
+        "; {\n    \"}\" // }\n    }",
+    ] {
+        assert_body(
+            &format!("{{\n    {skipped}\n    return\n}}"),
+            &[(3, Skipped, skipped), (3, Return, "return")],
+            &[(at(3, 5), "Expected a statement, found `;`.")],
+        );
+    }
+    let skipped = "-> \"{\" '{' /* {\nfunction g() {}\n*/";
+    assert_function(
+        &format!("function f( {skipped} // {{\n{{\n}}\n"),
+        &[
+            (2, Parameters, "("),
+            (2, Skipped, skipped),
+            (2, Body, "{\n}"),
+        ],
+        &[(at(1, 13), "Expected `)`, found `->`.")],
+    );
+}
+
+#[test]
+fn a_problem_in_the_first_lines_recovers_into_the_body() {
+    let parameters = (2, Parameters, "()");
+    for (first_line, parts, position, reason) in [
+        (
+            "function ( -> String",
+            &[(2, Skipped, "( -> String")][..],
+            at(1, 10),
+            "Expected the function's name, found `(`.",
+        ),
+        (
+            "function f -> String",
+            &[(2, Skipped, "-> String")],
+            at(1, 12),
+            "Expected `(`, found `->`.",
+        ),
+        (
+            "function f( -> String",
+            &[(2, Parameters, "("), (2, Skipped, "-> String")],
+            at(1, 13),
+            "Expected `)`, found `->`.",
+        ),
+        (
+            "function f() -> ; x",
+            &[parameters, (2, ReturnType, "->"), (2, Skipped, "; x")],
+            at(1, 17),
+            "Expected a type name after `->`, found `;`.",
+        ),
+        (
+            "function f() ; x",
+            &[parameters, (2, Skipped, "; x")],
+            at(1, 14),
+            "Expected `{`, found `;`.",
+        ),
+    ] {
+        let body = [
+            (2, Body, "{\n    return \"a\"\n}"),
+            (3, Return, "return \"a\""),
+            (4, NodeKind::String, "\"a\""),
+        ];
+        for before_body in [" ", "\n", " // note\n\n// why\n"] {
+            assert_function(
+                &format!("{first_line}{before_body}{}\n", body[0].2),
+                &[parts, &body].concat(),
+                &[(position, reason)],
+            );
+        }
+    }
+}
+
+#[test]
+fn a_first_line_that_breaks_off_recovers_into_the_body() {
+    for (first_line, found) in [
+        ("function f", "the end of the line"),
+        ("function f// why", "a comment"),
+    ] {
+        assert_function(
+            &format!("{first_line}\n{{\n}}\n"),
+            &[(2, Body, "{\n}")],
+            &[(at(1, 11), &format!("Expected `(`, found {found}."))],
+        );
+    }
+}
+
+#[test]
+fn a_brace_found_in_the_first_lines_is_skipped_with_its_block() {
+    let skipped = "{\n    if ok {\n    }\n    return \"a\"\n}\nsay x";
+    assert_function(
+        &format!("function f(a: Int {skipped}\n{{\n}}\n"),
+        &[
+            (2, Parameters, "(a: Int"),
+            (3, Unread, "a: Int"),
+            (2, Skipped, skipped),
+            (2, Body, "{\n}"),
+        ],
+        &[
+            (at(1, 12), "`fam` doesn't read parameters yet."),
+            (at(1, 19), "Expected `)`, found `{`."),
+        ],
+    );
+}
+
+#[test]
+fn a_closing_brace_in_the_first_lines_is_skipped_like_any_token() {
+    assert_function(
+        "function f(} -> String } {}\n",
+        &[
+            (2, Parameters, "("),
+            (2, Skipped, "} -> String }"),
+            (2, Body, "{}"),
+        ],
+        &[(at(1, 12), "Expected `)`, found `}`.")],
+    );
+}
+
+#[test]
+fn a_skip_doesnt_hide_a_missing_closing_brace() {
+    let missing = "Expected `}` to close the body, found the end of the file.";
+    assert_body(
+        "{\n    ; x",
+        &[(3, Skipped, "; x")],
+        &[
+            (at(2, 1), missing),
+            (at(3, 5), "Expected a statement, found `;`."),
+        ],
+    );
+    assert_body(
+        "{\n    return \"a\n    ; x",
+        &[
+            (3, Return, "return \"a"),
+            (4, Incomplete, "\"a"),
+            (3, Skipped, "; x"),
+        ],
+        &[
+            (at(2, 1), missing),
+            (
+                at(3, 12),
+                "Expected the string's closing quote, found the end of the line.",
+            ),
+            (at(4, 5), "Expected a statement, found `;`."),
+        ],
+    );
+}
+
+/// Asserts that each kind of declaration line, under the lines `function`, ends that function and starts its own declaration.
+/// The function holds `parts`. Its problems are `problems`, and then one at the declaration line when `expected` names what was expected there.
+fn assert_cut_off(
+    function: &str,
+    parts: &[(usize, NodeKind, &str)],
+    problems: &[(Position, &str)],
+    expected: Option<&str>,
+) {
+    // The lines above the declaration, its own text, the column of its first word, and the form `fam` doesn't read, if any.
+    for (above, declaration, column, unread) in [
+        ("", "function g() {}", 1, None),
+        ("", "private function g() {}", 1, None),
+        ("", " \tfunction g() {}", 3, None),
+        ("", "    private function g() {}", 5, None),
+        ("", "// Says g.\n  // Twice.\n  function g() {}", 3, None),
+        ("\n// Not its own.\n\n", "function g() {}", 1, None),
+        (
+            "// Not its own.\n\n",
+            "// Its own.\ntype B",
+            1,
+            Some("`type` declarations"),
+        ),
+        ("", "type B", 1, Some("`type` declarations")),
+        ("", "data B", 1, Some("`data` declarations")),
+        ("", "enum B", 1, Some("`enum` declarations")),
+        ("", "const b", 1, Some("`const` declarations")),
+        ("", "external b", 1, Some("`external` declarations")),
+        ("", "provide b", 1, Some("`provide` declarations")),
+        ("", "api b", 1, Some("`api` declarations")),
+        ("", "test \"b\"", 1, Some("`test` declarations")),
+        ("", "export function g() {}", 1, Some("`export`")),
+        ("", "  export private type B", 3, Some("`export`")),
+    ] {
+        let text = format!("{function}{above}{declaration}\n");
+        let position = at(text.lines().count(), column);
+        let expected = expected.map(|what| format!("Expected {what}, found a declaration line."));
+        let unread_reason = unread.map(|form| format!("`fam` doesn't read {form} yet."));
+        let at_declaration: Vec<_> = [&expected, &unread_reason]
+            .into_iter()
+            .flatten()
+            .map(|reason| (position, reason.as_str()))
+            .collect();
+        let declared = match unread {
+            Some(_) => vec![(1, Declaration, declaration)],
+            None => vec![
+                (1, Function, declaration),
+                (2, Parameters, "()"),
+                (2, Body, "{}"),
+            ],
+        };
+        let cut_off = (1, Function, function.trim_end());
+        assert_parses(
+            &text,
+            &[&[cut_off], parts, &declared].concat(),
+            &[problems, &at_declaration].concat(),
+        );
+    }
+}
+
+#[test]
+fn a_declaration_line_between_the_first_lines_starts_a_new_declaration() {
+    let parameters = (2, Parameters, "()");
+    assert_cut_off("function f()\n", &[parameters], &[], Some("`{`"));
+    assert_cut_off(
+        "function f() -> String\n",
+        &[parameters, (2, ReturnType, "-> String")],
+        &[],
+        Some("`{`"),
+    );
+    assert_cut_off(
+        "function f()\nuses A,\n    B\n",
+        &[parameters, (2, Unread, "uses A,\n    B")],
+        &[(at(2, 1), "`fam` doesn't read header lines yet.")],
+        Some("`{`"),
+    );
+}
+
+#[test]
+fn a_declaration_line_under_a_first_line_that_breaks_off_starts_a_new_declaration() {
+    for (first_line, parts, column, what) in [
+        ("function", &[][..], 9, "the function's name"),
+        ("function f", &[], 11, "`(`"),
+        (
+            "function f() ->",
+            &[(2, Parameters, "()"), (2, ReturnType, "->")],
+            16,
+            "a type name after `->`",
+        ),
+    ] {
+        let reason = format!("Expected {what}, found the end of the line.");
+        assert_cut_off(
+            &format!("{first_line}\n"),
+            parts,
+            &[(at(1, column), &reason)],
+            None,
+        );
+    }
+}
+
+#[test]
+fn a_declaration_line_inside_the_parentheses_starts_a_new_declaration() {
+    assert_cut_off("function f(\n", &[(2, Parameters, "(")], &[], Some("`)`"));
+    assert_cut_off(
+        "function f(\n    a: Int,\n",
+        &[(2, Parameters, "(\n    a: Int,"), (3, Unread, "a: Int,")],
+        &[(at(2, 5), "`fam` doesn't read parameters yet.")],
+        Some("`)`"),
+    );
+}
+
+#[test]
+fn a_declaration_line_inside_skipped_first_lines_starts_a_new_declaration() {
+    assert_cut_off(
+        "function f( -> String\nsay x\n",
+        &[(2, Parameters, "("), (2, Skipped, "-> String\nsay x")],
+        &[(at(1, 13), "Expected `)`, found `->`.")],
+        None,
+    );
+    assert_cut_off(
+        "function f( {\n    return \"a\"\n",
+        &[(2, Parameters, "("), (2, Skipped, "{\n    return \"a\"")],
+        &[(at(1, 13), "Expected `)`, found `{`.")],
+        None,
+    );
+}
+
+#[test]
+fn a_declaration_line_inside_a_body_starts_a_new_declaration() {
+    let unclosed = (
+        at(2, 1),
+        "Expected `}` to close the body, found a declaration line.",
+    );
+    let broken = (at(3, 5), "Expected a statement, found `;`.");
+    let unread = (
+        at(3, 5),
+        "`fam` doesn't read statements other than `return` yet.",
+    );
+    for (statement, node, problems) in [
+        ("return", Return, &[unclosed][..]),
+        ("let x = 1", Unread, &[unclosed, unread]),
+        ("; x", Skipped, &[unclosed, broken]),
+        ("if ok {\n        while ok {", Unread, &[unclosed, unread]),
+        ("; {\n        return \"a\"", Skipped, &[unclosed, broken]),
+    ] {
+        let body = format!("{{\n    {statement}");
+        assert_cut_off(
+            &format!("function f()\n{body}\n"),
+            &[
+                (2, Parameters, "()"),
+                (2, Body, &body),
+                (3, node, statement),
+            ],
+            problems,
+            None,
+        );
+    }
+}
+
+#[test]
+fn an_unclosed_string_above_a_declaration_line_may_hold_the_closing_brace() {
+    assert_cut_off(
+        "function f()\n{ return \"a }\n",
+        &[
+            (2, Parameters, "()"),
+            (2, Body, "{ return \"a }"),
+            (3, Return, "return \"a }"),
+            (4, Incomplete, "\"a }"),
+        ],
+        &[(
+            at(2, 10),
+            "Expected the string's closing quote, found the end of the line.",
+        )],
+        None,
+    );
+}
+
+#[test]
+fn a_keyword_alone_inside_a_function_doesnt_start_a_declaration() {
+    assert_function(
+        "function f(\ntype\n)\nuses A\nfunction (\n{\n    private test\n    return\n}\n",
+        &[
+            (2, Parameters, "(\ntype\n)"),
+            (3, Unread, "type"),
+            (2, Unread, "uses A\nfunction ("),
+            (2, Body, "{\n    private test\n    return\n}"),
+            (3, Unread, "private test"),
+            (3, Return, "return"),
+        ],
+        &[
+            (at(2, 1), "`fam` doesn't read parameters yet."),
+            (at(4, 1), "`fam` doesn't read header lines yet."),
+            (
+                at(7, 5),
+                "`fam` doesn't read statements other than `return` yet.",
+            ),
+        ],
+    );
+}

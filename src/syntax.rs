@@ -108,7 +108,7 @@ pub(crate) enum NodeKind {
     File,
     /// A declaration `fam` doesn't read yet, from its description comments to its last line.
     Declaration,
-    /// A function, from its description comments to the line that closes its body.
+    /// A function, from its description comments to its last line.
     Function,
     /// The parentheses after a function's name and what they hold.
     Parameters,
