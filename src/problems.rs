@@ -35,6 +35,7 @@ pub(crate) enum Code {
     LanguageLine = 2,
     LinkedSource = 3,
     NotADeclaration = 4,
+    Syntax = 5,
     #[cfg_attr(
         not(test),
         expect(
@@ -53,6 +54,7 @@ impl Code {
             Code::LanguageLine => "language line",
             Code::LinkedSource => "linked source",
             Code::NotADeclaration => "not a declaration",
+            Code::Syntax => "syntax problem",
             Code::UnhandledFailure => "unhandled failure",
         }
     }
