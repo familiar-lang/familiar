@@ -16,6 +16,7 @@ pub(super) fn parse_file(path: &str, lines: &LineStarts, tokens: Vec<Token>) -> 
         tree: Tree::new(tokens),
         problems: Vec::new(),
         at: 0,
+        place: Place::TopLevel,
     };
     parser.file();
     Parse {
@@ -24,7 +25,7 @@ pub(super) fn parse_file(path: &str, lines: &LineStarts, tokens: Vec<Token>) -> 
     }
 }
 
-/// One pass over a source's tokens, front to back.
+/// Walks a source's tokens front to back. It steps back only when a function ends, to the end of that function's last line with code.
 struct Parser<'a> {
     path: &'a str,
     lines: &'a LineStarts,
@@ -32,6 +33,18 @@ struct Parser<'a> {
     problems: Vec<Problem>,
     /// The index of the next token, or the number of tokens at the end of the file.
     at: usize,
+    place: Place,
+}
+
+/// Where the parser is, which says what a declaration line does there.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Place {
+    /// At the top level, where `file` asks about each line itself.
+    TopLevel,
+    /// In a function, which the next declaration line ends.
+    Function,
+    /// At the first word of the declaration line that ended the function. The text to read ends there, as it does at the end of the file.
+    CutOff,
 }
 
 /// A problem that says what was expected is reported at the next token, and the text from there can't be read.
@@ -140,20 +153,34 @@ impl Parser<'_> {
         )
     }
 
-    /// Reads a function from its keyword, the next token, to the end of its last line with code.
-    /// Leaves the parser on that line with no code left on it, or at the end of the file, since the caller goes on at the next line.
+    /// Reads a function from its keyword, the next token, to the end of its last line with code, and leaves the parser there.
     fn function(&mut self, start: usize) {
         let node = self.tree.add(self.tree.root(), NodeKind::Function, start);
+        self.place = Place::Function;
         self.advance();
-        if self.signature(node).is_err() || self.body(node).is_err() {
-            self.skip(node, |_| false);
-        } else if self.require_end(ends_line).is_err() {
-            self.skip(node, |kind| kind == TokenKind::Newline);
+        if self.signature(node).is_err() {
+            // The token found is never the body's `{`, so a `{` found is skipped with its block.
+            let mut first = true;
+            let opens_body = |kind| {
+                let opens = kind == TokenKind::OpenBrace && !first;
+                first = false;
+                opens
+            };
+            self.skip(node, outside_braces(opens_body));
         }
-        self.tree.end(node, self.line_end(self.code_end()));
+        if self.peek() == Some(TokenKind::OpenBrace) {
+            self.body(node);
+            if self.require_end(ends_line).is_err() {
+                self.skip(node, ends_line);
+            }
+        }
+        // `file` still has to read a declaration line that ended the function, and the comments above it.
+        self.at = self.line_end(self.code_end());
+        self.place = Place::TopLevel;
+        self.tree.end(node, self.at);
     }
 
-    /// Reads a function's name, parentheses, return type and header lines.
+    /// Reads a function's name, parentheses, return type and header lines, up to the `{` of its body.
     fn signature(&mut self, function: NodeId) -> Result<(), Unexpected> {
         self.take(TokenKind::Space);
         self.require(TokenKind::Name, "the function's name")?;
@@ -172,7 +199,11 @@ impl Parser<'_> {
                 kind == TokenKind::OpenBrace
             });
         }
-        Ok(())
+        if self.peek() == Some(TokenKind::OpenBrace) {
+            Ok(())
+        } else {
+            Err(self.expected("`{`"))
+        }
     }
 
     fn parameters(&mut self, function: NodeId) -> Result<(), Unexpected> {
@@ -210,12 +241,12 @@ impl Parser<'_> {
         named
     }
 
-    /// Reads a body, its braces included. A body with no `}` runs to the end of the file.
-    fn body(&mut self, function: NodeId) -> Result<(), Unexpected> {
+    /// Reads a body from its `{`, the next token, to its `}`. A body with no `}` runs to the end of the text to read.
+    fn body(&mut self, function: NodeId) {
         let open = self.at;
-        self.require(TokenKind::OpenBrace, "`{`")?;
         let node = self.tree.add(function, NodeKind::Body, open);
-        // Whether the last statement was a `return` with an unclosed string, which may have taken the `}`.
+        self.advance();
+        // Whether the last thing read was a `return` with an unclosed string, which may have taken the `}`.
         let mut unclosed = false;
         self.take_until(is_code);
         while !self.take(TokenKind::CloseBrace) {
@@ -225,16 +256,14 @@ impl Parser<'_> {
                 }
                 break;
             }
-            let Ok(string_unclosed) = self.statement(node) else {
-                // The skip runs to the end of the file and may take the `}`, so a missing one isn't reported.
-                self.skip(node, |_| false);
-                break;
-            };
-            unclosed = string_unclosed;
+            let statement = self.statement(node);
+            if statement.is_err() {
+                self.skip(node, outside_braces(ends_statement));
+            }
+            unclosed = statement.unwrap_or(false);
             self.take_until(is_code);
         }
         self.end(node);
-        Ok(())
     }
 
     /// Reads a statement from its first token, the next one, to where it ends. Returns whether it is a `return` with an unclosed string.
@@ -274,23 +303,8 @@ impl Parser<'_> {
     }
 
     /// Takes unread text in a body up to where a statement ends outside the text's own braces.
-    #[expect(
-        clippy::arithmetic_side_effects,
-        reason = "`depth` is at most the number of tokens, and a `}` at depth 0 ends the text"
-    )]
     fn unread_statement(&mut self, parent: NodeId, form: &str) {
-        let mut depth = 0_usize;
-        self.unread(parent, form, |kind| {
-            if depth == 0 && ends_statement(kind) {
-                return true;
-            }
-            match kind {
-                TokenKind::OpenBrace => depth += 1,
-                TokenKind::CloseBrace => depth -= 1,
-                _ => {}
-            }
-            false
-        });
+        self.unread(parent, form, outside_braces(ends_statement));
     }
 
     /// Reports `form` as one `fam` doesn't read yet, and takes it into an `Unread` node, up to the first token that `ends` it.
@@ -336,27 +350,40 @@ impl Parser<'_> {
             .map_or(0, |last| last + 1)
     }
 
-    /// The kind of the next token, or `None` at the end of the file.
+    /// The next token, or `None` at the end of the text to read.
+    fn next_token(&self) -> Option<&Token> {
+        let token = self.tree.tokens.get(self.at);
+        token.filter(|_| self.place != Place::CutOff)
+    }
+
+    /// The kind of the next token, or `None` at the end of the text to read.
     fn peek(&self) -> Option<TokenKind> {
-        self.tree.tokens.get(self.at).map(|token| token.kind)
+        self.next_token().map(|token| token.kind)
     }
 
     /// The text of the next token when it is a name.
     fn next_name(&self) -> Option<&str> {
-        self.tree
-            .tokens
-            .get(self.at)
+        self.next_token()
             .filter(|token| token.kind == TokenKind::Name)
             .map(|token| token.text.as_str())
     }
 
-    /// Takes the next token, which the caller has seen.
+    /// Takes the next token, which the caller has seen. Code that reads a function takes tokens only here.
+    /// After a line break in a function it asks about the next line. A declaration line there ends the text to read at its first word.
     #[expect(
         clippy::arithmetic_side_effects,
         reason = "a token follows, so one more is at most the length of the token list"
     )]
     fn advance(&mut self) {
+        let line_break = self.peek() == Some(TokenKind::Newline);
         self.at += 1;
+        if line_break
+            && self.place == Place::Function
+            && matches!(self.line().kind, LineKind::Code(Start::Strong))
+        {
+            self.at = self.find(self.at, |kind| kind != TokenKind::Space);
+            self.place = Place::CutOff;
+        }
     }
 
     /// Takes the next token when it is of `kind`, and returns whether it was.
@@ -368,7 +395,7 @@ impl Parser<'_> {
         found
     }
 
-    /// Takes tokens up to the first one that `ends` them or the end of the file. It asks `ends` once for each token, in order, so `ends` may count.
+    /// Takes tokens up to the first one that `ends` them or the end of the text to read. It asks `ends` once for each token, in order, so `ends` may count.
     fn take_until(&mut self, mut ends: impl FnMut(TokenKind) -> bool) {
         while self.peek().is_some_and(|kind| !ends(kind)) {
             self.advance();
@@ -384,7 +411,7 @@ impl Parser<'_> {
         }
     }
 
-    /// Takes spaces and tabs up to a token that `ends` the line or the end of the file, or reports that the line's end was expected.
+    /// Takes spaces and tabs up to a token that `ends` the line or the end of the text to read, or reports that the line's end was expected.
     fn require_end(&mut self, ends: fn(TokenKind) -> bool) -> Result<(), Unexpected> {
         self.take(TokenKind::Space);
         if self.peek().is_none_or(ends) {
@@ -400,9 +427,14 @@ impl Parser<'_> {
         Unexpected
     }
 
-    /// Reports at the token at `index` that `what` was expected and a token of `kind`, or the end of the file, was found.
+    /// Reports at the token at `index` that `what` was expected and a token of `kind`, or the end of the text to read, was found.
     fn expected_at(&mut self, index: usize, what: &str, kind: Option<TokenKind>) {
-        let reason = format!("Expected {what}, found {}.", found(kind));
+        let found = match kind {
+            Some(kind) => kind_name(kind),
+            None if self.place == Place::CutOff => "a declaration line",
+            None => "the end of the file",
+        };
+        let reason = format!("Expected {what}, found {found}.");
         self.report(index, Code::Syntax, reason);
     }
 
@@ -429,7 +461,7 @@ impl Parser<'_> {
 }
 
 /// Whether a code line that starts a declaration as `start` stays in the last node, of kind `kind`.
-/// A run of lines that aren't declarations ends at any declaration line, and a declaration at the next strong one.
+/// A run of lines that aren't declarations ends at any line that starts one, and a declaration at the next declaration line.
 fn stays_in(kind: NodeKind, start: Start) -> bool {
     if kind == NodeKind::Skipped {
         start == Start::None
@@ -465,11 +497,29 @@ fn ends_statement(kind: TokenKind) -> bool {
     ends_line(kind) || kind == TokenKind::CloseBrace
 }
 
-/// What a reason calls the token found, by its kind and never by its text, or the end of the file.
-fn found(kind: Option<TokenKind>) -> &'static str {
-    let Some(kind) = kind else {
-        return "the end of the file";
-    };
+/// What ends text that takes its blocks whole: the first token that `ends` it outside the text's own braces.
+/// A `}` the text didn't open doesn't count. It asks `ends` only about tokens outside those braces.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "`depth` is at most the number of tokens, and it goes down only from above 0"
+)]
+fn outside_braces(mut ends: impl FnMut(TokenKind) -> bool) -> impl FnMut(TokenKind) -> bool {
+    let mut depth = 0_usize;
+    move |kind| {
+        if depth == 0 && ends(kind) {
+            return true;
+        }
+        match kind {
+            TokenKind::OpenBrace => depth += 1,
+            TokenKind::CloseBrace if depth > 0 => depth -= 1,
+            _ => {}
+        }
+        false
+    }
+}
+
+/// What a reason calls a token, by its kind and never by its text.
+fn kind_name(kind: TokenKind) -> &'static str {
     match kind {
         TokenKind::Space => "a space",
         TokenKind::Newline => "the end of the line",

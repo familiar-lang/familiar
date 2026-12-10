@@ -9,6 +9,7 @@ Familiar's own words, from `dev/design.md`, which owns their full meaning. Use t
 | problem code | A problem's fixed id, as in `FAM0031` | error code |
 | source | A `.fam` file below the project that `fam check` reads | |
 | syntax tree | The tree `fam` parses a source into. It keeps every character, so it prints back the source exactly | AST |
+| declaration line | A line that starts with a declaration keyword, after `private` or `export` if either is there, and then a name or a string. It starts a new declaration, even inside a broken one | |
 | link | A symbolic link or junction. `fam` never follows one | symlink |
 | lint | A problem about legal code that is likely a mistake. It fails `check` but lets `test` and `dev` run | warning |
 | habit | A form brought from another language, reported with the Familiar form and a fix | anti-pattern |

@@ -136,14 +136,14 @@ impl<'a> Lexer<'a> {
     }
 
     /// Takes a block comment after its `/*`, up to the first `*/`.
-    /// An unclosed one ends before the line break above the first later line that strongly starts a declaration, or at the end of the text.
+    /// An unclosed one ends before the line break above the next declaration line, or at the end of the text.
     fn block_comment(&mut self, text: &mut String) {
         if self.close(text) {
             return;
         }
         loop {
             take_line(&mut self.chars, text);
-            if strong_line_follows(&self.chars) || !take_line_break(&mut self.chars, text) {
+            if declaration_line_follows(&self.chars) || !take_line_break(&mut self.chars, text) {
                 return;
             }
         }
@@ -210,8 +210,8 @@ fn at_line_break(cursor: &Cursor) -> bool {
     take_line_break(&mut cursor.clone(), &mut String::new())
 }
 
-/// Whether the line after the line break that comes next at `cursor` strongly starts a declaration. False at the end of the text.
-fn strong_line_follows(cursor: &Cursor) -> bool {
+/// Whether the line after the line break that comes next at `cursor` is a declaration line. False at the end of the text.
+fn declaration_line_follows(cursor: &Cursor) -> bool {
     let mut ahead = cursor.clone();
     take_line_break(&mut ahead, &mut String::new());
     let mut line = String::new();
