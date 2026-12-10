@@ -1,6 +1,6 @@
 # Familiar
 
-A general-purpose programming language for code that agents write and people read. The command is `fam`, and source files end in `.fam`. It will run on Windows x64 and Linux x64.
+A general-purpose programming language for code that agents write and people read. The command is `fam`, and source files end in `.fam`. It runs on Windows x64 and Linux x64.
 
 Familiar is in early development.
 
@@ -10,6 +10,44 @@ Familiar is in early development.
 - Security: [SECURITY.md](SECURITY.md)
 
 ## Quick start
+
+To try `fam`, install Rust with rustup. Then, from the repo's root:
+
+```sh
+cargo install --locked --path .
+```
+
+Make a folder for your project, with two files in it. `fam.project` names the language version:
+
+```text
+language 0.1
+```
+
+`hello.fam` is a source:
+
+```text
+// Says hello.
+function hello() -> String
+{
+    return "Hello, world"
+}
+```
+
+In that folder, run:
+
+```sh
+fam check
+```
+
+It prints:
+
+```text
+no problems
+```
+
+`fam` doesn't read most of the language yet, so it can report problems in code the spec allows.
+
+## Working on Familiar
 
 To work on Familiar, install Rust with rustup. It picks up the pinned toolchain from `rust-toolchain.toml`. Then, from the repo's root:
 

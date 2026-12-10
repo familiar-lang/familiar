@@ -1,0 +1,14 @@
+---
+source: tests/fam/check.rs
+expression: run.stdout
+---
+FAM0004  not a declaration                     broken.fam:1
+         A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
+
+FAM0005  syntax problem                        broken.fam:3
+         Expected `)`, found `->`.
+
+FAM0004  not a declaration                     broken.fam:13
+         A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
+
+3 problems

@@ -60,3 +60,21 @@ pub(crate) fn link_file(target: &Path, link: &Path) {
     std::os::windows::fs::symlink_file(target, link)
         .expect("a file link needs Developer Mode or an elevated shell on Windows");
 }
+
+/// Makes `link` a link to the folder `target`.
+#[cfg(unix)]
+pub(crate) fn link_folder(target: &Path, link: &Path) {
+    std::os::unix::fs::symlink(target, link).unwrap();
+}
+
+/// Makes `link` a junction to the folder `target`, which needs no privilege.
+#[cfg(windows)]
+pub(crate) fn link_folder(target: &Path, link: &Path) {
+    let output = Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(link)
+        .arg(target)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "mklink /J failed: {output:?}");
+}

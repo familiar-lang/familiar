@@ -1,4 +1,6 @@
-use crate::common::{fam, link_file, project};
+use std::path::Path;
+
+use crate::common::{Run, fam, link_file, link_folder, project};
 
 #[test]
 fn a_bad_project_file_prints_its_problem_and_exits_1() {
@@ -185,4 +187,96 @@ fn check_survives_truncated_and_odd_files() {
         );
         assert_eq!(run.stderr, "", "{args:?}");
     }
+}
+
+/// A source with a line that isn't a declaration, a function with a broken signature, a good function and another such line.
+const BROKEN: &str = r#"say hello
+
+function greet( -> String
+{
+    return "Hi"
+}
+
+function farewell() -> String
+{
+    return "Bye"
+}
+
+say hello
+"#;
+
+/// Runs `fam` with `args` in the project folder `root` and again in its folder `notes`, and checks that both give the same.
+fn fam_in_root_and_notes(root: &Path, args: &[&str]) -> Run {
+    let in_root = fam(root, args);
+    let in_notes = fam(&root.join("notes"), args);
+    assert_eq!(
+        (in_root.code, &in_root.stdout, &in_root.stderr),
+        (in_notes.code, &in_notes.stdout, &in_notes.stderr),
+        "{args:?} in the project folder, then in `notes`"
+    );
+    in_root
+}
+
+#[test]
+fn check_reads_a_project_end_to_end() {
+    let hello = "// Says hello.\nfunction hello() -> String\n{\n    return \"Hello, world\"\n}\n";
+    let dir = project(&[
+        ("hello.fam", hello.as_bytes()),
+        ("build/broken.fam", b"say hello\n"),
+        (".hidden/broken.fam", b"say hello\n"),
+        ("nested/broken.fam", b"say hello\n"),
+        ("nested/fam.project", b"language 0.1\n"),
+    ]);
+    let root = dir.path();
+    std::fs::create_dir(root.join("notes")).unwrap();
+
+    let run = fam_in_root_and_notes(root, &["check"]);
+    assert_eq!(
+        (run.code, run.stdout.as_str(), run.stderr.as_str()),
+        (0, "no problems\n", "")
+    );
+
+    std::fs::write(root.join("broken.fam"), BROKEN).unwrap();
+    let run = fam_in_root_and_notes(root, &["check"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    insta::assert_snapshot!("check_end_to_end", run.stdout);
+    let run = fam_in_root_and_notes(root, &["check", "--json"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    insta::assert_snapshot!("check_end_to_end_json", run.stdout);
+
+    std::fs::write(root.join("bad.fam"), b"\xff").unwrap();
+    // It holds no `fam.project`, since a folder with one is skipped even when a link to it is followed.
+    let outside = tempfile::tempdir().unwrap();
+    std::fs::write(outside.path().join("broken.fam"), "say hello\n").unwrap();
+    link_folder(outside.path(), &root.join("shared"));
+    let run = fam_in_root_and_notes(root, &["check", "--json"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    let report: serde_json::Value = serde_json::from_str(&run.stdout).unwrap();
+    let problems: Vec<_> = report["problems"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|problem| {
+            let location = &problem["location"];
+            (
+                problem["code"].as_str().unwrap(),
+                location["path"].as_str().unwrap(),
+                location.get("line").map(|line| line.as_u64().unwrap()),
+            )
+        })
+        .collect();
+    assert_eq!(
+        problems,
+        [
+            ("FAM0001", "bad.fam", Some(1)),
+            ("FAM0004", "broken.fam", Some(1)),
+            ("FAM0005", "broken.fam", Some(3)),
+            ("FAM0004", "broken.fam", Some(13)),
+            ("FAM0003", "shared", None),
+        ]
+    );
+
+    let run = fam(root, &["chekc"]);
+    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+    assert!(run.stderr.contains("`check`"), "{}", run.stderr);
 }
