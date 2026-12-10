@@ -13,10 +13,10 @@ pub(super) fn parse_file(path: &str, lines: &LineStarts, tokens: Vec<Token>) -> 
     let mut parser = Parser {
         path,
         lines,
-        limit: tokens.len(),
         tree: Tree::new(tokens),
         problems: Vec::new(),
         at: 0,
+        limit: None,
     };
     parser.file();
     Parse {
@@ -25,16 +25,16 @@ pub(super) fn parse_file(path: &str, lines: &LineStarts, tokens: Vec<Token>) -> 
     }
 }
 
-/// One pass over a source's tokens, front to back.
+/// One pass over a source's tokens, front to back. It steps back only when a function ends, to the end of that function's last line with code.
 struct Parser<'a> {
     path: &'a str,
     lines: &'a LineStarts,
     tree: Tree,
     problems: Vec<Problem>,
-    /// The index of the next token, or `limit`.
+    /// The index of the next token, or the number of tokens at the end of the file.
     at: usize,
-    /// The index where the text to read ends: the number of tokens, or inside a function the first word of a declaration line below it.
-    limit: usize,
+    /// The index of the first word of the declaration line that ended the function being read. The text to read ends there, or with `None` at the end of the file.
+    limit: Option<usize>,
 }
 
 /// A problem that says what was expected is reported at the next token, and the text from there can't be read.
@@ -148,7 +148,14 @@ impl Parser<'_> {
         let node = self.tree.add(self.tree.root(), NodeKind::Function, start);
         self.advance();
         if self.signature(node).is_err() {
-            self.skip(node, outside_braces(|kind| kind == TokenKind::OpenBrace));
+            // The token found is never the body's `{`, so a `{` found is skipped with its block.
+            let mut found = true;
+            let opens_body = |kind| {
+                let opens = kind == TokenKind::OpenBrace && !found;
+                found = false;
+                opens
+            };
+            self.skip(node, outside_braces(opens_body));
         }
         if self.peek() == Some(TokenKind::OpenBrace) {
             self.body(node);
@@ -156,8 +163,9 @@ impl Parser<'_> {
                 self.skip(node, ends_line);
             }
         }
+        // The comments right above a declaration line belong to that declaration, so `file` reads them again.
         self.at = self.line_end(self.code_end());
-        self.limit = self.tree.tokens.len();
+        self.limit = None;
         self.tree.end(node, self.at);
     }
 
@@ -334,7 +342,7 @@ impl Parser<'_> {
     /// The next token, or `None` at the end of the text to read.
     fn next_token(&self) -> Option<&Token> {
         let token = self.tree.tokens.get(self.at);
-        token.filter(|_| self.at < self.limit)
+        token.filter(|_| self.limit != Some(self.at))
     }
 
     /// The kind of the next token, or `None` at the end of the text to read.
@@ -368,7 +376,8 @@ impl Parser<'_> {
     }
 
     /// Takes tokens up to the first one that `ends` them or the end of the text to read. It asks `ends` once for each token, in order, so `ends` may count.
-    /// Only a function's text goes past a line break here, and a declaration line below one ends that text.
+    /// After a line break it asks whether the next line is a declaration line. If it is, it takes that line's spaces, and the text to read ends at its first word.
+    /// Code that reads a function must go past line breaks only here, or it misses a declaration line.
     fn take_until(&mut self, mut ends: impl FnMut(TokenKind) -> bool) {
         while let Some(kind) = self.peek()
             && !ends(kind)
@@ -378,7 +387,7 @@ impl Parser<'_> {
                 && matches!(self.line().kind, LineKind::Code(Start::Strong))
             {
                 self.take(TokenKind::Space);
-                self.limit = self.at;
+                self.limit = Some(self.at);
             }
         }
     }
@@ -411,8 +420,8 @@ impl Parser<'_> {
     /// Reports at the token at `index` that `what` was expected and a token of `kind`, or the end of the text to read, was found.
     fn expected_at(&mut self, index: usize, what: &str, kind: Option<TokenKind>) {
         let found = match kind {
-            Some(kind) => name(kind),
-            None if self.limit < self.tree.tokens.len() => "a declaration line",
+            Some(kind) => kind_name(kind),
+            None if self.limit.is_some() => "a declaration line",
             None => "the end of the file",
         };
         let reason = format!("Expected {what}, found {found}.");
@@ -478,20 +487,18 @@ fn ends_statement(kind: TokenKind) -> bool {
     ends_line(kind) || kind == TokenKind::CloseBrace
 }
 
-/// What ends text that takes its blocks whole: the first token that `ends` it outside the text's own braces, and never the text's first token.
+/// What ends text that takes its blocks whole: the first token that `ends` it outside the text's own braces.
 /// A `}` the text didn't open doesn't count.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "`depth` is at most the number of tokens, and it goes down only from above 0"
 )]
-fn outside_braces(ends: impl Fn(TokenKind) -> bool) -> impl FnMut(TokenKind) -> bool {
-    let mut first = true;
+fn outside_braces(mut ends: impl FnMut(TokenKind) -> bool) -> impl FnMut(TokenKind) -> bool {
     let mut depth = 0_usize;
     move |kind| {
-        if !first && depth == 0 && ends(kind) {
+        if depth == 0 && ends(kind) {
             return true;
         }
-        first = false;
         match kind {
             TokenKind::OpenBrace => depth += 1,
             TokenKind::CloseBrace if depth > 0 => depth -= 1,
@@ -502,7 +509,7 @@ fn outside_braces(ends: impl Fn(TokenKind) -> bool) -> impl FnMut(TokenKind) -> 
 }
 
 /// What a reason calls a token, by its kind and never by its text.
-fn name(kind: TokenKind) -> &'static str {
+fn kind_name(kind: TokenKind) -> &'static str {
     match kind {
         TokenKind::Space => "a space",
         TokenKind::Newline => "the end of the line",

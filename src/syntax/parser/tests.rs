@@ -1597,3 +1597,54 @@ fn a_keyword_alone_inside_a_function_doesnt_start_a_declaration() {
         ],
     );
 }
+
+#[test]
+fn declaration_words_inside_a_line_dont_start_a_declaration() {
+    let parameters = (2, Parameters, "()");
+    let nested = "function g() {}";
+    for (text, parts, position, reason) in [
+        (
+            "function f() { function g() {} }\n",
+            &[
+                parameters,
+                (2, Body, "{ function g() {} }"),
+                (3, Unread, nested),
+            ][..],
+            at(1, 16),
+            "`fam` doesn't read statements other than `return` yet.",
+        ),
+        (
+            "function f() {\n  return function g() {}\n}\n",
+            &[
+                parameters,
+                (2, Body, "{\n  return function g() {}\n}"),
+                (3, Return, "return function g() {}"),
+                (4, Unread, nested),
+            ],
+            at(2, 10),
+            "`fam` doesn't read anything but a string after `return` yet.",
+        ),
+        (
+            "private function hello( function g() {}\n",
+            &[
+                (2, Parameters, "( function g()"),
+                (3, Unread, "function g("),
+                (2, Body, "{}"),
+            ],
+            at(1, 25),
+            "`fam` doesn't read parameters yet.",
+        ),
+        (
+            "function f() {\n  /* a\n*/ function g() {}\n}\n",
+            &[
+                parameters,
+                (2, Body, "{\n  /* a\n*/ function g() {}\n}"),
+                (3, Skipped, "/* a\n*/ function g() {}"),
+            ],
+            at(2, 3),
+            "Expected a statement, found a block comment.",
+        ),
+    ] {
+        assert_function(text, parts, &[(position, reason)]);
+    }
+}
