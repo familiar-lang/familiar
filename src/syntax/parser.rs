@@ -16,7 +16,7 @@ pub(super) fn parse_file(path: &str, lines: &LineStarts, tokens: Vec<Token>) -> 
         tree: Tree::new(tokens),
         problems: Vec::new(),
         at: 0,
-        limit: None,
+        place: Place::TopLevel,
     };
     parser.file();
     Parse {
@@ -33,8 +33,18 @@ struct Parser<'a> {
     problems: Vec<Problem>,
     /// The index of the next token, or the number of tokens at the end of the file.
     at: usize,
-    /// The index of the first word of the declaration line that ended the function being read. The text to read ends there, or with `None` at the end of the file.
-    limit: Option<usize>,
+    place: Place,
+}
+
+/// Where the parser is, which says what a declaration line does there.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Place {
+    /// At the top level, where `file` asks about each line itself.
+    TopLevel,
+    /// In a function, which the next declaration line ends.
+    Function,
+    /// At the first word of the declaration line that ended the function. The text to read ends there, as it does at the end of the file.
+    CutOff,
 }
 
 /// A problem that says what was expected is reported at the next token, and the text from there can't be read.
@@ -146,6 +156,7 @@ impl Parser<'_> {
     /// Reads a function from its keyword, the next token, to the end of its last line with code, and leaves the parser there.
     fn function(&mut self, start: usize) {
         let node = self.tree.add(self.tree.root(), NodeKind::Function, start);
+        self.place = Place::Function;
         self.advance();
         if self.signature(node).is_err() {
             // The token found is never the body's `{`, so a `{` found is skipped with its block.
@@ -165,7 +176,7 @@ impl Parser<'_> {
         }
         // `file` still has to read a declaration line that ended the function, and the comments above it.
         self.at = self.line_end(self.code_end());
-        self.limit = None;
+        self.place = Place::TopLevel;
         self.tree.end(node, self.at);
     }
 
@@ -342,7 +353,7 @@ impl Parser<'_> {
     /// The next token, or `None` at the end of the text to read.
     fn next_token(&self) -> Option<&Token> {
         let token = self.tree.tokens.get(self.at);
-        token.filter(|_| self.limit != Some(self.at))
+        token.filter(|_| self.place != Place::CutOff)
     }
 
     /// The kind of the next token, or `None` at the end of the text to read.
@@ -357,13 +368,22 @@ impl Parser<'_> {
             .map(|token| token.text.as_str())
     }
 
-    /// Takes the next token, which the caller has seen.
+    /// Takes the next token, which the caller has seen. Every token a function holds is taken here.
+    /// After a line break in a function it asks about the next line. A declaration line there ends the text to read at its first word.
     #[expect(
         clippy::arithmetic_side_effects,
         reason = "a token follows, so one more is at most the length of the token list"
     )]
     fn advance(&mut self) {
+        let line_break = self.peek() == Some(TokenKind::Newline);
         self.at += 1;
+        if line_break
+            && self.place == Place::Function
+            && matches!(self.line().kind, LineKind::Code(Start::Strong))
+        {
+            self.at = self.find(self.at, |kind| kind != TokenKind::Space);
+            self.place = Place::CutOff;
+        }
     }
 
     /// Takes the next token when it is of `kind`, and returns whether it was.
@@ -376,19 +396,9 @@ impl Parser<'_> {
     }
 
     /// Takes tokens up to the first one that `ends` them or the end of the text to read. It asks `ends` once for each token, in order, so `ends` may count.
-    /// After a line break it asks whether the next line is a declaration line. If it is, it takes that line's spaces, and the text to read ends at its first word.
-    /// Code that reads a function must go past line breaks only here, or it misses a declaration line.
     fn take_until(&mut self, mut ends: impl FnMut(TokenKind) -> bool) {
-        while let Some(kind) = self.peek()
-            && !ends(kind)
-        {
+        while self.peek().is_some_and(|kind| !ends(kind)) {
             self.advance();
-            if kind == TokenKind::Newline
-                && matches!(self.line().kind, LineKind::Code(Start::Strong))
-            {
-                self.take(TokenKind::Space);
-                self.limit = Some(self.at);
-            }
         }
     }
 
@@ -421,7 +431,7 @@ impl Parser<'_> {
     fn expected_at(&mut self, index: usize, what: &str, kind: Option<TokenKind>) {
         let found = match kind {
             Some(kind) => kind_name(kind),
-            None if self.limit.is_some() => "a declaration line",
+            None if self.place == Place::CutOff => "a declaration line",
             None => "the end of the file",
         };
         let reason = format!("Expected {what}, found {found}.");

@@ -143,7 +143,7 @@ impl<'a> Lexer<'a> {
         }
         loop {
             take_line(&mut self.chars, text);
-            if strong_line_follows(&self.chars) || !take_line_break(&mut self.chars, text) {
+            if declaration_line_follows(&self.chars) || !take_line_break(&mut self.chars, text) {
                 return;
             }
         }
@@ -211,7 +211,7 @@ fn at_line_break(cursor: &Cursor) -> bool {
 }
 
 /// Whether the line after the line break that comes next at `cursor` is a declaration line. False at the end of the text.
-fn strong_line_follows(cursor: &Cursor) -> bool {
+fn declaration_line_follows(cursor: &Cursor) -> bool {
     let mut ahead = cursor.clone();
     take_line_break(&mut ahead, &mut String::new());
     let mut line = String::new();

@@ -23,7 +23,7 @@ pub(crate) enum Start {
 
 /// How `line`, a line's text without its line break, starts a declaration.
 /// After spaces and tabs, an optional `export` and an optional `private`, in either order and each followed by spaces or tabs, the next word must be a keyword.
-/// The start is strong when the next token after the keyword is a name or a string, closed or not.
+/// The start is strong when the next token after the keyword is a name or a string, closed or not. A line with a strong start is a declaration line.
 pub(crate) fn declaration_start(line: &str) -> Start {
     let mut rest = line.trim_start_matches(is_space);
     for (first, second) in [("export", "private"), ("private", "export")] {

@@ -1555,6 +1555,12 @@ fn a_declaration_line_inside_a_body_starts_a_new_declaration() {
             None,
         );
     }
+    assert_cut_off(
+        "function f()\n{\n",
+        &[(2, Parameters, "()"), (2, Body, "{")],
+        &[unclosed],
+        None,
+    );
 }
 
 #[test]
@@ -1647,4 +1653,19 @@ fn declaration_words_inside_a_line_dont_start_a_declaration() {
     ] {
         assert_function(text, parts, &[(position, reason)]);
     }
+}
+
+#[test]
+fn a_function_cut_off_keeps_the_comment_on_its_last_line() {
+    assert_parses(
+        "function f() // note\n// Says g.\nfunction g() {}",
+        &[
+            (1, Function, "function f() // note"),
+            (2, Parameters, "()"),
+            (1, Function, "// Says g.\nfunction g() {}"),
+            (2, Parameters, "()"),
+            (2, Body, "{}"),
+        ],
+        &[(at(3, 1), "Expected `{`, found a declaration line.")],
+    );
 }
