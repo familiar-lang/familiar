@@ -1,6 +1,6 @@
 # Familiar
 
-A general-purpose programming language for code that agents write and people read. The command is `fam` and source files end in `.fam`. Built in safe Rust: a checker, bytecode for a virtual machine, and an HTTP runtime. Supported on Windows x64 and Linux x64.
+A general-purpose programming language for code that agents write and people read. The command is `fam` and source files end in `.fam`. Built in safe Rust. The design has a checker, bytecode for a virtual machine, and an HTTP runtime. Supported on Windows x64 and Linux x64.
 
 ## Settings
 
@@ -64,7 +64,7 @@ Just do it:
 ## Where work lives
 
 - Issues: https://github.com/familiar-lang/familiar/issues. One epic per stage, with its work items as sub-issues. At most two issues in flight.
-- Queue: the pinned issue named Queue. The first open item is next.
+- Queue: the pinned issue named Queue. `dev/workflow.md` says which item is next.
 - Workbench: `../.workbench/familiar/`. The build sequence is `plan/sequence/stages.md` there. Each stage's task plan, reviews and ledger go in `stages/<stage>/` there. A ledger's last `Next:` line is its resume point.
 
 ## Routing

@@ -75,6 +75,7 @@ fn declaration_start_reads_a_keyword_then_a_name_or_string() {
         ("export export function f", Start::None),
         ("private private function f", Start::None),
         ("export private export function f", Start::None),
+        ("export private private function f", Start::None),
         ("\u{feff}function f", Start::None),
     ] {
         assert_eq!(declaration_start(line), start, "{line:?}");
@@ -131,6 +132,45 @@ fn check_ranges_fails_on_a_child_listed_twice() {
     let nodes = vec![
         node(NodeKind::File, 0..3, &[1, 1]),
         node(NodeKind::Skipped, 3..3, &[]),
+    ];
+    hand_built("say hello", nodes).check_ranges();
+}
+
+#[test]
+#[should_panic(expected = "the root covers every token")]
+fn check_ranges_fails_on_a_root_that_misses_a_token() {
+    hand_built("say hello", vec![node(NodeKind::File, 0..2, &[])]).check_ranges();
+}
+
+#[test]
+#[should_panic(expected = "isn't inside")]
+fn check_ranges_fails_on_a_child_that_ends_after_its_parent() {
+    let nodes = vec![
+        node(NodeKind::File, 0..3, &[1]),
+        node(NodeKind::Function, 0..1, &[2]),
+        node(NodeKind::Skipped, 0..2, &[]),
+    ];
+    hand_built("say hello", nodes).check_ranges();
+}
+
+#[test]
+#[should_panic(expected = "isn't inside")]
+fn check_ranges_fails_on_children_that_overlap() {
+    let nodes = vec![
+        node(NodeKind::File, 0..3, &[1, 2]),
+        node(NodeKind::Skipped, 0..2, &[]),
+        node(NodeKind::Skipped, 1..3, &[]),
+    ];
+    hand_built("say hello", nodes).check_ranges();
+}
+
+#[test]
+#[should_panic(expected = "isn't inside")]
+fn check_ranges_fails_on_a_child_that_ends_before_it_starts() {
+    let backwards = Range { start: 2, end: 1 };
+    let nodes = vec![
+        node(NodeKind::File, 0..3, &[1]),
+        node(NodeKind::Skipped, backwards, &[]),
     ];
     hand_built("say hello", nodes).check_ranges();
 }

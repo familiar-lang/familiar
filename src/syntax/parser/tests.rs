@@ -555,6 +555,7 @@ fn header_lines_are_one_unread_block() {
         "fails A",
         "requires a",
         "ensures a",
+        "uses A }",
     ] {
         assert_function(
             &format!("function f() -> String\n// why\n{header}\n\n{{\n}}\n"),
@@ -1667,5 +1668,14 @@ fn a_function_cut_off_keeps_the_comment_on_its_last_line() {
             (2, Body, "{}"),
         ],
         &[(at(3, 1), "Expected `{`, found a declaration line.")],
+    );
+}
+
+#[test]
+fn a_return_ends_at_its_line_break() {
+    assert_body(
+        "{\n    return\n    \"a\"\n}",
+        &[(3, Return, "return"), (3, Skipped, "\"a\"")],
+        &[(at(4, 5), "Expected a statement, found a string.")],
     );
 }

@@ -175,6 +175,19 @@ fn tabs_are_space() {
 }
 
 #[test]
+fn only_a_space_and_a_tab_are_space() {
+    for other in ["\u{b}", "\u{c}", "\u{a0}", "\u{2003}"] {
+        assert_lexes(other, &[(Unknown, other)]);
+    }
+}
+
+#[test]
+fn a_comment_or_an_arrow_from_another_language_is_unknown() {
+    assert_lexes("# a", &[(Unknown, "#"), (Space, " "), (Name, "a")]);
+    assert_lexes("=>", &[(Unknown, "="), (Unknown, ">")]);
+}
+
+#[test]
 fn a_byte_order_mark_is_a_token_only_at_the_start() {
     assert_lexes("\u{feff}x", &[(ByteOrderMark, "\u{feff}"), (Name, "x")]);
     assert_lexes("x\u{feff}", &[(Name, "x"), (Unknown, "\u{feff}")]);
