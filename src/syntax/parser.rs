@@ -25,7 +25,7 @@ pub(super) fn parse_file(path: &str, lines: &LineStarts, tokens: Vec<Token>) -> 
     }
 }
 
-/// One pass over a source's tokens, front to back. It steps back only when a function ends, to the end of that function's last line with code.
+/// Walks a source's tokens front to back. It steps back only when a function ends, to the end of that function's last line with code.
 struct Parser<'a> {
     path: &'a str,
     lines: &'a LineStarts,
@@ -149,10 +149,10 @@ impl Parser<'_> {
         self.advance();
         if self.signature(node).is_err() {
             // The token found is never the body's `{`, so a `{` found is skipped with its block.
-            let mut found = true;
+            let mut first = true;
             let opens_body = |kind| {
-                let opens = kind == TokenKind::OpenBrace && !found;
-                found = false;
+                let opens = kind == TokenKind::OpenBrace && !first;
+                first = false;
                 opens
             };
             self.skip(node, outside_braces(opens_body));
@@ -163,7 +163,7 @@ impl Parser<'_> {
                 self.skip(node, ends_line);
             }
         }
-        // The comments right above a declaration line belong to that declaration, so `file` reads them again.
+        // `file` still has to read a declaration line that ended the function, and the comments above it.
         self.at = self.line_end(self.code_end());
         self.limit = None;
         self.tree.end(node, self.at);
@@ -488,7 +488,7 @@ fn ends_statement(kind: TokenKind) -> bool {
 }
 
 /// What ends text that takes its blocks whole: the first token that `ends` it outside the text's own braces.
-/// A `}` the text didn't open doesn't count.
+/// A `}` the text didn't open doesn't count. It asks `ends` only about tokens outside those braces.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "`depth` is at most the number of tokens, and it goes down only from above 0"

@@ -1614,12 +1614,12 @@ fn declaration_words_inside_a_line_dont_start_a_declaration() {
             "`fam` doesn't read statements other than `return` yet.",
         ),
         (
-            "function f() {\n  return function g() {}\n}\n",
+            "function f() {\n  return x function g() {}\n}\n",
             &[
                 parameters,
-                (2, Body, "{\n  return function g() {}\n}"),
-                (3, Return, "return function g() {}"),
-                (4, Unread, nested),
+                (2, Body, "{\n  return x function g() {}\n}"),
+                (3, Return, "return x function g() {}"),
+                (4, Unread, "x function g() {}"),
             ],
             at(2, 10),
             "`fam` doesn't read anything but a string after `return` yet.",
