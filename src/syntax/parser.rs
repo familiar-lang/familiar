@@ -147,8 +147,7 @@ impl Parser<'_> {
         self.advance();
         if self.signature(node).is_err() || self.body(node).is_err() {
             self.skip(node, |_| false);
-        }
-        if self.require_end(ends_line).is_err() {
+        } else if self.require_end(ends_line).is_err() {
             self.skip(node, |kind| kind == TokenKind::Newline);
         }
         self.tree.end(node, self.line_end(self.code_end()));

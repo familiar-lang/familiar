@@ -243,7 +243,7 @@ fn a_comment_never_silences_a_problem() {
 }
 
 /// Every node below the root, in the order of the text, each as its depth, its kind and its text, and the problems by position.
-/// It also checks the tree's ranges, and that the tree prints back `text`.
+/// It also checks the tree's ranges, that no node below the root is empty, and that the tree prints back `text`.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "the depth stays below the number of nodes"
@@ -257,6 +257,7 @@ fn outline(text: &str) -> (Vec<(usize, NodeKind, String)>, Vec<Problem>) {
     let mut stack = vec![(0, tree.root())];
     while let Some((depth, id)) = stack.pop() {
         if depth > 0 {
+            assert_ne!(tree.text_of(id), "", "{:?} in {text:?}", tree.kind(id));
             nodes.push((depth, tree.kind(id), tree.text_of(id)));
         }
         let children = tree.children(id).iter().rev();
@@ -297,7 +298,7 @@ fn assert_syntax_problems(text: &str, found: &[Problem], expected: &[(Position, 
 
 /// Asserts that `text` is one function, down to its last line, that holds `parts`, and that its problems are `problems`.
 fn assert_function(text: &str, parts: &[(usize, NodeKind, &str)], problems: &[(Position, &str)]) {
-    let function = (1, Function, text.trim_end());
+    let function = (1, Function, text.trim_end_matches(['\r', '\n']));
     assert_parses(text, &[&[function], parts].concat(), problems);
 }
 
@@ -643,7 +644,7 @@ fn unread_text_ends_where_a_statement_does() {
 }
 
 #[test]
-fn a_block_on_an_unread_line_is_skipped_whole() {
+fn an_unread_statement_takes_its_whole_block() {
     let block =
         "if ok { // why\n        return \"a\"\n    } else {\n        while ok {\n        }\n    }";
     assert_body(
