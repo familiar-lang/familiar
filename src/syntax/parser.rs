@@ -368,7 +368,7 @@ impl Parser<'_> {
             .map(|token| token.text.as_str())
     }
 
-    /// Takes the next token, which the caller has seen. Every token a function holds is taken here.
+    /// Takes the next token, which the caller has seen. Code that reads a function takes tokens only here.
     /// After a line break in a function it asks about the next line. A declaration line there ends the text to read at its first word.
     #[expect(
         clippy::arithmetic_side_effects,
