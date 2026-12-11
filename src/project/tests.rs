@@ -32,6 +32,15 @@ fn at(line: usize, column: usize) -> Position {
     Position::new(line, column)
 }
 
+fn cant(verb: &str, path: &str) -> String {
+    format!("fam: can't {verb} `{path}`. Check that you can read it, then run `fam` again.")
+}
+
+/// The tool error `read` gives on the folder `root`.
+fn read_error(root: &Path) -> Option<String> {
+    read(root).err().map(|error| error.to_string())
+}
+
 #[test]
 fn find_returns_the_nearest_folder_holding_fam_project() {
     let dir = layout(&["inner/deep"], &["fam.project", "inner/fam.project"]);
@@ -49,8 +58,9 @@ fn a_folder_named_fam_project_doesnt_make_a_project() {
 #[test]
 fn fam_project_matches_its_name_exactly() {
     let dir = layout(&["a"], &["fam.project", "a/Fam.Project"]);
-    let found = find(&dir.path().join("a")).unwrap();
-    assert_eq!(found, Some(dir.path().to_path_buf()));
+    let a = dir.path().join("a");
+    assert_eq!(find(&a).unwrap(), Some(dir.path().to_path_buf()));
+    assert_eq!(read_error(&a), Some(cant("read", "fam.project")));
 }
 
 #[test]
@@ -136,6 +146,7 @@ fn a_missing_language_line_is_a_problem() {
         "problems https://example.com/problems/\n".to_owned(),
         format!("languag {version}\n"),
         format!("Language {version}\n"),
+        format!("language\u{b}{version}\n"),
         format!("language={version}\n"),
     ] {
         assert_eq!(found(&text), [(Code::LanguageLine, None)], "{text:?}");
@@ -217,12 +228,10 @@ fn a_project_file_that_isnt_utf8_is_one_problem_at_its_first_bad_byte() {
 
 #[test]
 fn reading_a_folder_that_isnt_a_project_is_a_tool_error() {
-    let error = |root: &Path| read(root).err().map(|error| error.to_string());
     let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join("Fam.Project"), language_line()).unwrap();
-    assert_eq!(error(dir.path()), Some(cant("read", "fam.project")));
+    assert_eq!(read_error(dir.path()), Some(cant("read", "fam.project")));
     assert_eq!(
-        error(&dir.path().join("missing")).as_deref(),
+        read_error(&dir.path().join("missing")).as_deref(),
         Some(
             "fam: can't list the project folder. Check that you can read it, then run `fam` again."
         )
@@ -417,7 +426,7 @@ fn named(dir: &Path, name: &[u8]) -> std::path::PathBuf {
 #[cfg(unix)]
 #[test]
 fn a_name_that_isnt_unicode_is_a_tool_error() {
-    let error = |dir: &TempDir| read(dir.path()).err().map(|error| error.to_string());
+    let error = |dir: &TempDir| read_error(dir.path());
     let message = |path: &str| {
         Some(format!(
             "fam: the name `{path}` isn't valid Unicode. Rename it, then run `fam` again."
@@ -471,7 +480,7 @@ fn closed_read(dir: &TempDir, closed: &[&str]) -> Option<String> {
     }
     // Each probe fails on the other kind anyway, so this holds only when access is really gone, which it never is for root.
     let denied = paths.iter().all(|path| !can_list(path) && !can_read(path));
-    let error = read(dir.path()).err().map(|error| error.to_string());
+    let error = read_error(dir.path());
     for path in &paths {
         set_mode(path, 0o755);
     }
@@ -480,10 +489,6 @@ fn closed_read(dir: &TempDir, closed: &[&str]) -> Option<String> {
         "the tests that take away read access can't run as root"
     );
     error
-}
-
-fn cant(verb: &str, path: &str) -> String {
-    format!("fam: can't {verb} `{path}`. Check that you can read it, then run `fam` again.")
 }
 
 #[cfg(unix)]

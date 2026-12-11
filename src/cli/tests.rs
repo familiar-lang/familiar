@@ -2,7 +2,7 @@ use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::Path;
 
-use super::{CHECK_OPTIONS, COMMANDS, check, lookup, nearest, run};
+use super::{check, nearest, run};
 use crate::tests::project;
 
 /// Calls `run` and returns its exit code, stdout and stderr.
@@ -70,9 +70,17 @@ fn nearest_measures_by_optimal_string_alignment() {
 }
 
 #[test]
-fn a_name_in_another_case_is_no_match() {
-    assert_eq!(lookup("CHECK", &COMMANDS).err(), Some("check"));
-    assert_eq!(lookup("--JSON", &CHECK_OPTIONS).err(), Some("--json"));
+fn a_command_or_option_in_another_case_is_unknown() {
+    let dir = project(&[]);
+    for (args, message) in [
+        (vec!["CHECK"], "unknown command `CHECK`"),
+        (vec!["check", "--JSON"], "unknown option `--JSON`"),
+    ] {
+        let args: Vec<_> = args.into_iter().map(OsString::from).collect();
+        let (code, out, err) = call(&args, dir.path());
+        assert_eq!((code, out.as_str()), (2, ""));
+        assert!(err.contains(message), "{err}");
+    }
 }
 
 #[test]

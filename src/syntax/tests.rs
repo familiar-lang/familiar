@@ -144,6 +144,17 @@ fn check_ranges_fails_on_a_root_that_misses_a_token() {
 
 #[test]
 #[should_panic(expected = "isn't inside")]
+fn check_ranges_fails_on_a_child_that_starts_before_its_parent() {
+    let nodes = vec![
+        node(NodeKind::File, 0..3, &[1]),
+        node(NodeKind::Function, 1..3, &[2]),
+        node(NodeKind::Skipped, 0..2, &[]),
+    ];
+    hand_built("say hello", nodes).check_ranges();
+}
+
+#[test]
+#[should_panic(expected = "isn't inside")]
 fn check_ranges_fails_on_a_child_that_ends_after_its_parent() {
     let nodes = vec![
         node(NodeKind::File, 0..3, &[1]),
