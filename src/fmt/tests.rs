@@ -2,6 +2,7 @@ use strum::IntoEnumIterator;
 
 use super::format;
 use super::properties::{GAPS, SOURCES, check, is_gap, regapped, respaced, tokens};
+use crate::problems::{Code, Problem};
 use crate::syntax::{NodeKind, Step, TokenKind, parse};
 
 /// The path every test parses its text at.
@@ -95,8 +96,14 @@ fn format_writes_the_one_format() {
 
 #[test]
 fn a_source_with_any_problem_has_no_format() {
-    for text in ["say hello\r\n", "function f( {}\r\n"] {
-        assert_eq!(formatted(text), None, "{text:?}");
+    for (text, code) in [
+        ("say hello\r\n", Code::NotADeclaration),
+        ("function f( {}\r\n", Code::Syntax),
+    ] {
+        let parsed = parse(PATH, text);
+        let codes: Vec<_> = parsed.problems.iter().map(Problem::code).collect();
+        assert_eq!(codes, [code], "{text:?}");
+        assert_eq!(format(&parsed), None, "{text:?}");
     }
 }
 
@@ -165,6 +172,9 @@ fn regapped_puts_the_picked_gap_after_a_token() {
     for pick in [0, past] {
         assert_eq!(regapped("x\n", &[pick]), "x\n", "{pick}");
     }
+    // Each byte is for its own token.
+    assert_eq!(regapped("( )", &[0, 3]), "( )\t ");
+    assert_eq!(regapped("( )", &[1, 0]), "()");
 }
 
 #[test]

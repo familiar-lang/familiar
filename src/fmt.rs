@@ -93,11 +93,18 @@ impl<'a> Layout<'a> {
     /// Puts a token on a new line or at the end of the last one.
     #[expect(
         clippy::arithmetic_side_effects,
-        reason = "the depth is at most the number of tokens, and each closing bracket has an opening one"
+        reason = "the depth is at most the number of tokens"
+    )]
+    #[expect(
+        clippy::expect_used,
+        reason = "a source with no problem closes only what it opened"
     )]
     fn token(&mut self, kind: TokenKind, text: &'a str) {
         if matches!(kind, TokenKind::CloseParen | TokenKind::CloseBrace) {
-            self.depth -= 1;
+            self.depth = self
+                .depth
+                .checked_sub(1)
+                .expect("a source with no problem closes only what it opened");
         }
         let starts_line = self.starts_line(kind);
         match (self.last, self.lines.last_mut()) {
@@ -121,7 +128,7 @@ impl<'a> Layout<'a> {
         self.starts_item = false;
     }
 
-    /// Whether the next token, of `kind`, starts a line.
+    /// Whether the next token, of `kind`, starts a line. The first arm that matches decides, so the exceptions come first.
     fn starts_line(&self, kind: TokenKind) -> bool {
         match (self.last, kind) {
             (None, _) => true,

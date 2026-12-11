@@ -26,7 +26,7 @@ Test each rule once, at the lowest level that can see it break.
 
 - On each of `SOURCES`, the tests check all four properties, also with many other gaps between its tokens.
 - On each problem code's example and corrected example, they check all four properties when it has no problem from parsing. A corrected example never has one.
-- A change that reads a new form, or a new place for a comment, adds it to `SOURCES`. The tests catch a new kind of node or token. They can't catch a new place for a comment, a new pair of neighbors, such as a statement right after a statement, or a word with no kind of its own, such as `private`.
+- A change that reads a new form, or a new place for a comment, adds it to `SOURCES`, in a new, small source: the gap test's time grows with the square of a source's length. The tests catch a new kind of node or token. They can't catch a new place for a comment, a new pair of neighbors, such as a statement right after a statement, or a word with no kind of its own, such as `private`.
 
 ## Pinned output
 

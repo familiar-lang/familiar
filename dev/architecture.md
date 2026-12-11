@@ -27,7 +27,7 @@ How Familiar's code is laid out.
 - `problems` calls nothing.
 - `fam::run` calls `cli`, and `problems` only when it can't read the current folder.
 - `fam::fuzz_source` calls `project`, `syntax` and `problems`, so the fuzz target reaches the code `fam check` runs.
-- These arrows bind product code. The problem code examples in `src/problems/tests/` run the whole check through `cli`.
+- These arrows bind product code. The problem code examples in `src/problems/tests/` run the whole check through `cli`, and read each project through `project` to check the formatter's properties on it.
 
 ## Tests
 
