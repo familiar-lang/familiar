@@ -45,12 +45,12 @@ Docs name roles, not models, since models change fast. `../.workbench/familiar/m
 
 A PR and a stage's task plan are reviewed in the same two steps:
 
-1. Early rounds. The fresh reviewer and the cross-provider reviewer each read the same range. When a round asks for changes and another is left, both check the fixes. Stages 1.01 to 1.08 get up to two early rounds, since their code is the pattern for the rest. Later stages get one.
+1. Early rounds. The fresh reviewer and the cross-provider reviewer each read the same range. When a round asks for changes and another is left, both check the fixes. Through stage 1.08 there are up to two early rounds, since the early code is the pattern for the rest. Later stages get one.
 2. The last read. The lead reviewer and the cross-provider reviewer read the finished work cold, each as a new agent. The lead reviewer must approve before a PR lands or a plan's issues open. When a PR changes code, both also answer: is this the code every later PR should copy?
 
 A PR that changes only dependencies, or only a check and its docs, gets one early round and no last read. Every other PR gets both steps, a change to the spec or to this page included. For a change to the spec, the lead reviewer also does the security read of `dev/security-read.md`.
 
-Keep each prompt in `stages/<stage>/reviews/`. Give reviewers the issue, the spec sections and the diff, or for a plan the stage's section and rows. Never give them the author's reasoning. For the last read, leave out the earlier reviews too.
+Keep each prompt in `stages/<stage>/reviews/`. Give reviewers the spec sections, with the issue and the diff, or for a plan the stage's section and rows. Never give them the author's reasoning. For the last read, leave out the earlier reviews too.
 
 Each review is read-only, quotes the lines it read, lists what it couldn't verify, and ends with `Verdict: APPROVE` or `Verdict: CHANGES REQUIRED`. One whose findings are all minor ends with APPROVE. Every reviewer looks for:
 
@@ -63,7 +63,7 @@ Each review is read-only, quotes the lines it read, lists what it couldn't verif
 
 The main session adjudicates a round's reviews together and checks every cited line before ruling: ACCEPT, ACCEPT-MOD, REJECT with evidence, DEBT with a trigger, or OWNER for the maintainer. The writer, the fresh reviewer and the main session may all be one model, so a REJECT or DEBT of an important or critical finding isn't final. The lead reviewer gets each one with the reason, after its own read if the work has one, and rules on it. A finding it upholds is fixed like any other.
 
-When the last early round or the last read finds something: the main session checks a minor fix against its finding. An important or critical fix goes back to the reviewer that raised it, which reads the fix and not the whole work again. After the last read it also goes to the lead reviewer, so its approval covers what lands. A finding still open after that parks the work for the maintainer. The PR's reviews table shows each reviewer's last round, with no lead row when there was no last read. A fix made after it is named under "Not verified".
+When the last early round or the last read finds something: the main session checks a minor fix against its finding. An important or critical fix goes back to the reviewer that raised it, which reads the fix and not the whole work again. After the last read it also goes to the lead reviewer, so its approval covers what lands. A finding still open after that parks the work for the maintainer. The PR's reviews table shows each reviewer's last round, with no lead row when there was no last read. A fix made after that round is named under "Not verified".
 
 These are the review steps for each task. A skill's own per-task reviews don't run on top of them.
 
