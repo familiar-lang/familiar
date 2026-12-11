@@ -2,6 +2,7 @@ use strum::IntoEnumIterator;
 use tempfile::TempDir;
 
 use crate::cli;
+use crate::fmt::properties;
 use crate::problems::Code;
 use crate::tests::{HELLO, language_line, link_file, project};
 
@@ -171,6 +172,24 @@ fn each_corrected_example_triggers_nothing() {
                 codes.is_empty(),
                 "{code}'s corrected example gave {codes:?}"
             );
+        }
+    }
+}
+
+#[test]
+fn each_example_keeps_the_formatters_properties() {
+    for code in Code::iter() {
+        for kind in Kind::iter() {
+            let Some(build) = kind.of(code) else { continue };
+            let dir = build();
+            for source in crate::project::read(dir.path()).unwrap().sources {
+                let parses = properties::check(&source.text);
+                assert!(
+                    parses || kind == Kind::Example,
+                    "{code}'s corrected example has a problem from parsing in {}",
+                    source.path
+                );
+            }
         }
     }
 }

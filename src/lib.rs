@@ -1,6 +1,7 @@
 //! Familiar's `fam` command.
 
 mod cli;
+mod fmt;
 mod problems;
 mod project;
 mod syntax;
