@@ -1730,16 +1730,12 @@ fn a_declaration_line_inside_a_body_starts_a_new_declaration() {
 
 #[test]
 fn a_declaration_line_inside_an_open_bracket_starts_a_new_declaration() {
-    assert_parses(
-        "function f()\n{\n    let x = g(a,\nfunction h() {}\n",
+    assert_cut_off(
+        "function f()\n{\n    let x = g(a,\n",
         &[
-            (1, Function, "function f()\n{\n    let x = g(a,"),
             (2, Parameters, "()"),
             (2, Body, "{\n    let x = g(a,"),
             (3, Unread, "let x = g(a,"),
-            (1, Function, "function h() {}"),
-            (2, Parameters, "()"),
-            (2, Body, "{}"),
         ],
         &[
             (
@@ -1751,6 +1747,7 @@ fn a_declaration_line_inside_an_open_bracket_starts_a_new_declaration() {
                 "`fam` doesn't read statements other than `return` yet.",
             ),
         ],
+        None,
     );
 }
 

@@ -150,8 +150,8 @@ impl Parser<'_> {
             .find(|&&keyword| word == Some(keyword));
         // The line starts a declaration, so a word here that isn't a keyword is `export`.
         match keyword {
-            Some(keyword) => self.report_unread(&format!("`{keyword}` declarations")),
-            None => self.report_unread("`export`"),
+            Some(keyword) => self.report_unread(self.at, &format!("`{keyword}` declarations")),
+            None => self.report_unread(self.at, "`export`"),
         }
         Some(
             self.tree
@@ -238,10 +238,8 @@ impl Parser<'_> {
         let named = self.require(TokenKind::Name, "a type name after `->`");
         if named.is_ok() {
             self.take(TokenKind::Space);
-            let type_end = || text_end(TokenKind::OpenBrace, &[]);
-            if !self.next_token().is_none_or(type_end()) {
-                self.unread(node, "this return type", type_end());
-            }
+            let ends = text_end(TokenKind::OpenBrace, &[]);
+            self.unread(node, "this return type", ends);
         }
         self.end(node);
         named
@@ -299,10 +297,7 @@ impl Parser<'_> {
                 self.expected_at(self.at, "the string's closing quote", line_end);
                 self.leaf(node, NodeKind::Incomplete);
             }
-            _ if !self.next_token().is_none_or(statement_end()) => {
-                self.unread_statement(node, "anything but a string after `return`");
-            }
-            _ => {}
+            _ => self.unread_statement(node, "anything but a string after `return`"),
         }
         self.end(node);
         value == Some(TokenKind::UnclosedString)
@@ -313,12 +308,15 @@ impl Parser<'_> {
         self.unread(parent, form, statement_end());
     }
 
-    /// Reports `form` as one `fam` doesn't read yet, and takes it into an `Unread` node, up to the first token that `ends` it.
+    /// Takes text of a `form` that `fam` doesn't read yet into an `Unread` node, up to the first token that `ends` it, and reports it. Text that ends at once gives nothing.
     fn unread(&mut self, parent: NodeId, form: &str, ends: impl FnMut(&Token) -> bool) {
-        self.report_unread(form);
-        let node = self.tree.add(parent, NodeKind::Unread, self.at);
+        let start = self.at;
         self.take_until(ends);
-        self.end(node);
+        if start < self.at {
+            self.report_unread(start, form);
+            let node = self.tree.add(parent, NodeKind::Unread, start);
+            self.end(node);
+        }
     }
 
     /// Takes text that can't be read into a `Skipped` node, from its first code to the first token that `ends` it. Text with no code in it gets no node.
@@ -442,10 +440,10 @@ impl Parser<'_> {
         self.report(index, Code::Syntax, reason);
     }
 
-    /// Reports the next token as the start of a form that `fam` doesn't read yet.
-    fn report_unread(&mut self, form: &str) {
+    /// Reports the token at `index` as the start of a form that `fam` doesn't read yet.
+    fn report_unread(&mut self, index: usize, form: &str) {
         let reason = format!("`fam` doesn't read {form} yet.");
-        self.report(self.at, Code::Syntax, reason);
+        self.report(index, Code::Syntax, reason);
     }
 
     /// Reports a problem at the token at `index`, or at the end of the file when no token is there.
@@ -503,19 +501,16 @@ fn statement_end() -> impl FnMut(&Token) -> bool {
 
 /// What ends text that may go on over several lines: a token of kind `closing`, or the end of a line.
 /// The text goes on over a line's end while a `(` or `[` is open, or when its last code is one of `goes_on_after`.
-/// It counts the brackets as it is asked, so a look ahead and the walk after it each need a new one.
+/// It counts the brackets as it is asked, so each text needs a new one.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "`open` is at most the number of tokens, and it goes down only from above 0"
 )]
-fn text_end(
-    closing: TokenKind,
-    goes_on_after: &'static [&'static str],
-) -> impl FnMut(&Token) -> bool {
+fn text_end(closing: TokenKind, goes_on_after: &[&str]) -> impl FnMut(&Token) -> bool {
     let mut open = 0_usize;
     let mut goes_on = false;
     move |token| {
-        if token.kind == closing || (ends_line(token) && open == 0 && !goes_on) {
+        if token.kind == closing || (ends_line(token) && !goes_on) {
             return true;
         }
         match token.text.as_str() {
@@ -526,7 +521,7 @@ fn text_end(
             _ => {}
         }
         if is_code(token) {
-            goes_on = goes_on_after.contains(&token.text.as_str());
+            goes_on = open > 0 || goes_on_after.contains(&token.text.as_str());
         }
         false
     }
