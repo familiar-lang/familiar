@@ -224,7 +224,7 @@ These two files are the acceptance app for the first release.
 
 **How `fam fmt` breaks lines**
 
-- Layout is computed from the syntax tree. When `fam fmt` lays out a statement or declaration, it ignores where the author broke its lines and picks its own breaks. A blank line between any two lines of a block, and between declarations, is kept, as one. One is dropped at the start of a file, after a `{`, before a `}`, between a declaration's first line and its `{`, among its header lines, and inside brackets unless a block there holds it. Breaking goes in this order:
+- Layout is computed from the syntax tree. When `fam fmt` lays out a statement or declaration, it ignores where the author broke its lines and picks its own breaks. A blank line between any two lines of a block, and between declarations, is kept, as one. One is dropped at the start of a file, after a `{`, before a `}`, between a declaration's first line and its `{`, before or among its header lines, and inside brackets unless a block there holds it. Breaking goes in this order:
     1. Anything that fits in 100 Unicode scalar values or fewer goes on one line.
     2. Otherwise the outermost brackets or chain break first. Brackets break at commas, one item per line. If two bracket groups sit side by side in one expression, as the arguments of `f` and `g` do in `f(a) + g(b)`, the last one breaks first. If the line is still too long, the earlier one breaks too, and the last one joins again when its line then fits. A chain is two or more calls joined by `.` or `?.`, a service's operation call counting as one, so a single call such as `list.append(item)` breaks at its brackets. A chain breaks before each `.` or `?.` call, one per line, each indented four more spaces than the line the chain starts on, before any brackets inside it. A field read, such as `.hour`, stays on the line of the call before it. A service's operation call, as in `Bookings.listByMember(id)`, is the chain's head and stays on the first line.
     3. Then after operators. Each line after the first is indented four more spaces than the line the expression starts on.
@@ -261,7 +261,7 @@ fails    Conflict
     - in an `expect`, its `fails`, its `within` (Data), or a run test's `exits` and `stdout` (Jobs)
 - A `uses`, `fails` or `gives` list too long for its line breaks after each comma, one name per line, each name after the first indented nine spaces to line up after the margin.
 - A long union breaks before each `|`, one member per line, each indented four more spaces than the line the union starts on.
-- A comment inside brackets stays where it is, on a line of its own or after its item, and the list around it breaks one item per line. When a declaration's `{` has its own line, a comment on its own line between the first line and the `{`, outside brackets, stays there, at column one. `fam fmt` drops any spaces and CRs at the end of a comment, and never rewraps one, so a long comment, like a single token that can't break, may pass 100. A line inside a `"""` literal may pass 100 too (see Strings in Types).
+- A comment inside brackets stays where it is, on a line of its own or after its item, and the list around it breaks one item per line. When a declaration's `{` goes on its own line, a comment on its own line between the first line and the `{`, outside brackets, stays there, at column one. `fam fmt` drops any spaces and CRs at the end of a comment, and never rewraps one, so a long comment, like a single token that can't break, may pass 100. A line inside a `"""` literal may pass 100 too (see Strings in Types).
 
 **Source text**
 
@@ -273,11 +273,11 @@ fails    Conflict
     - a tag character, U+E0000 to U+E007F
     - any other code point with Unicode's `Default_Ignorable_Code_Point` property, such as U+034F, the Hangul fillers and a stray variation selector, except the zero-width joiner and non-joiner (ZWJ and ZWNJ) and variation selectors inside a valid sequence, which Persian, Indic scripts and emoji need: a variation selector right after a character Unicode defines a variation sequence for, and ZWJ or ZWNJ in an emoji ZWJ sequence or in a joining context UAX #31 defines. The reference names the sequences, fixed per language version
     - an unassigned code point
-- Outside a string or comment, each of these is a format problem, and `fam fmt` replaces it with spaces, so tab indentation doesn't stop `test`. A CR at the end of a comment is a format problem too, and `fam fmt` drops it. Anywhere else inside a string or comment, each of these stays a problem of its own, and its fix depends on where it is:
+- Outside a string or comment, each of these is a format problem, and `fam fmt` replaces it with spaces, so tab indentation doesn't stop `test`. Any CR at the end of a comment, with only spaces or CRs after it, is a format problem too, and `fam fmt` drops it. Anywhere else inside a string or comment, each of these stays a problem of its own, and its fix depends on where it is:
     - In a string, the safe fix writes the character as its escape.
     - A comment or test name has no `\u{...}` escape, so there the safe fix removes the character.
     - A `"""` literal has no escapes either, so it can't hold one. Its fix writes the text as an ordinary string, and isn't safe.
-- Where a blank line is kept, a run of them becomes one. A blank line is required between declarations, and optional between two neighboring one-line `type`, `const` or `enum` declarations. A description comment counts as part of the declaration under it, so a comment between two one-line declarations doesn't make a blank line required.
+- A run of blank lines that isn't dropped becomes one. A blank line is required between declarations, and optional between two neighboring one-line `type`, `const` or `enum` declarations. A description comment counts as part of the declaration under it, so a comment between two one-line declarations doesn't make a blank line required.
 - `fam fmt` sorts the names in `uses`, `fails` and `gives` lists by code point, and puts header lines, the trailing words of a route or an operation, an operation's `ensures` after them, and the `query`, `with` and `accept` of a route or route test in their order, and sorts a block's `on` lines by failure name.
 
 **Comments**
