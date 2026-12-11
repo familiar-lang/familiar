@@ -10,7 +10,7 @@ mod tests;
 /// What a token is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(test, derive(strum::EnumIter))]
-pub(super) enum TokenKind {
+pub(crate) enum TokenKind {
     Space,
     Newline,
     Comment,

@@ -2,6 +2,7 @@ use std::ops::Range;
 
 use crate::problems::{LineStarts, Problem};
 use lexer::Token;
+pub(crate) use lexer::TokenKind;
 
 mod lexer;
 mod parser;
@@ -79,7 +80,7 @@ pub(crate) struct Parse {
         not(any(test, fuzzing)),
         expect(
             dead_code,
-            reason = "nothing in `fam` reads the tree yet, and the tests and the fuzz target do"
+            reason = "no command reads the tree yet, and the tests and the fuzz target do"
         )
     )]
     pub(crate) tree: Tree,
@@ -104,6 +105,7 @@ pub(crate) struct NodeId(usize);
 
 /// What a node is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(strum::EnumIter))]
 pub(crate) enum NodeKind {
     File,
     /// A declaration `fam` doesn't read yet, from its description comments to its last line.
@@ -181,24 +183,23 @@ impl Tree {
     }
 
     /// The node's children, in order.
-    #[cfg_attr(
-        not(any(test, fuzzing)),
-        expect(
-            dead_code,
-            reason = "nothing in `fam` reads the tree yet, and the tests and the fuzz target do"
-        )
-    )]
     pub(crate) fn children(&self, id: NodeId) -> &[NodeId] {
         &self.node(id).children
+    }
+
+    /// The steps of a walk over the whole tree, in the order of the text.
+    pub(crate) fn walk(&self) -> Walk<'_> {
+        Walk {
+            tree: self,
+            at: 0,
+            ahead: vec![Ahead::Enter(self.root())],
+        }
     }
 
     /// The text of the node's tokens.
     #[cfg_attr(
         not(test),
-        expect(
-            dead_code,
-            reason = "nothing in `fam` reads the tree yet, and the tests do"
-        )
+        expect(dead_code, reason = "no command reads the tree yet, and the tests do")
     )]
     pub(crate) fn text_of(&self, id: NodeId) -> String {
         let range = &self.node(id).tokens;
@@ -210,7 +211,7 @@ impl Tree {
         not(any(test, fuzzing)),
         expect(
             dead_code,
-            reason = "nothing in `fam` reads the tree yet, and the tests and the fuzz target do"
+            reason = "no command reads the tree yet, and the tests and the fuzz target do"
         )
     )]
     pub(crate) fn text(&self) -> String {
@@ -270,6 +271,63 @@ impl Tree {
             reached.iter().all(|&seen| seen),
             "a node isn't reached from the root"
         );
+    }
+}
+
+/// One step of a walk over a tree.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Step<'a> {
+    /// A node starts.
+    Enter(NodeKind),
+    /// A token, with its text.
+    Token(TokenKind, &'a str),
+    /// The last node that started and hasn't ended ends.
+    Leave,
+}
+
+/// A walk over a tree, which gives its steps in the order of the text.
+pub(crate) struct Walk<'a> {
+    tree: &'a Tree,
+    /// The index of the next token.
+    at: usize,
+    /// The starts and ends of nodes still to give, the next one last.
+    ahead: Vec<Ahead>,
+}
+
+/// The start or the end of a node that a walk hasn't given yet.
+enum Ahead {
+    Enter(NodeId),
+    Leave(NodeId),
+}
+
+impl<'a> Iterator for Walk<'a> {
+    type Item = Step<'a>;
+
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "a token is at `at`, so one more is at most the length of the token list"
+    )]
+    fn next(&mut self) -> Option<Step<'a>> {
+        let tree = self.tree;
+        let until = match *self.ahead.last()? {
+            Ahead::Enter(id) => tree.node(id).tokens.start,
+            Ahead::Leave(id) => tree.node(id).tokens.end,
+        };
+        if self.at < until {
+            let token = tree.tokens.get(self.at)?;
+            self.at += 1;
+            return Some(Step::Token(token.kind, &token.text));
+        }
+        match self.ahead.pop()? {
+            Ahead::Enter(id) => {
+                self.ahead.push(Ahead::Leave(id));
+                let children = tree.children(id).iter().rev();
+                self.ahead
+                    .extend(children.map(|&child| Ahead::Enter(child)));
+                Some(Step::Enter(tree.kind(id)))
+            }
+            Ahead::Leave(_) => Some(Step::Leave),
+        }
     }
 }
 

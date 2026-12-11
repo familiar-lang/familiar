@@ -20,6 +20,14 @@ Test each rule once, at the lowest level that can see it break.
 - Fuzz targets live in `fuzz/` and run with cargo-fuzz on a nightly toolchain pinned in the CI workflow as `FUZZ_TOOLCHAIN`. Run one with `cargo +<that toolchain> fuzz run <target>`. `fuzz/` has its own lock file: when the root's dependencies change, refresh it with `cargo update --workspace --manifest-path fuzz/Cargo.toml`. The `deny` job fails while it is stale.
 - The hostile-repository suite isn't built yet. It will run `fam` on hostile projects with the network and the rest of the disk denied by the operating system.
 
+## The one format
+
+`src/fmt/properties.rs` holds the four properties of the formatter, and `SOURCES`, the one list of sources in the one format. Between them, those sources hold every form `fam` reads and every place a comment can stand.
+
+- On each of `SOURCES`, the tests check all four properties, also with many other gaps between its tokens.
+- On each problem code's example and corrected example, they check all four properties when it has no syntax problem. A corrected example never has one.
+- A change that reads a new form, or a new place for a comment, adds it to `SOURCES`. The tests catch a new kind of node or token. They can't catch a new place for a comment, or a word with no kind of its own, such as `private`.
+
 ## Pinned output
 
 What `fam` prints for people and as `--json` is pinned by golden files, so a change to what an agent sees shows up as a diff in review.

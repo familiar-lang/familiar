@@ -4,7 +4,7 @@ use tempfile::TempDir;
 
 use crate::project::LANGUAGE_VERSION;
 
-/// A source in the one layout: a description comment and one function that returns a string.
+/// A source in the one format: a description comment and one function that returns a string.
 pub(crate) const HELLO: &str =
     "// Says hello.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
 

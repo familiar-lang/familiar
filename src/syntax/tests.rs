@@ -3,7 +3,7 @@ use std::ops::Range;
 use strum::IntoEnumIterator;
 
 use super::lexer::{TokenKind, lex};
-use super::{Node, NodeId, NodeKind, Start, Tree, declaration_start, parse};
+use super::{Node, NodeId, NodeKind, Start, Step, Tree, declaration_start, parse};
 use crate::tests::HELLO;
 
 /// The path every syntax test parses its text at.
@@ -97,6 +97,73 @@ fn parsing_any_prefix_never_fails_and_prints_back_exactly() {
         assert_eq!(tree.text(), text);
         assert_eq!(tree.text_of(root), text);
     }
+}
+
+/// The tree's nodes, each before its children, in the order of the text.
+fn nodes(tree: &Tree) -> Vec<NodeId> {
+    let mut nodes = Vec::new();
+    let mut stack = vec![tree.root()];
+    while let Some(id) = stack.pop() {
+        nodes.push(id);
+        stack.extend(tree.children(id).iter().rev());
+    }
+    nodes
+}
+
+#[test]
+fn a_walk_gives_every_node_and_token_in_order() {
+    for text in INPUTS.into_iter().chain([SAMPLE]) {
+        let tree = parse(PATH, text).tree;
+        let mut nodes = nodes(&tree).into_iter();
+        let mut walked = String::new();
+        // Each node that hasn't ended, with the length of the text before it.
+        let mut open = Vec::new();
+        for step in tree.walk() {
+            match step {
+                Step::Enter(kind) => {
+                    let id = nodes.next().unwrap();
+                    assert_eq!(kind, tree.kind(id), "{id:?} in {text:?}");
+                    open.push((id, walked.len()));
+                }
+                Step::Token(_, token) => {
+                    assert!(!open.is_empty(), "{token:?} is in no node of {text:?}");
+                    walked.push_str(token);
+                }
+                Step::Leave => {
+                    let (id, start) = open.pop().unwrap();
+                    let node_text = walked.get(start..).unwrap();
+                    assert_eq!(node_text, tree.text_of(id), "{id:?} in {text:?}");
+                }
+            }
+        }
+        assert_eq!(walked, text);
+        assert_eq!(nodes.next(), None, "a node of {text:?} isn't in the walk");
+        assert_eq!(open, [], "{text:?}");
+    }
+
+    let tree = parse(PATH, "function f() {}").tree;
+    let steps: Vec<_> = tree.walk().collect();
+    assert_eq!(
+        steps,
+        [
+            Step::Enter(NodeKind::File),
+            Step::Enter(NodeKind::Function),
+            Step::Token(TokenKind::Name, "function"),
+            Step::Token(TokenKind::Space, " "),
+            Step::Token(TokenKind::Name, "f"),
+            Step::Enter(NodeKind::Parameters),
+            Step::Token(TokenKind::OpenParen, "("),
+            Step::Token(TokenKind::CloseParen, ")"),
+            Step::Leave,
+            Step::Token(TokenKind::Space, " "),
+            Step::Enter(NodeKind::Body),
+            Step::Token(TokenKind::OpenBrace, "{"),
+            Step::Token(TokenKind::CloseBrace, "}"),
+            Step::Leave,
+            Step::Leave,
+            Step::Leave,
+        ]
+    );
 }
 
 /// A tree of the tokens of `text` with `nodes`, the first one its root.
