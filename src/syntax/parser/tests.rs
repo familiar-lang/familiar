@@ -334,6 +334,22 @@ fn assert_body_skips(
     assert_syntax_problems(&text, &problems, &[problem]);
 }
 
+/// Asserts that `statement`, with `return "ok"` on the line below it, is one `Unread` that gives one problem, and that the `return` is read.
+fn assert_one_unread(statement: &str) {
+    assert_body(
+        &format!("{{\n    {statement}\n    return \"ok\"\n}}"),
+        &[
+            (3, Unread, statement),
+            (3, Return, "return \"ok\""),
+            (4, NodeKind::String, "\"ok\""),
+        ],
+        &[(
+            at(3, 5),
+            "`fam` doesn't read statements other than `return` yet.",
+        )],
+    );
+}
+
 #[test]
 fn hello_parses_as_a_function() {
     assert_function(
@@ -535,6 +551,33 @@ fn a_return_type_that_isnt_one_name_is_unread() {
 }
 
 #[test]
+fn a_return_type_goes_on_inside_square_brackets() {
+    for (return_type, unread, uses_line) in [
+        ("-> Map[\n    A,\n    B\n]", "[\n    A,\n    B\n]", 5),
+        ("-> A?", "?", 2),
+        ("-> Map[\"a", "[\"a", 2),
+    ] {
+        assert_function(
+            &format!("function f() {return_type}\nuses X\n{{\n}}\n"),
+            &[
+                (2, Parameters, "()"),
+                (2, ReturnType, return_type),
+                (3, Unread, unread),
+                (2, Unread, "uses X"),
+                (2, Body, "{\n}"),
+            ],
+            &[
+                (
+                    at(1, return_type.find(unread).unwrap() + 14),
+                    "`fam` doesn't read this return type yet.",
+                ),
+                (at(uses_line, 1), "`fam` doesn't read header lines yet."),
+            ],
+        );
+    }
+}
+
+#[test]
 fn a_function_typed_parameter_is_two_unread_forms() {
     assert_function(
         "function f(a: (Int) -> String)\n{\n}\n",
@@ -685,6 +728,108 @@ fn braces_in_strings_and_comments_dont_count() {
             )],
         );
     }
+}
+
+#[test]
+fn a_line_break_inside_brackets_doesnt_end_an_unread_statement() {
+    for statement in [
+        "let x = g(\n        a,\n        [\n            b // why\n        ]\n    )",
+        "let x = g('a'\n    )",
+    ] {
+        assert_one_unread(statement);
+    }
+}
+
+#[test]
+fn an_unread_statement_goes_on_after_a_comma_or_an_operator() {
+    for text in [
+        ",", "+", "-", "*", "/", "%", "=", "<", ">", "&", "|", "!", "?", ":",
+    ] {
+        assert_one_unread(&format!("let x = a {text}\n        b"));
+        assert_one_unread(&format!(
+            "let x = a {text} // why\n\n        // more\n        b"
+        ));
+    }
+}
+
+#[test]
+fn other_ends_of_a_line_end_the_statement() {
+    for statement in [
+        "let x = a ->",
+        "let x = a ===",
+        "let x = a /* c */",
+        "let x = a + /* c */",
+        "let x = \"a +",
+    ] {
+        assert_one_unread(statement);
+    }
+}
+
+#[test]
+fn a_block_inside_brackets_starts_fresh() {
+    assert_one_unread("g(x => {\n        h(\n    })");
+}
+
+#[test]
+fn an_open_bracket_doesnt_hide_the_end_of_the_body() {
+    assert_parses(
+        "function f()\n{\n    g(a\n}\nfunction h() {}\n",
+        &[
+            (1, Function, "function f()\n{\n    g(a\n}"),
+            (2, Parameters, "()"),
+            (2, Body, "{\n    g(a\n}"),
+            (3, Unread, "g(a"),
+            (1, Function, "function h() {}"),
+            (2, Parameters, "()"),
+            (2, Body, "{}"),
+        ],
+        &[(
+            at(3, 5),
+            "`fam` doesn't read statements other than `return` yet.",
+        )],
+    );
+}
+
+#[test]
+fn an_unclosed_string_in_brackets_ends_its_statement() {
+    for statement in ["let x = g(\"a", "let x = [\"a", "let x = g([\"a"] {
+        assert_one_unread(statement);
+    }
+}
+
+#[test]
+fn what_a_return_holds_goes_on_over_lines() {
+    for value in ["g(\n        a\n    )", "(\n        a\n    )"] {
+        let statement = format!("return {value}");
+        assert_body(
+            &format!("{{\n    {statement}\n    return \"ok\"\n}}"),
+            &[
+                (3, Return, &statement),
+                (4, Unread, value),
+                (3, Return, "return \"ok\""),
+                (4, NodeKind::String, "\"ok\""),
+            ],
+            &[(
+                at(3, 12),
+                "`fam` doesn't read anything but a string after `return` yet.",
+            )],
+        );
+    }
+}
+
+#[test]
+fn any_closing_bracket_closes_the_last_open_one() {
+    let reason = "`fam` doesn't read statements other than `return` yet.";
+    assert_body(
+        "{\n    let x = g(a]\n    b)\n    return \"ok\"\n}",
+        &[
+            (3, Unread, "let x = g(a]"),
+            (3, Unread, "b)"),
+            (3, Return, "return \"ok\""),
+            (4, NodeKind::String, "\"ok\""),
+        ],
+        &[(at(3, 5), reason), (at(4, 5), reason)],
+    );
 }
 
 #[test]
@@ -1200,6 +1345,20 @@ fn a_broken_line_that_opens_a_block_is_skipped_with_it() {
 }
 
 #[test]
+fn a_broken_statement_is_skipped_to_its_end() {
+    let skipped = ") g(\n        a\n    )";
+    assert_body(
+        &format!("{{\n    {skipped}\n    return \"ok\"\n}}"),
+        &[
+            (3, Skipped, skipped),
+            (3, Return, "return \"ok\""),
+            (4, NodeKind::String, "\"ok\""),
+        ],
+        &[(at(3, 5), "Expected a statement, found `)`.")],
+    );
+}
+
+#[test]
 fn a_skip_in_a_body_ends_where_unread_text_does() {
     for end in ["}", " }", "\n}", " // note\n}"] {
         assert_body(
@@ -1566,6 +1725,32 @@ fn a_declaration_line_inside_a_body_starts_a_new_declaration() {
         &[(2, Parameters, "()"), (2, Body, "{")],
         &[unclosed],
         None,
+    );
+}
+
+#[test]
+fn a_declaration_line_inside_an_open_bracket_starts_a_new_declaration() {
+    assert_parses(
+        "function f()\n{\n    let x = g(a,\nfunction h() {}\n",
+        &[
+            (1, Function, "function f()\n{\n    let x = g(a,"),
+            (2, Parameters, "()"),
+            (2, Body, "{\n    let x = g(a,"),
+            (3, Unread, "let x = g(a,"),
+            (1, Function, "function h() {}"),
+            (2, Parameters, "()"),
+            (2, Body, "{}"),
+        ],
+        &[
+            (
+                at(2, 1),
+                "Expected `}` to close the body, found a declaration line.",
+            ),
+            (
+                at(3, 5),
+                "`fam` doesn't read statements other than `return` yet.",
+            ),
+        ],
     );
 }
 
