@@ -6,7 +6,8 @@
 # names the reason and leaves the PR open: an em dash in the title or body,
 # no checks on the head commit, or a check that did not pass. A skipped,
 # pending or cancelled check counts as not passed.
-# Never land a PR before both reviews, and never merge with a raw gh pr merge.
+# Never land a PR before the reviews dev/workflow.md asks for, and never merge
+# with a raw gh pr merge.
 set -euo pipefail
 
 pr="${1:?usage: bash scripts/ship.sh <pr>}"
