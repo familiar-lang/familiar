@@ -21,7 +21,9 @@ pub(crate) fn format(parse: &Parse) -> Option<String> {
     for step in parse.tree.walk() {
         layout.step(step);
     }
-    Some([layout.mark, &print(&layout.lines)].concat())
+    let mut text = layout.mark.to_owned();
+    print(&layout.lines, &mut text);
+    Some(text)
 }
 
 /// A comment without the spaces and CRs at its end.
@@ -153,16 +155,16 @@ fn spaced(last: Option<TokenKind>, next: TokenKind) -> bool {
     }
 }
 
-/// The text of `lines`: each with its blank line, its indentation, its group on one line and an LF.
-fn print(lines: &[Line]) -> String {
-    let mut text = String::new();
+/// Writes `lines` to `text`: each with its blank line, its indentation, its group on one line and an LF.
+fn print(lines: &[Line], text: &mut String) {
     for line in lines {
         if line.blank_above {
             text.push('\n');
         }
-        text.push_str(&INDENT.repeat(line.depth));
+        for _ in 0..line.depth {
+            text.push_str(INDENT);
+        }
         text.extend(line.group.iter().copied());
         text.push('\n');
     }
-    text
 }

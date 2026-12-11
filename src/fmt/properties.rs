@@ -67,8 +67,8 @@ pub(crate) fn check(text: &str) -> bool {
     };
     let program = program(&parsed.tree);
     assert_holds(&formatted, &program, &formatted);
-    for space in ["", " \t"] {
-        assert_holds(&respaced(&parsed.tree, space), &program, &formatted);
+    for respaced in respaced(&parsed.tree) {
+        assert_holds(&respaced, &program, &formatted);
     }
     true
 }
@@ -98,32 +98,33 @@ fn program(tree: &Tree) -> Vec<Step<'_>> {
 }
 
 /// The tree's tokens, each as its kind and its text.
-fn tokens(tree: &Tree) -> impl Iterator<Item = (TokenKind, &str)> {
+pub(super) fn tokens(tree: &Tree) -> impl Iterator<Item = (TokenKind, &str)> {
     tree.walk().filter_map(|step| match step {
         Step::Token(kind, text) => Some((kind, text)),
         Step::Enter(_) | Step::Leave => None,
     })
 }
 
-/// The tree's text with `space` in place of the spaces between its tokens, line breaks included.
+/// The tree's text twice, with nothing and then with a space and a tab in place of the spaces between its tokens, line breaks included.
 /// Two tokens that would read as something else side by side get one space. Nothing goes after a comment, since it would become part of it.
-fn respaced(tree: &Tree, space: &str) -> String {
-    let mut respaced = String::new();
+fn respaced(tree: &Tree) -> [String; 2] {
+    let mut texts = [String::new(), String::new()];
     let mut before = None;
     for token in tokens(tree).filter(|&(kind, _)| kind != TokenKind::Space) {
         if let Some(before) = before
             && !matches!(before, (TokenKind::Comment, _))
         {
-            respaced.push_str(if stay_apart(before, token) {
-                space
-            } else {
-                " "
-            });
+            let apart = stay_apart(before, token);
+            for (text, space) in texts.iter_mut().zip(["", " \t"]) {
+                text.push_str(if apart { space } else { " " });
+            }
         }
-        respaced.push_str(token.1);
+        for text in &mut texts {
+            text.push_str(token.1);
+        }
         before = Some(token);
     }
-    respaced
+    texts
 }
 
 /// Whether two tokens side by side still read as those two.
@@ -139,14 +140,14 @@ pub(crate) fn regapped(text: &str, choices: &[u8]) -> String {
     let mut choices = choices.iter();
     let mut regapped = String::new();
     let mut keeps = true;
-    for (kind, text) in tokens(&parsed.tree) {
+    for (kind, token) in tokens(&parsed.tree) {
         if matches!(kind, TokenKind::Space | TokenKind::Newline) {
             if keeps {
-                regapped.push_str(text);
+                regapped.push_str(token);
             }
             continue;
         }
-        regapped.push_str(text);
+        regapped.push_str(token);
         let gap = choices.next().and_then(|&choice| picked(choice));
         keeps = gap.is_none();
         if let Some(gap) = gap {
@@ -167,6 +168,5 @@ pub(crate) fn regapped(text: &str, choices: &[u8]) -> String {
 )]
 fn picked(choice: u8) -> Option<&'static str> {
     let pick = usize::from(choice) % (GAPS.len() + 1);
-    pick.checked_sub(1)
-        .and_then(|index| GAPS.get(index).copied())
+    GAPS.get(pick.checked_sub(1)?).copied()
 }

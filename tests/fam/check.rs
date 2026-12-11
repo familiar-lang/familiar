@@ -160,7 +160,7 @@ fn check_json_escapes_esc_in_a_path() {
     assert!(!run.stdout.contains('\u{1b}'), "{}", run.stdout);
 }
 
-/// A source in the one layout. Its comment holds `é`, two bytes in UTF-8, so one cut falls inside a character.
+/// A source in the one format. Its comment holds `é`, two bytes in UTF-8, so one cut falls inside a character.
 const HELLO: &str = "// Says hello from the café.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
 
 #[test]

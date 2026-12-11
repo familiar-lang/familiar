@@ -1,7 +1,7 @@
 use strum::IntoEnumIterator;
 
 use super::format;
-use super::properties::{GAPS, SOURCES, check, regapped};
+use super::properties::{GAPS, SOURCES, check, regapped, tokens};
 use crate::syntax::{NodeKind, Step, TokenKind, parse};
 
 /// The path every test parses its text at.
@@ -116,12 +116,8 @@ fn other_gaps_between_tokens_keep_the_properties() {
     let picks = || (1_u8..).take(GAPS.len());
     for source in SOURCES {
         let tree = parse(PATH, source).tree;
-        let kinds: Vec<_> = tree
-            .walk()
-            .filter_map(|step| match step {
-                Step::Token(kind, _) => Some(kind),
-                Step::Enter(_) | Step::Leave => None,
-            })
+        let kinds: Vec<_> = tokens(&tree)
+            .map(|(kind, _)| kind)
             .filter(|kind| !matches!(kind, TokenKind::Space | TokenKind::Newline))
             .collect();
         // The picks that gave a text with no problem somewhere that isn't right after a comment.
