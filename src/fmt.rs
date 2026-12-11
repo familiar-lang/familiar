@@ -100,9 +100,9 @@ impl<'a> Layout<'a> {
             self.depth -= 1;
         }
         let starts_line = self.starts_line(kind);
-        match self.lines.last_mut() {
-            Some(line) if !starts_line => {
-                if spaced(self.last, kind) {
+        match (self.last, self.lines.last_mut()) {
+            (Some(last), Some(line)) if !starts_line => {
+                if spaced(last, kind) {
                     line.group.push(" ");
                 }
                 line.group.push(text);
@@ -146,11 +146,11 @@ impl<'a> Layout<'a> {
 }
 
 /// Whether a space comes before a token of kind `next` on a line, right after one of kind `last`.
-fn spaced(last: Option<TokenKind>, next: TokenKind) -> bool {
+fn spaced(last: TokenKind, next: TokenKind) -> bool {
     match (last, next) {
         (_, TokenKind::Comment) => true,
         (_, TokenKind::OpenParen | TokenKind::CloseParen | TokenKind::CloseBrace)
-        | (Some(TokenKind::OpenParen), _) => false,
+        | (TokenKind::OpenParen, _) => false,
         _ => true,
     }
 }

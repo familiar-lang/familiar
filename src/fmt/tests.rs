@@ -1,7 +1,7 @@
 use strum::IntoEnumIterator;
 
 use super::format;
-use super::properties::{GAPS, SOURCES, check, regapped, tokens};
+use super::properties::{GAPS, SOURCES, check, is_gap, regapped, respaced, tokens};
 use crate::syntax::{NodeKind, Step, TokenKind, parse};
 
 /// The path every test parses its text at.
@@ -36,6 +36,11 @@ fn format_writes_the_one_format() {
             "function f()\n{\n    // c\n}\n",
         ),
         ("function f() { // c\n}", "function f()\n{ // c\n}\n"),
+        // A statement right after a statement.
+        (
+            "function f() { return \"a\"\n return \"b\" }",
+            "function f()\n{\n    return \"a\"\n    return \"b\"\n}\n",
+        ),
         // A blank line above a `}` and inside `( )`, between two lines of the same depth.
         ("function f() { // c\n\n}", "function f()\n{ // c\n}\n"),
         (
@@ -66,6 +71,9 @@ fn format_writes_the_one_format() {
         ("// a \t\r\n", "// a \t\n"),
         ("// a\t \n", "// a\t\n"),
         ("// a\u{a0}\n", "// a\u{a0}\n"),
+        ("// a \r \n", "// a\n"),
+        // Line breaks after the last line.
+        ("// a\n\n \n", "// a\n"),
         // Files with no line.
         ("", ""),
         (" \n\n", ""),
@@ -118,10 +126,10 @@ fn other_gaps_between_tokens_keep_the_properties() {
         let tree = parse(PATH, source).tree;
         let kinds: Vec<_> = tokens(&tree)
             .map(|(kind, _)| kind)
-            .filter(|kind| !matches!(kind, TokenKind::Space | TokenKind::Newline))
+            .filter(|&kind| !is_gap(kind))
             .collect();
         // The picks that gave a text with no problem somewhere that isn't right after a comment.
-        let mut parsed = Vec::new();
+        let mut held_anywhere = Vec::new();
         for (place, &kind) in kinds.iter().enumerate() {
             let kept = vec![0; place];
             let held: Vec<_> = picks()
@@ -129,20 +137,46 @@ fn other_gaps_between_tokens_keep_the_properties() {
                 .collect();
             assert!(!held.is_empty(), "no gap parses at {place} in {source:?}");
             if kind != TokenKind::Comment {
-                parsed.extend(held);
+                held_anywhere.extend(held);
             }
-            for (first, second) in picks().flat_map(|first| picks().map(move |pick| (first, pick)))
-            {
-                check(&regapped(source, &[&kept[..], &[first, second]].concat()));
+            // `check` asserts the properties itself. A text with a problem gives `false`, which is fine here.
+            for first in picks() {
+                for second in picks() {
+                    check(&regapped(source, &[&kept[..], &[first, second]].concat()));
+                }
             }
         }
         for (pick, gap) in picks().zip(GAPS) {
             assert!(
-                parsed.contains(&pick),
+                held_anywhere.contains(&pick),
                 "{gap:?} parses nowhere in {source:?}"
             );
         }
     }
+}
+
+#[test]
+fn regapped_puts_the_picked_gap_after_a_token() {
+    for (pick, gap) in (1_u8..).zip(GAPS) {
+        assert_eq!(regapped("x", &[pick]), format!("x{gap}"), "{pick}");
+        assert_eq!(regapped("// a\r\n", &[pick]), "// a\n", "{pick}");
+    }
+    let past = u8::try_from(GAPS.len() + 1).unwrap();
+    for pick in [0, past] {
+        assert_eq!(regapped("x\n", &[pick]), "x\n", "{pick}");
+    }
+}
+
+#[test]
+fn respaced_puts_nothing_or_a_space_and_a_tab_between_tokens() {
+    let source = SOURCES[2];
+    assert_eq!(
+        respaced(&parse(PATH, source).tree),
+        [
+            source,
+            "\u{feff} \t// marked\n \tfunction m \t( \t) \t\n \t{ \t} \t\n"
+        ]
+    );
 }
 
 /// Whether a source in `SOURCES` has the step `is_wanted` finds.

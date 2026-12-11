@@ -307,6 +307,10 @@ impl<'a> Iterator for Walk<'a> {
         clippy::arithmetic_side_effects,
         reason = "a token is at `at`, so one more is at most the length of the token list"
     )]
+    #[expect(
+        clippy::expect_used,
+        reason = "a node's tokens lie inside the tree's token list"
+    )]
     fn next(&mut self) -> Option<Step<'a>> {
         let tree = self.tree;
         let until = match *self.ahead.last()? {
@@ -314,7 +318,10 @@ impl<'a> Iterator for Walk<'a> {
             Ahead::Leave(id) => tree.node(id).tokens.end,
         };
         if self.at < until {
-            let token = tree.tokens.get(self.at)?;
+            let token = tree
+                .tokens
+                .get(self.at)
+                .expect("a node's tokens lie inside the tree's token list");
             self.at += 1;
             return Some(Step::Token(token.kind, &token.text));
         }

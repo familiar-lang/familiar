@@ -186,7 +186,7 @@ fn each_example_keeps_the_formatters_properties() {
                 let parses = properties::check(&source.text);
                 assert!(
                     parses || kind == Kind::Example,
-                    "{code}'s corrected example has a syntax problem in {}",
+                    "{code}'s corrected example has a problem from parsing in {}",
                     source.path
                 );
             }

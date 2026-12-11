@@ -25,8 +25,8 @@ Test each rule once, at the lowest level that can see it break.
 `src/fmt/properties.rs` holds the four properties of the formatter, and `SOURCES`, the one list of sources in the one format. Between them, those sources hold every form `fam` reads and every place a comment can stand.
 
 - On each of `SOURCES`, the tests check all four properties, also with many other gaps between its tokens.
-- On each problem code's example and corrected example, they check all four properties when it has no syntax problem. A corrected example never has one.
-- A change that reads a new form, or a new place for a comment, adds it to `SOURCES`. The tests catch a new kind of node or token. They can't catch a new place for a comment, or a word with no kind of its own, such as `private`.
+- On each problem code's example and corrected example, they check all four properties when it has no problem from parsing. A corrected example never has one.
+- A change that reads a new form, or a new place for a comment, adds it to `SOURCES`. The tests catch a new kind of node or token. They can't catch a new place for a comment, a new pair of neighbors, such as a statement right after a statement, or a word with no kind of its own, such as `private`.
 
 ## Pinned output
 

@@ -17,7 +17,8 @@ private function f() -> String // one
     return // five
 
     // six
-    return \"a\" // seven
+    return \"a\"
+    return \"b\" // seven
     // eight
 } // nine
 
@@ -54,7 +55,7 @@ pub(crate) const GAPS: [&str; 10] = [
     "\n\n// c\r\r\n\n",
 ];
 
-/// Whether `text` has no syntax problem. When it has none, asserts the four properties of the one format:
+/// Whether `text` has no problem from parsing. When it has none, asserts the four properties of the one format:
 ///
 /// - Formatting gives a text with no problem and the same program.
 /// - Formatting that text again changes nothing.
@@ -88,13 +89,18 @@ fn assert_holds(text: &str, expected: &[Step], formatted: &str) {
 fn program(tree: &Tree) -> Vec<Step<'_>> {
     tree.walk()
         .filter_map(|step| match step {
-            Step::Token(TokenKind::Space | TokenKind::Newline, _) => None,
+            Step::Token(kind, _) if is_gap(kind) => None,
             Step::Token(TokenKind::Comment, text) => {
                 Some(Step::Token(TokenKind::Comment, trim_comment(text)))
             }
             step => Some(step),
         })
         .collect()
+}
+
+/// Whether a token is a space or a line break, which the gaps between tokens are made of.
+pub(super) fn is_gap(kind: TokenKind) -> bool {
+    matches!(kind, TokenKind::Space | TokenKind::Newline)
 }
 
 /// The tree's tokens, each as its kind and its text.
@@ -107,7 +113,7 @@ pub(super) fn tokens(tree: &Tree) -> impl Iterator<Item = (TokenKind, &str)> {
 
 /// The tree's text twice, with nothing and then with a space and a tab in place of the spaces between its tokens, line breaks included.
 /// Two tokens that would read as something else side by side get one space. Nothing goes after a comment, since it would become part of it.
-fn respaced(tree: &Tree) -> [String; 2] {
+pub(super) fn respaced(tree: &Tree) -> [String; 2] {
     let mut texts = [String::new(), String::new()];
     let mut before = None;
     for token in tokens(tree).filter(|&(kind, _)| kind != TokenKind::Space) {
@@ -134,14 +140,14 @@ fn stay_apart(first: (TokenKind, &str), second: (TokenKind, &str)) -> bool {
 }
 
 /// `text` with other gaps between its tokens. Each byte of `choices` is for what follows one token that isn't a space or a line break, in order.
-/// The byte's remainder picks: 0 keeps the gap, and `n` puts the `n`th of `GAPS` in its place. After a comment any pick but 0 puts one LF. With no byte left, every gap is kept.
+/// The byte's remainder by one more than the length of `GAPS` picks: 0 keeps the gap, and `n` puts the `n`th of `GAPS` in its place. After a comment any pick but 0 puts one LF. With no byte left, every gap is kept.
 pub(crate) fn regapped(text: &str, choices: &[u8]) -> String {
     let parsed = parse(PATH, text);
     let mut choices = choices.iter();
     let mut regapped = String::new();
     let mut keeps = true;
     for (kind, token) in tokens(&parsed.tree) {
-        if matches!(kind, TokenKind::Space | TokenKind::Newline) {
+        if is_gap(kind) {
             if keeps {
                 regapped.push_str(token);
             }
