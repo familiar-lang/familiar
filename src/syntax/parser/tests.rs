@@ -750,6 +750,7 @@ fn a_line_break_inside_brackets_doesnt_end_an_unread_statement() {
     for statement in [
         "let x = g(\n        a,\n        [\n            b // why\n        ]\n    )",
         "let x = g('a'\n    )",
+        "let x = g('a\n    )",
     ] {
         assert_one_unread(statement);
     }
@@ -758,7 +759,7 @@ fn a_line_break_inside_brackets_doesnt_end_an_unread_statement() {
 #[test]
 fn an_unread_statement_goes_on_after_a_comma_or_an_operator() {
     for text in [
-        ",", "+", "-", "*", "/", "%", "=", "<", ">", "&", "|", "!", "?", ":",
+        ",", "+", "-", "*", "/", "%", "=", "<", ">", "&", "|", "!", "?", ":", "==", "&&",
     ] {
         assert_one_unread(&format!("let x = a {text}\n        b"));
         assert_one_unread(&format!(

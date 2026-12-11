@@ -10,6 +10,7 @@ const HEADER_WORDS: [&str; 4] = ["uses", "fails", "requires", "ensures"];
 
 /// The tokens after which a statement that `fam` doesn't read goes on over the end of its line.
 /// The lexer gives each character of `==` or `&&` as a token of its own, so such an operator counts by its last one.
+/// The list is wider than the language's operators, since unread text can't tell a `?` that ends a type from a ternary's. A statement that `fam` reads doesn't use it.
 const GOES_ON_AFTER: [&str; 14] = [
     ",", "+", "-", "*", "/", "%", "=", "<", ">", "&", "|", "!", "?", ":",
 ];
@@ -303,12 +304,13 @@ impl Parser<'_> {
         value == Some(TokenKind::UnclosedString)
     }
 
-    /// Takes unread text in a body up to where a statement ends.
+    /// Takes unread text in a body up to where a statement ends. Text that ends at once gives nothing.
     fn unread_statement(&mut self, parent: NodeId, form: &str) {
         self.unread(parent, form, statement_end());
     }
 
     /// Takes text of a `form` that `fam` doesn't read yet into an `Unread` node, up to the first token that `ends` it, and reports it. Text that ends at once gives nothing.
+    /// The caller has taken any spaces, line breaks and comments before the text, so the node starts with code.
     fn unread(&mut self, parent: NodeId, form: &str, ends: impl FnMut(&Token) -> bool) {
         let start = self.at;
         self.take_until(ends);
@@ -501,7 +503,7 @@ fn statement_end() -> impl FnMut(&Token) -> bool {
 
 /// What ends text that may go on over several lines: a token of kind `closing`, or the end of a line.
 /// The text goes on over a line's end while a `(` or `[` is open, or when its last code is one of `goes_on_after`.
-/// It counts the brackets as it is asked, so each text needs a new one.
+/// It keeps the open brackets and the last code as it is asked, so each text needs a new one.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "`open` is at most the number of tokens, and it goes down only from above 0"
