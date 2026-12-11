@@ -64,6 +64,14 @@ fn check_reports_problems_from_every_file_in_path_order() {
 }
 
 #[test]
+fn check_parses_every_source() {
+    let dir = project(&[("a.fam", b"say hello\n"), ("b.fam", b"say hello\n")]);
+    let run = fam(dir.path(), &["check"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    assert_eq!(locations(&run.stdout), ["a.fam:1", "b.fam:1"]);
+}
+
+#[test]
 fn check_escapes_del_and_c1_in_a_printed_path() {
     let dir = project(&[("\u{7f}\u{9b}.fam", b"\xff")]);
     let run = fam(dir.path(), &["check"]);

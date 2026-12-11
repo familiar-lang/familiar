@@ -75,7 +75,10 @@ fn a_failed_write_exits_2() {
     let args = [OsString::from("check")];
     let mut err = Vec::new();
     assert_eq!(run(&args, dir.path(), &mut Closed, &mut err), 2);
-    assert!(err.starts_with(b"fam: can't write to stdout"));
+    assert_eq!(
+        String::from_utf8(err).unwrap(),
+        "fam: can't write to stdout. Check that it is open, then run `fam` again.\n"
+    );
     assert_eq!(run(&args, dir.path(), &mut Closed, &mut Closed), 2);
 }
 
@@ -102,8 +105,10 @@ fn an_argument_that_isnt_unicode_is_a_tool_error() {
     ] {
         let (code, out, err) = call(&args, dir.path());
         assert_eq!((code, out.as_str()), (2, ""));
-        assert!(err.starts_with("fam: "));
-        assert!(err.contains("isn't valid Unicode"));
+        assert_eq!(
+            err,
+            "fam: an argument isn't valid Unicode. Pass each argument as Unicode text.\n"
+        );
     }
     let args = [
         OsString::from("check"),

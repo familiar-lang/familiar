@@ -42,9 +42,9 @@ fn check_in_a_deleted_folder_is_a_tool_error() {
     let stdout = String::from_utf8(output.stdout).unwrap();
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert_eq!((output.status.code(), stdout.as_str()), (Some(2), ""));
-    assert!(
-        stderr.starts_with("fam: can't read the current folder"),
-        "{stderr}"
+    assert_eq!(
+        stderr,
+        "fam: can't read the current folder. Check that it still exists, then run `fam` again.\n"
     );
 }
 
@@ -59,7 +59,7 @@ fn unknown_command_exits_2_and_names_the_nearest() {
 #[test]
 fn unknown_command_names_the_nearest_however_far() {
     let dir = project(&[]);
-    for word in ["frobnicate", "fmt", "build"] {
+    for word in ["frobnicate", "fmt", "build", "CHECK"] {
         let run = fam(dir.path(), &[word]);
         assert_eq!((run.code, run.stdout.as_str()), (2, ""));
         assert!(run.stderr.contains(&format!("`{word}`")));
@@ -86,7 +86,7 @@ fn an_unknown_option_exits_2_and_names_the_nearest() {
 #[test]
 fn an_unknown_option_names_the_nearest_however_far() {
     let dir = project(&[]);
-    for option in ["--fix", "--junitxml", "--json=x", "-", "--"] {
+    for option in ["--fix", "--junitxml", "--json=x", "--JSON", "-", "--"] {
         let run = fam(dir.path(), &["check", option]);
         assert_eq!((run.code, run.stdout.as_str()), (2, ""));
         assert!(

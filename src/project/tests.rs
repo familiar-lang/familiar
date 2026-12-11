@@ -118,6 +118,8 @@ fn language_0_1_is_clean() {
         format!("\n\n{line}\n\n"),
         format!("{line}  \t\n"),
         format!("{line}\r\n"),
+        line.replace(' ', "\r"),
+        line.replace(' ', "\u{c}"),
         format!("\u{feff}{line}\n"),
         format!("{line}\nproblems https://example.com/problems/\n"),
     ] {
@@ -133,6 +135,7 @@ fn a_missing_language_line_is_a_problem() {
         String::new(),
         "problems https://example.com/problems/\n".to_owned(),
         format!("languag {version}\n"),
+        format!("Language {version}\n"),
         format!("language={version}\n"),
     ] {
         assert_eq!(found(&text), [(Code::LanguageLine, None)], "{text:?}");
@@ -212,6 +215,20 @@ fn a_project_file_that_isnt_utf8_is_one_problem_at_its_first_bad_byte() {
     );
 }
 
+#[test]
+fn reading_a_folder_that_isnt_a_project_is_a_tool_error() {
+    let error = |root: &Path| read(root).err().map(|error| error.to_string());
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("Fam.Project"), language_line()).unwrap();
+    assert_eq!(error(dir.path()), Some(cant("read", "fam.project")));
+    assert_eq!(
+        error(&dir.path().join("missing")).as_deref(),
+        Some(
+            "fam: can't list the project folder. Check that you can read it, then run `fam` again."
+        )
+    );
+}
+
 /// Each problem `read` finds in the project at `root`, as its code and path, sorted by path.
 fn walked(root: &Path) -> Vec<String> {
     let mut found: Vec<_> = read(root)
@@ -244,6 +261,7 @@ fn a_name_is_a_source_by_its_exact_extension() {
         ("LICENSE", false, true),
         ("foo.", false, false),
         ("a.fam.bak", false, false),
+        ("a.xfam", false, false),
         ("A.FAM", false, false),
         ("README.md", false, false),
     ] {
@@ -464,7 +482,6 @@ fn closed_read(dir: &TempDir, closed: &[&str]) -> Option<String> {
     error
 }
 
-#[cfg(unix)]
 fn cant(verb: &str, path: &str) -> String {
     format!("fam: can't {verb} `{path}`. Check that you can read it, then run `fam` again.")
 }
