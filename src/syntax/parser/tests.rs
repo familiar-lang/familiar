@@ -432,6 +432,11 @@ fn statements_end_at_a_line_break_a_brace_or_a_comment() {
     for body in ["{ return }", "{\n    return\n}", "{\n    return // note\n}"] {
         assert_body(body, &[(3, Return, "return")], &[]);
     }
+    assert_body(
+        "{\n    return\n    \"a\"\n}",
+        &[(3, Return, "return"), (3, Skipped, "\"a\"")],
+        &[(at(4, 5), "Expected a statement, found a string.")],
+    );
 }
 
 #[test]
@@ -1668,14 +1673,5 @@ fn a_function_cut_off_keeps_the_comment_on_its_last_line() {
             (2, Body, "{}"),
         ],
         &[(at(3, 1), "Expected `{`, found a declaration line.")],
-    );
-}
-
-#[test]
-fn a_return_ends_at_its_line_break() {
-    assert_body(
-        "{\n    return\n    \"a\"\n}",
-        &[(3, Return, "return"), (3, Skipped, "\"a\"")],
-        &[(at(4, 5), "Expected a statement, found a string.")],
     );
 }

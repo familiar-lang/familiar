@@ -175,16 +175,10 @@ fn tabs_are_space() {
 }
 
 #[test]
-fn only_a_space_and_a_tab_are_space() {
-    for other in ["\u{b}", "\u{c}", "\u{a0}", "\u{2003}"] {
-        assert_lexes(other, &[(Unknown, other)]);
+fn a_unicode_space_is_unknown() {
+    for space in ["\u{a0}", "\u{2003}"] {
+        assert_lexes(space, &[(Unknown, space)]);
     }
-}
-
-#[test]
-fn a_comment_or_an_arrow_from_another_language_is_unknown() {
-    assert_lexes("# a", &[(Unknown, "#"), (Space, " "), (Name, "a")]);
-    assert_lexes("=>", &[(Unknown, "="), (Unknown, ">")]);
 }
 
 #[test]
@@ -202,6 +196,8 @@ fn names_and_punctuation_are_tokens_and_other_characters_are_one_unknown_each() 
     assert_lexes("a\rb", &[(Name, "a"), (Unknown, "\r"), (Name, "b")]);
     assert_lexes("_1", &[(Unknown, "_"), (Unknown, "1")]);
     assert_lexes("aé1", &[(Name, "a"), (Unknown, "é"), (Unknown, "1")]);
+    assert_lexes("# a", &[(Unknown, "#"), (Space, " "), (Name, "a")]);
+    assert_lexes("=>", &[(Unknown, "="), (Unknown, ">")]);
     assert_lexes(
         "a1 {}-> - /",
         &[

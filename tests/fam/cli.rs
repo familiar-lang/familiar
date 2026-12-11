@@ -59,7 +59,7 @@ fn unknown_command_exits_2_and_names_the_nearest() {
 #[test]
 fn unknown_command_names_the_nearest_however_far() {
     let dir = project(&[]);
-    for word in ["frobnicate", "fmt", "build", "CHECK"] {
+    for word in ["frobnicate", "fmt", "build"] {
         let run = fam(dir.path(), &[word]);
         assert_eq!((run.code, run.stdout.as_str()), (2, ""));
         assert!(run.stderr.contains(&format!("`{word}`")));
@@ -86,7 +86,7 @@ fn an_unknown_option_exits_2_and_names_the_nearest() {
 #[test]
 fn an_unknown_option_names_the_nearest_however_far() {
     let dir = project(&[]);
-    for option in ["--fix", "--junitxml", "--json=x", "--JSON", "-", "--"] {
+    for option in ["--fix", "--junitxml", "--json=x", "-", "--"] {
         let run = fam(dir.path(), &["check", option]);
         assert_eq!((run.code, run.stdout.as_str()), (2, ""));
         assert!(

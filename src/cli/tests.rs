@@ -2,7 +2,7 @@ use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::Path;
 
-use super::{nearest, run};
+use super::{CHECK_OPTIONS, COMMANDS, check, lookup, nearest, run};
 use crate::tests::project;
 
 /// Calls `run` and returns its exit code, stdout and stderr.
@@ -67,6 +67,20 @@ fn nearest_measures_by_optimal_string_alignment() {
     assert_eq!(nearest("abcd", &["abxy", "bacd"]), "bacd");
     // Damerau-Levenshtein can insert between swapped letters and ties at 2, so it would give "abc".
     assert_eq!(nearest("ca", &["abc", "xx"]), "xx");
+}
+
+#[test]
+fn a_name_in_another_case_is_no_match() {
+    assert_eq!(lookup("CHECK", &COMMANDS).err(), Some("check"));
+    assert_eq!(lookup("--JSON", &CHECK_OPTIONS).err(), Some("--json"));
+}
+
+#[test]
+fn check_parses_every_source() {
+    let dir = project(&[("a.fam", b"say hello\n"), ("b.fam", b"say hello\n")]);
+    let report = check(dir.path()).unwrap().text();
+    assert!(report.contains("a.fam:1"), "{report}");
+    assert!(report.contains("b.fam:1"), "{report}");
 }
 
 #[test]
