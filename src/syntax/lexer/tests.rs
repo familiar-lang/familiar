@@ -175,6 +175,13 @@ fn tabs_are_space() {
 }
 
 #[test]
+fn a_unicode_space_is_unknown() {
+    for space in ["\u{a0}", "\u{2003}"] {
+        assert_lexes(space, &[(Unknown, space)]);
+    }
+}
+
+#[test]
 fn a_byte_order_mark_is_a_token_only_at_the_start() {
     assert_lexes("\u{feff}x", &[(ByteOrderMark, "\u{feff}"), (Name, "x")]);
     assert_lexes("x\u{feff}", &[(Name, "x"), (Unknown, "\u{feff}")]);
@@ -189,6 +196,8 @@ fn names_and_punctuation_are_tokens_and_other_characters_are_one_unknown_each() 
     assert_lexes("a\rb", &[(Name, "a"), (Unknown, "\r"), (Name, "b")]);
     assert_lexes("_1", &[(Unknown, "_"), (Unknown, "1")]);
     assert_lexes("aé1", &[(Name, "a"), (Unknown, "é"), (Unknown, "1")]);
+    assert_lexes("# a", &[(Unknown, "#"), (Space, " "), (Name, "a")]);
+    assert_lexes("=>", &[(Unknown, "="), (Unknown, ">")]);
     assert_lexes(
         "a1 {}-> - /",
         &[

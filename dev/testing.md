@@ -18,7 +18,7 @@ Test each rule once, at the lowest level that can see it break.
 - Each problem code has an example that triggers only it, and a corrected example that triggers nothing. Each is a Rust function in `src/problems/tests/examples.rs` that builds a project in a temporary folder, so bad bytes and links are made at run time. Two exhaustive `match`es on the code pick them. The tests run the check on each and compare its codes exactly.
 - An example whose form doesn't exist yet comes at the stage that brings it. Until then `src/problems/examples-owed.txt` owes it, one line each, as in `FAM0031 example 1.12` or `FAM0031 corrected 1.12`. The file's first line, as in `stage 1.01`, names the stage being built, and each stage's close moves it to the next. A stage is written `MAJOR.MINOR` with a two-digit minor, and stages compare as two whole numbers. The tests fail when a code has both an example and an owed line or neither, when an owed line names an unknown code or repeats, when an owed stage is below the `stage` line, and on any other line, blank lines included.
 - Fuzz targets live in `fuzz/` and run with cargo-fuzz on a nightly toolchain pinned in the CI workflow as `FUZZ_TOOLCHAIN`. Run one with `cargo +<that toolchain> fuzz run <target>`. `fuzz/` has its own lock file: when the root's dependencies change, refresh it with `cargo update --workspace --manifest-path fuzz/Cargo.toml`. The `deny` job fails while it is stale.
-- The hostile-repository suite runs `fam` on hostile projects with the network and the rest of the disk denied by the operating system.
+- The hostile-repository suite isn't built yet. It will run `fam` on hostile projects with the network and the rest of the disk denied by the operating system.
 
 ## Pinned output
 
@@ -46,8 +46,8 @@ What `fam` prints for people and as `--json` is pinned by golden files, so a cha
 ## Checks
 
 - `bash scripts/gate.sh` runs format, lint, tests and the text checks, and fails when no test ran.
-- CI runs the gate on both platforms, plus the dependency audit, the coverage floor, a short run of each fuzz target and the hostile-repository suite.
-- Long runs, such as fuzz campaigns and mutation tests, run on a schedule or on demand.
+- CI runs the gate on both platforms, plus the dependency audit, the coverage floor and a short run of each fuzz target.
+- Long runs, such as fuzz campaigns, run on demand.
 - Tools beyond the Rust toolchain, such as cargo-fuzz, are pinned in the CI workflow. A local run installs the same version with `cargo install --locked --version`.
 - A PR that adds a check shows it failing once: the PR gives the bad change and the failing output.
 - The coverage floor is set in the CI workflow. Raising it is fine. Lowering it weakens a check.

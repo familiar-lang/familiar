@@ -204,7 +204,7 @@ fn fam_in_root_and_notes(root: &Path, args: &[&str]) -> Run {
 
 #[test]
 fn check_reads_a_project_end_to_end() {
-    // The README's quick start has this source and what `fam check` prints for it. Change them together.
+    // The README's quick start has this source, the `language` line and what `fam check` prints for them. Change them together.
     let hello = r#"// Says hello.
 function hello() -> String
 {

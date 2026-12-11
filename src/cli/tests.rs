@@ -2,7 +2,7 @@ use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::Path;
 
-use super::{nearest, run};
+use super::{check, nearest, run};
 use crate::tests::project;
 
 /// Calls `run` and returns its exit code, stdout and stderr.
@@ -70,12 +70,37 @@ fn nearest_measures_by_optimal_string_alignment() {
 }
 
 #[test]
+fn a_command_or_option_in_another_case_is_unknown() {
+    let dir = project(&[]);
+    for (args, message) in [
+        (vec!["CHECK"], "unknown command `CHECK`"),
+        (vec!["check", "--JSON"], "unknown option `--JSON`"),
+    ] {
+        let args: Vec<_> = args.into_iter().map(OsString::from).collect();
+        let (code, out, err) = call(&args, dir.path());
+        assert_eq!((code, out.as_str()), (2, ""));
+        assert!(err.contains(message), "{err}");
+    }
+}
+
+#[test]
+fn check_parses_every_source() {
+    let dir = project(&[("a.fam", b"say hello\n"), ("b.fam", b"say hello\n")]);
+    let report = check(dir.path()).unwrap().text();
+    assert!(report.contains("a.fam:1"), "{report}");
+    assert!(report.contains("b.fam:1"), "{report}");
+}
+
+#[test]
 fn a_failed_write_exits_2() {
     let dir = project(&[]);
     let args = [OsString::from("check")];
     let mut err = Vec::new();
     assert_eq!(run(&args, dir.path(), &mut Closed, &mut err), 2);
-    assert!(err.starts_with(b"fam: can't write to stdout"));
+    assert_eq!(
+        String::from_utf8(err).unwrap(),
+        "fam: can't write to stdout. Check that it is open, then run `fam` again.\n"
+    );
     assert_eq!(run(&args, dir.path(), &mut Closed, &mut Closed), 2);
 }
 
@@ -102,8 +127,10 @@ fn an_argument_that_isnt_unicode_is_a_tool_error() {
     ] {
         let (code, out, err) = call(&args, dir.path());
         assert_eq!((code, out.as_str()), (2, ""));
-        assert!(err.starts_with("fam: "));
-        assert!(err.contains("isn't valid Unicode"));
+        assert_eq!(
+            err,
+            "fam: an argument isn't valid Unicode. Pass each argument as Unicode text.\n"
+        );
     }
     let args = [
         OsString::from("check"),

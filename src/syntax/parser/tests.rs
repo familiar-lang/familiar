@@ -432,6 +432,11 @@ fn statements_end_at_a_line_break_a_brace_or_a_comment() {
     for body in ["{ return }", "{\n    return\n}", "{\n    return // note\n}"] {
         assert_body(body, &[(3, Return, "return")], &[]);
     }
+    assert_body(
+        "{\n    return\n    \"a\"\n}",
+        &[(3, Return, "return"), (3, Skipped, "\"a\"")],
+        &[(at(4, 5), "Expected a statement, found a string.")],
+    );
 }
 
 #[test]
@@ -555,6 +560,7 @@ fn header_lines_are_one_unread_block() {
         "fails A",
         "requires a",
         "ensures a",
+        "uses A }",
     ] {
         assert_function(
             &format!("function f() -> String\n// why\n{header}\n\n{{\n}}\n"),
