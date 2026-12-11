@@ -48,7 +48,7 @@ A PR and a stage's task plan are reviewed in the same two steps:
 1. Early rounds. The fresh reviewer and the cross-provider reviewer each read the same diff or plan. When one asks for changes and a round is left, both read the changed work against the first round's findings. Through stage 1.08 there are up to two early rounds, since the early code is the pattern for the rest. Later stages get one.
 2. The last read. The lead reviewer and the cross-provider reviewer read the finished work cold, each as a new agent. The lead reviewer must approve before a PR lands or a plan's issues open. When a PR changes code, both also answer: is this the code every later PR should copy?
 
-A PR that changes only dependencies, or only a check that the gate or CI runs and the docs that describe it, gets one early round and no last read. Every other PR gets both steps, and so does any PR that changes product code, the spec or this page. For a change to the spec, the lead reviewer also does the security read of `dev/security-read.md`.
+A PR that changes only dependencies, or only a check that the gate or CI runs and the docs that describe it, gets one early round and no last read. Every other PR gets both steps, and so does any PR that changes product code, test code, the spec or this page. For a change to the spec, the lead reviewer also does the security read of `dev/security-read.md`.
 
 Keep each prompt in `stages/<stage>/reviews/`. Give reviewers the spec sections. For a PR, add the issue and the diff. For a plan, add the stage's section and rows. Never give them the author's reasoning. For the last read, leave out the earlier reviews too. A PR outside a stage's issues counts as part of the stage being built.
 
@@ -67,9 +67,9 @@ The writer, the fresh reviewer and the main session may all be one model. So on 
 
 When the last early round or the last read finds something, or the lead reviewer upholds a finding: the main session checks a minor fix against its finding. An important or critical fix goes back to the reviewer that raised it, which reads the fix and not the whole work again. A finding still open after that parks the work for the maintainer.
 
-After the last read, every change but a minor fix also goes to the lead reviewer, such as an important fix, a fix for red CI or a rebase with conflicts. It ends each check with a verdict, so its approval covers what lands. A new last read never replaces one that asked for changes.
+After the last read, every change but a fix for a minor finding also goes to the lead reviewer, such as an important fix, a fix for red CI or a rebase with conflicts. The lead reviewer ends each ruling and each check with a verdict, so its approval covers what lands. A new last read never replaces one that asked for changes.
 
-The PR's reviews table shows each reviewer's last verdict and the range it covers, with no lead row when there was no last read. A change that no reviewer read, such as a minor fix, is named under "Not verified".
+The PR's reviews table shows each reviewer's last verdict and the range it covers, with no lead row when there was no last read. A change that no reviewer read, such as a fix for a minor finding, is named under "Not verified".
 
 These are the review steps for each task. A skill's own per-task reviews don't run on top of them.
 
