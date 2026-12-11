@@ -551,9 +551,10 @@ fn a_return_type_that_isnt_one_name_is_unread() {
 }
 
 #[test]
-fn a_return_type_goes_on_inside_square_brackets() {
+fn a_return_type_goes_on_inside_brackets() {
     for (return_type, unread, uses_line) in [
         ("-> Map[\n    A,\n    B\n]", "[\n    A,\n    B\n]", 5),
+        ("-> Map(\n    A\n)", "(\n    A\n)", 4),
         ("-> A?", "?", 2),
         ("-> Map[\"a", "[\"a", 2),
     ] {
@@ -575,6 +576,20 @@ fn a_return_type_goes_on_inside_square_brackets() {
             ],
         );
     }
+}
+
+#[test]
+fn an_open_bracket_in_a_return_type_doesnt_hide_the_body() {
+    assert_function(
+        "function f() -> Map[A\n{\n}\n",
+        &[
+            (2, Parameters, "()"),
+            (2, ReturnType, "-> Map[A"),
+            (3, Unread, "[A"),
+            (2, Body, "{\n}"),
+        ],
+        &[(at(1, 20), "`fam` doesn't read this return type yet.")],
+    );
 }
 
 #[test]
@@ -755,6 +770,8 @@ fn an_unread_statement_goes_on_after_a_comma_or_an_operator() {
 #[test]
 fn other_ends_of_a_line_end_the_statement() {
     for statement in [
+        "let x = a;",
+        "let x = a.",
         "let x = a ->",
         "let x = a ===",
         "let x = a /* c */",
@@ -767,7 +784,12 @@ fn other_ends_of_a_line_end_the_statement() {
 
 #[test]
 fn a_block_inside_brackets_starts_fresh() {
-    assert_one_unread("g(x => {\n        h(\n    })");
+    for statement in [
+        "g(x => {\n        h(\n    })",
+        "g(x => {\n        \"a\n    }\n    )",
+    ] {
+        assert_one_unread(statement);
+    }
 }
 
 #[test]
