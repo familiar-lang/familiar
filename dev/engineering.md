@@ -11,6 +11,12 @@ How Familiar's own code is written. The first code sets the pattern for all code
 - Follow the tree's pattern when the need is the same. Don't copy machinery, such as a trait, an option or a layer, that the new code has no use for.
 - One implementation of each idea. Two clocks, two path readers or two ways to print a problem is a defect.
 
+## Fixes
+
+- Fix the cause, not the symptom. Prefer the clean, simple fix. When the right fix is bigger, do it. If it outgrows the issue, stop and raise it.
+- Never patch around a cause. Leaving a whole fix to a `debt` issue is fine. A patch around the cause until then is not.
+- No comment explains a workaround. When the cause is outside the repo, such as an upstream bug or a platform quirk, the workaround lives in one wrapper. Its comment links the upstream issue, and it comes out when the fix ships.
+
 ## One owner per invariant
 
 - Each invariant lives in the strongest place that can hold it: a type first, then one check at the boundary where data comes in. Make an invalid state impossible to build where that stays simple.

@@ -26,7 +26,14 @@ Docs name roles, not models, since models change fast. `../.workbench/familiar/m
 3. The plan is reviewed before any code, as Reviews says.
 4. Open the stage's epic, holding the stage's goal and end program in the glossary's words with the design sections as its source, and one issue per task from `.github/ISSUE_TEMPLATE/work-item.md`. A shape the stage asks for, such as one table of problem codes, goes in the issue as a criterion, so reviewers can see it. Run the guess check of "An issue" on each issue. Then add the issues to the Queue in order.
 5. Build each issue as below. The stage is done when its end program runs as the stage says, and stays in the repo green from then on.
-6. At the stage's close: move the `stage` line in `src/problems/examples-owed.txt` to the next stage, fix or delete stale docs, cut files over budget, turn a rule that changed twice into a check, check `debt` triggers, and look for tests that cannot fail.
+6. At the stage's close:
+    - Move the `stage` line in `src/problems/examples-owed.txt` to the next stage.
+    - Fix or delete stale docs, and cut files over budget.
+    - Find the mistakes that happened twice, in the stage's review findings, reverts and the maintainer's corrections. Fix each at the highest level that works: the design, then a type, then a check, then a test. Prose comes last.
+    - Tune a noisy check. Retiring one is the maintainer's call.
+    - Recheck each upstream ignore that expires before the next close (`dev/testing.md`).
+    - Check `debt` triggers, and look for tests that cannot fail.
+    - Write the close brief, one page, in `stages/<stage>/close-brief.md`: the stage's goal against what shipped, the calls agents made on their own, what each change showed when run, and each new pattern, dependency or exception with one file that shows it. The maintainer picks one file from it, and the main session walks through that file with them.
 
 ## Issues and the queue
 
@@ -51,7 +58,7 @@ A PR and a stage's task plan are reviewed in the same two steps:
 
 A PR that changes only dependencies, or only a check that the gate or CI runs and the docs that describe it, gets one early round and no last read. Every other PR gets both steps, and so does any PR that changes product code, test code, the spec or this page. For a change to the spec, the lead reviewer also does the security read of `dev/security-read.md`.
 
-Keep each prompt in `stages/<stage>/reviews/`. Give reviewers the spec sections. For a PR, add the issue and the diff. For a plan, add the stage's section and rows. Never give them the author's reasoning. For the last read, leave out the earlier reviews too. A PR outside a stage's issues counts as part of the stage being built.
+Keep each prompt in `stages/<stage>/reviews/`. Give reviewers the spec sections. For a PR, add the issue and the diff. For a plan, add the stage's section and rows. Never give them the author's reasoning. For the last read, leave out the earlier reviews too. A PR's prompt also lists every changed or deleted test, golden, lint setting (the lints in `Cargo.toml`, `clippy.toml`, `deny.toml`), new `#[expect]`, hook or agent setting, CI file and script in the range, and the reviewer rules on whether each is justified. New tests aren't listed. A PR outside a stage's issues counts as part of the stage being built.
 
 Each review is read-only, quotes the lines it read, rates each finding critical, important or minor, lists what it couldn't verify, and ends with `Verdict: APPROVE` or `Verdict: CHANGES REQUIRED`. One whose findings are all minor ends with APPROVE. Every reviewer looks for:
 
@@ -59,10 +66,10 @@ Each review is read-only, quotes the lines it read, rates each finding critical,
 - tests that stay green when the rule they name breaks
 - a rule, number or list that lives in two places
 - acceptance criteria with no failing test behind them
-- anything that breaks `dev/engineering.md`, above all code a stage doesn't need yet and machinery with no reason
+- anything that breaks `dev/engineering.md`, above all code a stage doesn't need yet, machinery with no reason, a fix that patches around a cause, and a comment that explains a workaround
 - code that is hard to read, badly organized, or unlike the patterns already in the tree with no reason given
 
-The main session adjudicates a round's reviews together and checks every cited line before ruling: ACCEPT, ACCEPT-MOD, REJECT with evidence, DEBT with a trigger, or OWNER for the maintainer. The reviewer's rating stands.
+The main session adjudicates a round's reviews together and checks every cited line before ruling: ACCEPT, ACCEPT-MOD, REJECT with evidence, DEBT with a trigger, or OWNER for the maintainer. The reviewer's rating stands. A finding about behavior is proven by a run where one is possible: a failing test, a mutation or a repro command. One that no run can show is judged on its cited lines.
 
 The writer, the fresh reviewer and the main session may all be one model. So on an important or critical finding, or any finding on a change the main session made, a REJECT, a DEBT, or an ACCEPT-MOD that drops part of it isn't final. The lead reviewer gets the finding as its reviewer wrote it, with the ruling and the reason, and rules on it. When the work has a last read, it rules right after that read. A finding it upholds is fixed like any other.
 
