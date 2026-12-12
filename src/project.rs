@@ -1,6 +1,6 @@
 use std::ffi::{OsStr, OsString};
-use std::fs::FileType;
-use std::io;
+use std::fs::{File, FileType, Permissions};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
 use crate::problems::{Code, LineStarts, Location, Problem, ToolError, after_byte_order_mark};
@@ -71,19 +71,22 @@ struct Folder {
 impl Folder {
     /// The relative path of the entry `name` in this folder. Fails when `name` isn't valid Unicode.
     fn child(&self, name: &OsStr) -> Result<String, ToolError> {
-        let join = |name: &str| {
-            if self.relative.is_empty() {
-                name.to_owned()
-            } else {
-                format!("{}/{name}", self.relative)
-            }
-        };
+        let join = |name: &str| joined(&self.relative, name);
         name.to_str().map(join).ok_or_else(|| {
             ToolError::new(format!(
                 "the name `{}` isn't valid Unicode. Rename it, then run `fam` again.",
                 join(&name.to_string_lossy())
             ))
         })
+    }
+}
+
+/// The path of `name` in the folder at `relative`, a path from the project folder that is empty for the project folder itself.
+fn joined(relative: &str, name: &str) -> String {
+    if relative.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{relative}/{name}")
     }
 }
 
@@ -274,7 +277,136 @@ fn cant(verb: &str, what: &str) -> ToolError {
     ))
 }
 
-#[expect(clippy::disallowed_methods, reason = "the one place that reads a file")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the one place that reads a file the listing found"
+)]
 fn read_file(path: &Path) -> io::Result<Vec<u8>> {
     std::fs::read(path)
+}
+
+/// How many names `write` tries for its new file.
+const NEW_NAMES: u32 = 10;
+
+/// Replaces `source`, in the project at `root`, with `text` through a new file renamed over it, or leaves it as it was.
+/// `source` is one that `read(root)` gave, so its path stays inside the project.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "no command calls it yet, and the tests do")
+)]
+pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), ToolError> {
+    let shown = &source.path;
+    let cant_write = || {
+        ToolError::new(format!(
+            "can't write `{shown}`. Check that you can write it and its folder, then run `fam` again."
+        ))
+    };
+    let mut path = root.to_path_buf();
+    for name in shown.split('/') {
+        path.push(name);
+        if is_link(&path).map_err(|_| cant_write())? {
+            return Err(ToolError::new(format!(
+                "`{shown}` is reached through a link now, and `fam` never writes through one. Run `fam` again."
+            )));
+        }
+    }
+    #[expect(
+        clippy::expect_used,
+        reason = "no target Rust builds for has a `usize` wider than 64 bits"
+    )]
+    let limit = u64::try_from(source.text.len()).expect("a `usize` fits in a `u64`");
+    let (permissions, bytes) = read_source(&path, limit).map_err(|_| cant_write())?;
+    if bytes.as_deref() != Some(source.text.as_bytes()) {
+        return Err(ToolError::new(format!(
+            "`{shown}` changed while `fam` ran, so it wasn't written. Run `fam` again."
+        )));
+    }
+    let Some((new, file)) = make_new(&path).map_err(|_| cant_write())? else {
+        let folder = shown.rsplit_once('/').map_or("", |(folder, _)| folder);
+        let first = joined(folder, &new_name(0));
+        return Err(ToolError::new(format!(
+            "`{first}` and files named like it are in the way of writing `{shown}`. Check that no other `fam` runs here, delete them, then run `fam` again."
+        )));
+    };
+    let written = fill(file, permissions, text).and_then(|()| replace(&new, &path));
+    if written.is_err() {
+        // The source is whole either way, and the tool error already says the write failed.
+        let _ = std::fs::remove_file(&new);
+    }
+    written.map_err(|_| cant_write())
+}
+
+/// Whether `path` is a link, asked without following it.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a write asks again about each name on its path, and follows no link"
+)]
+fn is_link(path: &Path) -> io::Result<bool> {
+    Ok(std::fs::symlink_metadata(path)?.file_type().is_symlink())
+}
+
+/// The permissions of the source at `path`, and its bytes as `read_at_most` gives them. It opens the source for reading and writing, so the system says whether it may be written, and closes it on return.
+/// Anything but a file is an error, since a fifo opened this way would never end a read.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the one place that opens a source for writing, to check it and take its permissions, after each name on its path was asked about"
+)]
+fn read_source(path: &Path, limit: u64) -> io::Result<(Permissions, Option<Vec<u8>>)> {
+    let file = File::options().read(true).write(true).open(path)?;
+    let metadata = file.metadata()?;
+    if !metadata.is_file() {
+        return Err(io::Error::other("not a file"));
+    }
+    Ok((metadata.permissions(), read_at_most(file, limit)?))
+}
+
+/// The bytes `reader` gives, or `None` when there are more than `limit`. Takes at most one byte more than `limit`.
+fn read_at_most(reader: impl io::Read, limit: u64) -> io::Result<Option<Vec<u8>>> {
+    let mut reader = reader.take(limit.saturating_add(1));
+    let mut bytes = Vec::new();
+    reader.read_to_end(&mut bytes)?;
+    Ok((reader.limit() > 0).then_some(bytes))
+}
+
+/// The `n`th name `write` tries for its new file. It starts with a dot, so the walk skips a leftover.
+fn new_name(n: u32) -> String {
+    format!(".fam-{}-{n}", std::process::id())
+}
+
+/// A new, empty file beside `source` at the first name that is free, or `None` when all are taken.
+/// On Unix only its owner may open it, so nobody else holds it open when it gets the source's mode and text.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the one place that makes a file, and only where nothing is"
+)]
+fn make_new(source: &Path) -> io::Result<Option<(PathBuf, File)>> {
+    let mut options = File::options();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    for n in 0..NEW_NAMES {
+        let path = source.with_file_name(new_name(n));
+        match options.open(&path) {
+            Ok(file) => return Ok(Some((path, file))),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(None)
+}
+
+/// Gives the empty `file` its `permissions` before any text, so a leftover never shows a private source, then writes `text` to disk.
+/// On Unix the system clears the set-user-ID and set-group-ID bits when the text is written, so those two don't carry over.
+fn fill(mut file: File, permissions: Permissions, text: &str) -> io::Result<()> {
+    file.set_permissions(permissions)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()
+}
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the one place that renames a file"
+)]
+fn replace(new: &Path, source: &Path) -> io::Result<()> {
+    std::fs::rename(new, source)
 }
