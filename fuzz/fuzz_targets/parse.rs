@@ -1,4 +1,4 @@
-//! Runs raw bytes, as one source, through the decoding, parsing and rendering `fam check` does.
+//! The fuzz target for `fam::fuzz::source`.
 #![no_main]
 
 libfuzzer_sys::fuzz_target!(|data: &[u8]| fam::fuzz::source(data));
