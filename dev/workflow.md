@@ -37,8 +37,9 @@ Docs name roles, not models, since models change fast. `../.workbench/familiar/m
 ## An issue
 
 - One branch and one PR per issue, named `<issue>-<slug>`, as in `12-check-reads-a-project`. Open the PR as a draft.
+- Before the code, a new agent reads the issue alone against the tree as it is now, and lists what it would have to guess. The main session rules on each guess and updates the issue. A guess that needs a product or spec call parks the issue.
 - The writer writes the code, test first (`dev/testing.md`).
-- When the gate is green, run a simplify pass on the diff and take what makes the code plainer.
+- When the gate is green, run a simplify pass on the diff. Four new agents read it, one angle each: reuse, simplification, efficiency, and whether each rule sits at the right level. They change nothing. The main session takes what makes the code plainer, and the ledger says what it left and why.
 - Then the reviews, below. Mark the PR ready only when it would ship.
 
 ## Reviews
@@ -61,7 +62,7 @@ Each review is read-only, quotes the lines it read, rates each finding critical,
 - anything that breaks `dev/engineering.md`, above all code a stage doesn't need yet and machinery with no reason
 - code that is hard to read, badly organized, or unlike the patterns already in the tree with no reason given
 
-The main session adjudicates a round's reviews together and checks every cited line before ruling: ACCEPT, ACCEPT-MOD, REJECT with evidence, DEBT with a trigger, or OWNER for the maintainer. The reviewer's rating stands.
+The main session adjudicates a round's reviews together and checks every cited line before ruling: ACCEPT, ACCEPT-MOD, REJECT with evidence, DEBT with a trigger, or OWNER for the maintainer. The reviewer's rating stands. A ruling that changes what an issue asks for updates the issue too.
 
 The writer, the fresh reviewer and the main session may all be one model. So on an important or critical finding, a REJECT, a DEBT, or an ACCEPT-MOD that drops part of it isn't final. The lead reviewer gets the finding as its reviewer wrote it, with the ruling and the reason, and rules on it. When the work has a last read, it rules right after that read. A finding it upholds is fixed like any other.
 
