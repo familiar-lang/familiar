@@ -42,4 +42,4 @@ How Familiar's own code is written. The first code sets the pattern for all code
 
 ## Tooling
 
-- Each script in `scripts/` opens with a short note: what it does, what a pass and a failure look like, and what an agent must never do with it.
+- Each script in `scripts/` and `.claude/hooks/` opens with a short note: what it does, what a pass and a failure look like, and what an agent must never do with it.

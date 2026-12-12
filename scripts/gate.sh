@@ -3,10 +3,11 @@
 #
 # Runs, in order: the format check of the package and of the fuzz crate,
 # clippy with warnings as errors, clippy again on the library built with
-# `--cfg fuzzing`, the tests, a search for the em dash in every file git tracks
-# or doesn't ignore, and the length limits on AGENTS.md and CLAUDE.md. A pass
-# prints "gate: green, <n> tests". A failure prints "gate: <check>" and exits
-# 1, and so does a test run where no test passed.
+# `--cfg fuzzing`, the tests, a search for the em dash and for markers of
+# unfinished work in every file git tracks or doesn't ignore, and the length
+# limits on AGENTS.md and CLAUDE.md. A pass prints "gate: green, <n> tests".
+# A failure prints "gate: <check>" and exits 1, and so does a test run where no
+# test passed.
 # Never skip or weaken a check to get green, and never report green from a run
 # you didn't see.
 set -euo pipefail
@@ -36,6 +37,15 @@ case $search in
     0) fail "em dash" ;;
     1) ;;
     *) fail "em dash search" ;;
+esac
+
+# This file names the markers, so it is the one file not searched.
+search=0
+git grep -I -n --untracked -w -E 'TODO|FIXME|HACK|XXX' -- ':!scripts/gate.sh' || search=$?
+case $search in
+    0) fail "a marker of unfinished work. Finish it, or open an issue and delete the marker." ;;
+    1) ;;
+    *) fail "marker search" ;;
 esac
 
 # awk counts a last line with no final LF, which wc -l misses.
