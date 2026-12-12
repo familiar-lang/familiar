@@ -31,3 +31,10 @@ bench = false
 
 [workspace]
 members = ["."]
+
+[[bin]]
+name = "zz_panic"
+path = "fuzz_targets/zz_panic.rs"
+test = false
+doc = false
+bench = false
