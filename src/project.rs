@@ -361,7 +361,7 @@ fn read_source(path: &Path, limit: u64) -> io::Result<(Permissions, Option<Vec<u
     Ok((metadata.permissions(), read_at_most(file, limit)?))
 }
 
-/// The bytes `reader` gives, or `None` when there are more than `limit`. Takes at most one byte more than `limit`, which is below `u64::MAX`.
+/// The bytes `reader` gives, or `None` when there are more than `limit`. Takes at most one byte more than `limit`, which must be below `u64::MAX`.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "every limit is the size of a text `fam` holds in memory, far below `u64::MAX`"
