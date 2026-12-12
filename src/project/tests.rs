@@ -843,6 +843,30 @@ fn a_leftover_at_the_temporary_name_is_passed_by() {
 }
 
 #[test]
+fn a_folder_at_the_temporary_name_is_never_entered() {
+    let id = std::process::id();
+    let dir = project(&[("x.fam", OLD)]);
+    let root = dir.path();
+    let folder = root.join(format!(".fam-{id}-0"));
+    std::fs::create_dir(&folder).unwrap();
+    std::fs::write(folder.join("inside"), b"left").unwrap();
+    let source = source_at(root, "x.fam");
+    let error = write_error(root, &source, NEW);
+    #[cfg(unix)]
+    {
+        assert_eq!(error, None);
+        assert_eq!(bytes(&root.join("x.fam")), NEW.as_bytes());
+    }
+    #[cfg(windows)]
+    {
+        assert_eq!(error, Some(cant_write("x.fam")));
+        assert_eq!(bytes(&root.join("x.fam")), OLD);
+    }
+    assert_eq!(names(&folder), ["inside"]);
+    assert_eq!(bytes(&folder.join("inside")), b"left");
+}
+
+#[test]
 fn with_every_temporary_name_taken_the_error_names_a_leftover() {
     let id = std::process::id();
     let dir = project(&[("sub/x.fam", OLD)]);

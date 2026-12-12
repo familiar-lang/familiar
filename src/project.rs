@@ -270,15 +270,6 @@ fn list(dir: &Path) -> io::Result<Entries> {
         .collect()
 }
 
-/// Whether `path` is a link, asked without following it.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a write asks again about each name on its path, and follows no link"
-)]
-fn is_link(path: &Path) -> io::Result<bool> {
-    Ok(std::fs::symlink_metadata(path)?.file_type().is_symlink())
-}
-
 /// The tool error for a folder or file `fam` can't list or read. `what` names it as the message shows it.
 fn cant(verb: &str, what: &str) -> ToolError {
     ToolError::new(format!(
@@ -288,7 +279,7 @@ fn cant(verb: &str, what: &str) -> ToolError {
 
 #[expect(
     clippy::disallowed_methods,
-    reason = "the one place that reads a file the walk found"
+    reason = "the one place that reads a file the listing found"
 )]
 fn read_file(path: &Path) -> io::Result<Vec<u8>> {
     std::fs::read(path)
@@ -337,20 +328,28 @@ pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), Tool
             "`{first}` and files named like it are in the way of writing `{shown}`. Check that no other `fam` runs here, delete them, then run `fam` again."
         )));
     };
-    fill(file, permissions, text)
-        .and_then(|()| replace(&new, &path))
-        .map_err(|_| {
-            // The source is whole either way, and the tool error already says the write failed.
-            let _ = std::fs::remove_file(&new);
-            cant_write()
-        })
+    let written = fill(file, permissions, text).and_then(|()| replace(&new, &path));
+    if written.is_err() {
+        // The source is whole either way, and the tool error already says the write failed.
+        let _ = std::fs::remove_file(&new);
+    }
+    written.map_err(|_| cant_write())
+}
+
+/// Whether `path` is a link, asked without following it.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a write asks again about each name on its path, and follows no link"
+)]
+fn is_link(path: &Path) -> io::Result<bool> {
+    Ok(std::fs::symlink_metadata(path)?.file_type().is_symlink())
 }
 
 /// The permissions of the source at `path`, and its bytes as `read_at_most` gives them. It opens the source for reading and writing, so the system says whether it may be written, and closes it on return.
 /// Anything but a file is an error, since a fifo opened this way would never end a read.
 #[expect(
     clippy::disallowed_methods,
-    reason = "the one place that opens a source to write it and takes its permissions, after each name on its path was asked about"
+    reason = "the one place that opens a source for writing, to check it and take its permissions, after each name on its path was asked about"
 )]
 fn read_source(path: &Path, limit: u64) -> io::Result<(Permissions, Option<Vec<u8>>)> {
     let file = File::options().read(true).write(true).open(path)?;
@@ -361,13 +360,9 @@ fn read_source(path: &Path, limit: u64) -> io::Result<(Permissions, Option<Vec<u
     Ok((metadata.permissions(), read_at_most(file, limit)?))
 }
 
-/// The bytes `reader` gives, or `None` when there are more than `limit`. Takes at most one byte more than `limit`, which must be below `u64::MAX`.
-#[expect(
-    clippy::arithmetic_side_effects,
-    reason = "every limit is the size of a text `fam` holds in memory, far below `u64::MAX`"
-)]
+/// The bytes `reader` gives, or `None` when there are more than `limit`. Takes at most one byte more than `limit`.
 fn read_at_most(reader: impl io::Read, limit: u64) -> io::Result<Option<Vec<u8>>> {
-    let mut reader = reader.take(limit + 1);
+    let mut reader = reader.take(limit.saturating_add(1));
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
     Ok((reader.limit() > 0).then_some(bytes))
@@ -401,6 +396,7 @@ fn make_new(source: &Path) -> io::Result<Option<(PathBuf, File)>> {
 }
 
 /// Gives the empty `file` its `permissions` before any text, so a leftover never shows a private source, then writes `text` to disk.
+/// On Unix the system clears the set-user-ID and set-group-ID bits when the text is written, so those two don't carry over.
 fn fill(mut file: File, permissions: Permissions, text: &str) -> io::Result<()> {
     file.set_permissions(permissions)?;
     file.write_all(text.as_bytes())?;
