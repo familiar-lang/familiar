@@ -29,10 +29,10 @@ Docs name roles, not models, since models change fast. `../.workbench/familiar/m
 6. At the stage's close:
     - Move the `stage` line in `src/problems/examples-owed.txt` to the next stage.
     - Fix or delete stale docs, and cut files over budget.
-    - Find the mistakes that happened twice, in the stage's review findings, reverts and the maintainer's corrections, and the rules that changed twice. Fix each at the highest level that works: the design, then a type, then a check, then a test. Prose comes last, with the reason in the ledger. A change to `dev/design.md` is the maintainer's call. A fix too big for the close PR becomes an issue.
+    - Find the mistakes that happened twice in the stage's review findings, reverts and the maintainer's corrections. Also find each rule that changed twice. Fix each at the highest level that works: the design, then a type, then a check, then a test. Prose comes last, with the reason in the ledger. A change to `dev/design.md` is the maintainer's call. A fix too big for the close PR becomes an issue.
     - Recheck each upstream ignore and each wrapper for an outside cause (`dev/testing.md`, `dev/engineering.md`).
     - Check `debt` triggers, and look for tests that cannot fail.
-    - Write the close brief, one page, in `stages/<stage>/close-brief.md`. It sets the stage's goal against what shipped and what its end program showed when run. It names the calls agents made on their own, any noisy check, and each new pattern, dependency or exception, with one file that shows it. Changing or retiring a check is the maintainer's call.
+    - Write the close brief, one page, in `stages/<stage>/close-brief.md`. It sets the stage's goal against what shipped and what its end program showed when run. It names the calls agents made on their own, any noisy check, and each new pattern, dependency or exception, with one file that shows it. Weakening or retiring a check is the maintainer's call.
     - The maintainer picks one file from the brief, and the main session walks through it with them. The next stage starts after that, unless the maintainer says to go on.
 
 ## Issues and the queue
@@ -58,7 +58,15 @@ A PR and a stage's task plan are reviewed in the same two steps:
 
 A PR that changes only dependencies, or only a check that the gate or CI runs and the docs that describe it, gets one early round and no last read. Every other PR gets both steps, and so does any PR that changes product code, test code, the spec or this page. For a change to the spec, the lead reviewer also does the security read of `dev/security-read.md`.
 
-Keep each prompt in `stages/<stage>/reviews/`. Give reviewers the spec sections. For a PR, add the issue and the diff. For a plan, add the stage's section and rows. Never give them the author's reasoning. For the last read, leave out the earlier reviews too. A PR's prompt also lists what in the range bears on a check: each test or golden changed or deleted; each change to the lints in `Cargo.toml`, `clippy.toml` or `deny.toml`; each new `#[expect]` or `#[allow]`, also inside `cfg_attr`; each change to `AGENTS.md`, `CLAUDE.md` or `.claude/`; and each new or changed CI file or script. New tests and goldens aren't listed. The reviewer rules on whether each is justified. A PR outside a stage's issues counts as part of the stage being built.
+Keep each prompt in `stages/<stage>/reviews/`. Give reviewers the spec sections. For a PR, add the issue and the diff. For a plan, add the stage's section and rows. Never give them the author's reasoning. For the last read, leave out the earlier reviews too. A PR outside a stage's issues counts as part of the stage being built.
+
+A PR's prompt also lists what in the range bears on a check, and the reviewer rules on whether each is justified. New tests and goldens aren't listed.
+
+- each test or golden changed or deleted
+- each change to the lints in a `Cargo.toml`, or to `clippy.toml` or `deny.toml`
+- each new `#[expect]` or `#[allow]`, also inside `cfg_attr`
+- each change to `AGENTS.md`, `CLAUDE.md` or `.claude/`
+- each CI file or script added, changed or deleted
 
 Each review is read-only, quotes the lines it read, rates each finding critical, important or minor, lists what it couldn't verify, and ends with `Verdict: APPROVE` or `Verdict: CHANGES REQUIRED`. One whose findings are all minor ends with APPROVE. Every reviewer looks for:
 

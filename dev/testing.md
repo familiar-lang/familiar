@@ -11,8 +11,8 @@ What Familiar's own tests must show is set by Verification in `dev/design.md`. T
 
 ## Proving a change
 
-- A PR that adds or changes a command, or what `fam` writes to a user's files, is also proven by use before the last read. Install `fam` from the branch into a temporary folder, with `cargo install --locked --path . --root <folder>`, and run the command as a user would on a project the issue's criteria describe.
-- The PR body says in a line or two what was run and what it showed. The full output goes in a PR comment, with local paths cut. Any other PR says "Covered by `tests/fam/`." or "No user-visible change."
+- A PR that adds a command or an option, or changes what `fam` writes to a user's files, is also proven by use before the last read. Install `fam` from the branch into a temporary folder, with `cargo install --locked --path . --root <folder>`, and run the command as a user would on a project the issue's criteria describe. A command that writes files runs on a copy in a temporary folder.
+- The PR body says in a line or two what was run and what it showed. The full output, and the diff of any file written, goes in a PR comment, with local paths cut. Any other PR, such as one that changes only what a command prints, says "Covered by `tests/fam/`." or "No user-visible change."
 - The end programs in `tests/fam/` stay the lasting proof.
 
 ## Where a test goes
@@ -67,6 +67,6 @@ What `fam` prints for people and as `--json` is pinned by golden files, so a cha
 - A PR that adds a check shows it failing once: the PR gives the bad change and the failing output. The bad change is a real past mistake when there is one.
 - A new check fixes what it finds in the same PR. When that is too much for one PR, the fixes land first in their own PRs, then the check.
 - When a check flags code, fix the code. Narrowing a rule in `Cargo.toml`, `clippy.toml` or `deny.toml` weakens the check, so it is the maintainer's call, with the reason beside it.
-- An `#[expect]` on one item says in its reason why the case can't happen there, or why the rule doesn't apply.
+- An `#[expect]` on one item says in its reason why the case can't happen there, or why the rule doesn't apply. A new one doesn't weaken the check: the reviews rule on it (`dev/workflow.md`).
 - An ignore for something upstream, such as an advisory with no fix yet in `deny.toml`, also weakens a check. Its reason links the upstream issue and names the date to recheck it, as `YYYY-MM-DD`.
 - The coverage floor is set in the CI workflow. Raising it is fine. Lowering it weakens a check.

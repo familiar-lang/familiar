@@ -14,9 +14,9 @@ How Familiar's own code is written. The first code sets the pattern for all code
 ## Fixes
 
 - Fix the cause, not the symptom. Prefer the clean, simple fix. When the right fix is bigger, do it.
-- When the right fix needs work the issue's criteria don't cover, stop. Park the issue with `needs-maintainer`, and say in a comment what the fix needs. Touching a module the issue doesn't name is not by itself more work.
+- When the right fix needs work the issue's criteria don't cover, stop. Park the issue with `needs-maintainer`, and say in a comment what the fix needs. Touching a module the issue doesn't name does not by itself outgrow the issue.
 - Never patch around a cause. A separate defect can wait for its own issue. A patch around it until then is not allowed.
-- Code in the repo has no workarounds, so no comment explains one. When the cause is outside the repo, such as an upstream bug or a platform quirk, the workaround lives in one wrapper. Its comment names the cause and links the upstream issue, or the upstream docs or code when there is none. Filing one upstream is the maintainer's call. A `debt` issue whose trigger is the upstream fix takes the wrapper out. Handling behavior that upstream documents is not a workaround.
+- A cause in the repo is fixed, never worked around, so no comment explains a workaround. When the cause is outside the repo, such as an upstream bug or a platform quirk, the workaround lives in one wrapper. Its comment names the cause and links the upstream issue, or the upstream docs or code when there is none. Filing one upstream is the maintainer's call: say in the PR that there is none. A `debt` issue whose trigger is the upstream change takes the wrapper out. Handling behavior that upstream documents is not a workaround.
 
 ## One owner per invariant
 

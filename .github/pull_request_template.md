@@ -10,7 +10,7 @@ What changed and why, in plain prose. This body becomes the commit on `main`.
 
 Red first: each new test, and the run that showed it failing.
 
-Evidence: the `fam` command run as a user would and what it showed, with the full output in a PR comment (`dev/testing.md`). Or "Covered by `tests/fam/`." or "No user-visible change."
+Evidence: the `fam` command run as a user would and what it showed, with the full output and the diff of any file written in a PR comment (`dev/testing.md`). Or "Covered by `tests/fam/`." or "No user-visible change."
 
 Gate green at <sha>: <n> tests.
 

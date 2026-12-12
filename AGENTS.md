@@ -22,7 +22,7 @@ A general-purpose programming language for code that agents write and people rea
 ## Hard rules
 
 - The first code is the pattern for all code after it. Every PR should be clean, simple, written for a reason, readable and well organized. When in doubt, take the plainer option. How we write code is in `dev/engineering.md`, and the opening stages go slowly with the extra review in `dev/workflow.md`.
-- Fix the cause, and never patch around it. When the right fix outgrows the issue, park it for the maintainer. See "Fixes" in `dev/engineering.md`.
+- Fix the cause, and never patch around it. When the right fix outgrows the issue, park the issue for the maintainer. See "Fixes" in `dev/engineering.md`.
 - `dev/design.md` is the spec. Never guess past it. A gap or a conflict is a call for the maintainer. Changing it changes a product decision.
 - Check an issue against the current code before building. Issues rot. See "An issue" in `dev/workflow.md`.
 - No agent approves its own work. See Reviews in `dev/workflow.md`.
