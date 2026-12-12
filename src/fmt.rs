@@ -82,7 +82,7 @@ impl<'a> Layout<'a> {
             Step::Token(TokenKind::Space, _) => {}
             Step::Token(TokenKind::Newline, _) => self.breaks += 1,
             Step::Token(TokenKind::Comment, text) => {
-                self.token(TokenKind::Comment, text.trim_end_matches(' '));
+                self.token(TokenKind::Comment, trim_comment(text));
             }
             Step::Token(kind, text) => self.token(kind, text),
         }
