@@ -1,6 +1,6 @@
 //! The entry points of the fuzz targets, which only the fuzz build has.
 
-use crate::fmt::properties::{SOURCES, check, regapped};
+use crate::fmt::properties;
 use crate::{problems, project, syntax};
 
 /// Runs one file's bytes through decoding, parsing and rendering, as `fam check` does.
@@ -24,7 +24,7 @@ pub fn source(bytes: &[u8]) {
     report.json();
 }
 
-/// Checks the formatter's properties on the one of `SOURCES` the first byte picks, counting round, with the gaps the other bytes pick. No bytes checks nothing.
+/// Checks the formatter's properties on the one of `SOURCES` the first byte picks, counting round, with the gaps the other bytes pick. No bytes checks nothing. A text with a problem has no format, so nothing is checked on it.
 ///
 /// # Panics
 ///
@@ -38,6 +38,6 @@ pub fn format(bytes: &[u8]) {
     let Some((&first, choices)) = bytes.split_first() else {
         return;
     };
-    let source = SOURCES[usize::from(first) % SOURCES.len()];
-    check(&regapped(source, choices));
+    let source = properties::SOURCES[usize::from(first) % properties::SOURCES.len()];
+    properties::check(&properties::regapped(source, choices));
 }
