@@ -597,6 +597,24 @@ fn mode(path: &Path) -> u32 {
     std::fs::metadata(path).unwrap().permissions().mode() & 0o7777
 }
 
+#[cfg(windows)]
+fn hide(path: &Path) {
+    let hidden = std::process::Command::new("attrib")
+        .arg("+h")
+        .arg(path)
+        .status()
+        .unwrap();
+    assert!(hidden.success(), "attrib failed");
+}
+
+#[cfg(windows)]
+#[expect(clippy::disallowed_methods, reason = "the test reads the attributes")]
+fn is_hidden(path: &Path) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    const FILE_ATTRIBUTE_HIDDEN: u32 = 2;
+    std::fs::metadata(path).unwrap().file_attributes() & FILE_ATTRIBUTE_HIDDEN != 0
+}
+
 #[test]
 fn write_replaces_the_whole_file() {
     let dir = project(&[("sub/x.fam", OLD)]);
@@ -604,12 +622,24 @@ fn write_replaces_the_whole_file() {
     let file = sub.join("x.fam");
     #[cfg(unix)]
     set_mode(&file, 0o755);
+    #[cfg(windows)]
+    hide(&file);
     let source = source_at(dir.path(), "sub/x.fam");
     write(dir.path(), &source, NEW).unwrap();
     assert_eq!(bytes(&file), NEW.as_bytes());
     assert_eq!(names(&sub), ["x.fam"]);
     #[cfg(unix)]
     assert_eq!(mode(&file), 0o755);
+    #[cfg(windows)]
+    assert!(is_hidden(&file));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_new_file_is_its_owners_alone_until_it_has_the_sources_mode() {
+    let dir = project(&[("x.fam", OLD)]);
+    let (new, _file) = super::make_new(&dir.path().join("x.fam")).unwrap().unwrap();
+    assert_eq!(mode(&new), 0o600);
 }
 
 #[test]
@@ -685,6 +715,17 @@ fn a_link_on_the_path_is_a_tool_error() {
     assert_eq!(
         write_error(folder.path(), &source, NEW),
         through_a_link("sub/x.fam")
+    );
+    assert_eq!(bytes(&out.join("sub/x.fam")), OLD);
+    assert_eq!(names(&out.join("sub")), ["x.fam"]);
+
+    let deep = project(&[("a/sub/x.fam", OLD)]);
+    let source = source_at(deep.path(), "a/sub/x.fam");
+    std::fs::remove_dir_all(deep.path().join("a").join("sub")).unwrap();
+    link_folder(&out.join("sub"), &deep.path().join("a").join("sub"));
+    assert_eq!(
+        write_error(deep.path(), &source, NEW),
+        through_a_link("a/sub/x.fam")
     );
     assert_eq!(bytes(&out.join("sub/x.fam")), OLD);
     assert_eq!(names(&out.join("sub")), ["x.fam"]);
@@ -782,17 +823,15 @@ fn a_leftover_at_the_temporary_name_is_passed_by() {
     let id = std::process::id();
     let (first, second) = (format!(".fam-{id}-0"), format!(".fam-{id}-1"));
     let outside = tempfile::tempdir().unwrap();
-    let out = outside.path().join("out");
-    std::fs::write(&out, b"outside").unwrap();
     let dir = project(&[("x.fam", OLD)]);
     let root = dir.path();
     std::fs::write(root.join(&first), b"left").unwrap();
-    link_file(&out, &root.join(&second));
+    link_file(&outside.path().join("missing"), &root.join(&second));
     let source = source_at(root, "x.fam");
     write(root, &source, NEW).unwrap();
     assert_eq!(bytes(&root.join("x.fam")), NEW.as_bytes());
     assert_eq!(bytes(&root.join(&first)), b"left");
-    assert_eq!(bytes(&out), b"outside");
+    assert_eq!(names(outside.path()), Vec::<String>::new());
     let entries = list(root).unwrap();
     let still_a_link = entries
         .iter()
@@ -827,4 +866,37 @@ fn with_every_temporary_name_taken_the_error_names_a_leftover() {
     expected.push("x.fam".to_owned());
     expected.sort();
     assert_eq!(names(&sub), expected);
+
+    std::fs::remove_file(sub.join(format!(".fam-{id}-9"))).unwrap();
+    write(dir.path(), &source, NEW).unwrap();
+    assert_eq!(bytes(&sub.join("x.fam")), NEW.as_bytes());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_source_that_is_no_longer_a_file_isnt_written() {
+    use std::os::unix::fs::FileTypeExt;
+    let dir = project(&[("x.fam", OLD)]);
+    let file = dir.path().join("x.fam");
+    let source = source_at(dir.path(), "x.fam");
+    std::fs::remove_file(&file).unwrap();
+    let made = std::process::Command::new("mkfifo")
+        .arg(&file)
+        .status()
+        .unwrap();
+    assert!(made.success(), "mkfifo failed");
+    let (sent, got) = std::sync::mpsc::channel();
+    let root = dir.path().to_owned();
+    std::thread::spawn(move || sent.send(write_error(&root, &source, NEW)).unwrap());
+    // A read of a fifo that `write` itself holds open never ends, so the test can't wait on it.
+    let error = got
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .expect("`write` read the fifo");
+    assert_eq!(error, Some(cant_write("x.fam")));
+    let entries = list(dir.path()).unwrap();
+    let still_a_fifo = entries
+        .iter()
+        .any(|(name, kind)| name == "x.fam" && kind.is_fifo());
+    assert!(still_a_fifo, "{entries:?}");
+    assert_eq!(names(dir.path()), ["fam.project", "x.fam"]);
 }

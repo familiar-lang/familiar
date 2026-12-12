@@ -286,7 +286,10 @@ fn cant(verb: &str, what: &str) -> ToolError {
     ))
 }
 
-#[expect(clippy::disallowed_methods, reason = "the one place that reads a file")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the one place that reads a file the walk found"
+)]
 fn read_file(path: &Path) -> io::Result<Vec<u8>> {
     std::fs::read(path)
 }
@@ -295,6 +298,7 @@ fn read_file(path: &Path) -> io::Result<Vec<u8>> {
 const NEW_NAMES: u32 = 10;
 
 /// Replaces `source`, in the project at `root`, with `text` through a new file renamed over it, or leaves it as it was.
+/// `source` is one that `read(root)` gave, so its path stays inside the project.
 #[cfg_attr(
     not(test),
     expect(dead_code, reason = "no command calls it yet, and the tests do")
@@ -317,7 +321,7 @@ pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), Tool
     }
     #[expect(
         clippy::expect_used,
-        reason = "`fam` builds only for 64-bit targets, where a `usize` fits in a `u64`"
+        reason = "no target Rust builds for has a `usize` wider than 64 bits"
     )]
     let limit = u64::try_from(source.text.len()).expect("a `usize` fits in a `u64`");
     let (permissions, bytes) = read_source(&path, limit).map_err(|_| cant_write())?;
@@ -343,17 +347,21 @@ pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), Tool
 }
 
 /// The permissions of the source at `path`, and its bytes as `read_at_most` gives them. It opens the source for reading and writing, so the system says whether it may be written, and closes it on return.
+/// Anything but a file is an error, since a fifo opened this way would never end a read.
 #[expect(
     clippy::disallowed_methods,
-    reason = "the one place that opens a source to write it, after each name on its path was asked about"
+    reason = "the one place that opens a source to write it and takes its permissions, after each name on its path was asked about"
 )]
 fn read_source(path: &Path, limit: u64) -> io::Result<(Permissions, Option<Vec<u8>>)> {
     let file = File::options().read(true).write(true).open(path)?;
-    let permissions = file.metadata()?.permissions();
-    Ok((permissions, read_at_most(file, limit)?))
+    let metadata = file.metadata()?;
+    if !metadata.is_file() {
+        return Err(io::Error::other("not a file"));
+    }
+    Ok((metadata.permissions(), read_at_most(file, limit)?))
 }
 
-/// The bytes `reader` gives, or `None` when there are more than `limit`. Takes at most one byte more than `limit`.
+/// The bytes `reader` gives, or `None` when there are more than `limit`. Takes at most one byte more than `limit`, which is below `u64::MAX`.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "every limit is the size of a text `fam` holds in memory, far below `u64::MAX`"
@@ -371,14 +379,19 @@ fn new_name(n: u32) -> String {
 }
 
 /// A new, empty file beside `source` at the first name that is free, or `None` when all are taken.
+/// On Unix only its owner may open it, so nobody else holds it open when it gets the source's mode and text.
 #[expect(
     clippy::disallowed_methods,
     reason = "the one place that makes a file, and only where nothing is"
 )]
 fn make_new(source: &Path) -> io::Result<Option<(PathBuf, File)>> {
+    let mut options = File::options();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
     for n in 0..NEW_NAMES {
         let path = source.with_file_name(new_name(n));
-        match File::create_new(&path) {
+        match options.open(&path) {
             Ok(file) => return Ok(Some((path, file))),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
             Err(error) => return Err(error),
