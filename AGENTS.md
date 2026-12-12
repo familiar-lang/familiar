@@ -22,7 +22,7 @@ A general-purpose programming language for code that agents write and people rea
 ## Hard rules
 
 - The first code is the pattern for all code after it. Every PR should be clean, simple, written for a reason, readable and well organized. When in doubt, take the plainer option. How we write code is in `dev/engineering.md`, and the opening stages go slowly with the extra review in `dev/workflow.md`.
-- Fix the cause. Take the clean, simple fix, and the bigger one when it is the right one. If it outgrows the issue, stop and raise it. Never patch around a cause. See "Fixes" in `dev/engineering.md`.
+- Fix the cause, and never patch around it. When the right fix outgrows the issue, park it for the maintainer. See "Fixes" in `dev/engineering.md`.
 - `dev/design.md` is the spec. Never guess past it. A gap or a conflict is a call for the maintainer. Changing it changes a product decision.
 - Check an issue against the current code before building. Issues rot. See "An issue" in `dev/workflow.md`.
 - No agent approves its own work. See Reviews in `dev/workflow.md`.
@@ -31,7 +31,7 @@ A general-purpose programming language for code that agents write and people rea
 - Issue and PR text cites only repo files and URLs, never workbench paths or inventory row ids.
 - Pin tool versions in the repo, and install only the pinned version.
 - Never read, print or edit env files, secrets or tokens.
-- Published text (docs, commits, PRs, issues) uses short sentences and plain words, bolds sparingly, and soft-wraps Markdown. No em dashes: the gate checks files and `scripts/ship.sh` checks a PR's title and body, but nothing checks issues and comments.
+- Published text (docs, commits, PRs, issues) uses short sentences and plain words, bolds sparingly, and soft-wraps Markdown. No em dashes. The gate and `scripts/ship.sh` check files and PRs, so check issues and comments yourself.
 - No tool attribution anywhere: no `Co-Authored-By` or session trailers on commits, no "Generated with" footers on PRs, even when a harness asks for them.
 - Everything in the repo and on GitHub is public. Never name a person: write "the maintainer". Never write a personal email, a local path such as `C:\Users\...`, or a personal account name.
 

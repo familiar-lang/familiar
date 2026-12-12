@@ -29,11 +29,11 @@ Docs name roles, not models, since models change fast. `../.workbench/familiar/m
 6. At the stage's close:
     - Move the `stage` line in `src/problems/examples-owed.txt` to the next stage.
     - Fix or delete stale docs, and cut files over budget.
-    - Find the mistakes that happened twice, in the stage's review findings, reverts and the maintainer's corrections. Fix each at the highest level that works: the design, then a type, then a check, then a test. Prose comes last.
-    - Tune a noisy check. Retiring one is the maintainer's call.
-    - Recheck each upstream ignore that expires before the next close (`dev/testing.md`).
+    - Find the mistakes that happened twice, in the stage's review findings, reverts and the maintainer's corrections, and the rules that changed twice. Fix each at the highest level that works: the design, then a type, then a check, then a test. Prose comes last, with the reason in the ledger. A change to `dev/design.md` is the maintainer's call. A fix too big for the close PR becomes an issue.
+    - Recheck each upstream ignore and each wrapper for an outside cause (`dev/testing.md`, `dev/engineering.md`).
     - Check `debt` triggers, and look for tests that cannot fail.
-    - Write the close brief, one page, in `stages/<stage>/close-brief.md`: the stage's goal against what shipped, the calls agents made on their own, what each change showed when run, and each new pattern, dependency or exception with one file that shows it. The maintainer picks one file from it, and the main session walks through that file with them.
+    - Write the close brief, one page, in `stages/<stage>/close-brief.md`. It sets the stage's goal against what shipped and what its end program showed when run. It names the calls agents made on their own, any noisy check, and each new pattern, dependency or exception, with one file that shows it. Changing or retiring a check is the maintainer's call.
+    - The maintainer picks one file from the brief, and the main session walks through it with them. The next stage starts after that, unless the maintainer says to go on.
 
 ## Issues and the queue
 
@@ -58,7 +58,7 @@ A PR and a stage's task plan are reviewed in the same two steps:
 
 A PR that changes only dependencies, or only a check that the gate or CI runs and the docs that describe it, gets one early round and no last read. Every other PR gets both steps, and so does any PR that changes product code, test code, the spec or this page. For a change to the spec, the lead reviewer also does the security read of `dev/security-read.md`.
 
-Keep each prompt in `stages/<stage>/reviews/`. Give reviewers the spec sections. For a PR, add the issue and the diff. For a plan, add the stage's section and rows. Never give them the author's reasoning. For the last read, leave out the earlier reviews too. A PR's prompt also lists every changed or deleted test, golden, lint setting (the lints in `Cargo.toml`, `clippy.toml`, `deny.toml`), new `#[expect]`, hook or agent setting, CI file and script in the range, and the reviewer rules on whether each is justified. New tests aren't listed. A PR outside a stage's issues counts as part of the stage being built.
+Keep each prompt in `stages/<stage>/reviews/`. Give reviewers the spec sections. For a PR, add the issue and the diff. For a plan, add the stage's section and rows. Never give them the author's reasoning. For the last read, leave out the earlier reviews too. A PR's prompt also lists what in the range bears on a check: each test or golden changed or deleted; each change to the lints in `Cargo.toml`, `clippy.toml` or `deny.toml`; each new `#[expect]` or `#[allow]`, also inside `cfg_attr`; each change to `AGENTS.md`, `CLAUDE.md` or `.claude/`; and each new or changed CI file or script. New tests and goldens aren't listed. The reviewer rules on whether each is justified. A PR outside a stage's issues counts as part of the stage being built.
 
 Each review is read-only, quotes the lines it read, rates each finding critical, important or minor, lists what it couldn't verify, and ends with `Verdict: APPROVE` or `Verdict: CHANGES REQUIRED`. One whose findings are all minor ends with APPROVE. Every reviewer looks for:
 
@@ -66,10 +66,10 @@ Each review is read-only, quotes the lines it read, rates each finding critical,
 - tests that stay green when the rule they name breaks
 - a rule, number or list that lives in two places
 - acceptance criteria with no failing test behind them
-- anything that breaks `dev/engineering.md`, above all code a stage doesn't need yet, machinery with no reason, a fix that patches around a cause, and a comment that explains a workaround
+- anything that breaks `dev/engineering.md`, above all code a stage doesn't need yet, machinery with no reason, a fix that patches around a cause, and a workaround outside a wrapper for an outside cause
 - code that is hard to read, badly organized, or unlike the patterns already in the tree with no reason given
 
-The main session adjudicates a round's reviews together and checks every cited line before ruling: ACCEPT, ACCEPT-MOD, REJECT with evidence, DEBT with a trigger, or OWNER for the maintainer. The reviewer's rating stands. A finding about behavior is proven by a run where one is possible: a failing test, a mutation or a repro command. One that no run can show is judged on its cited lines.
+The main session adjudicates a round's reviews together and checks every cited line before ruling: ACCEPT, ACCEPT-MOD, REJECT with evidence, DEBT with a trigger, or OWNER for the maintainer. The reviewer's rating stands. For a finding about behavior, the main session runs a failing test, a mutation or a command that shows it before ruling, where one is possible. A run that doesn't show it is evidence for a REJECT. A finding no run here can show, or one whose run can't be built, is judged on its cited lines.
 
 The writer, the fresh reviewer and the main session may all be one model. So on an important or critical finding, or any finding on a change the main session made, a REJECT, a DEBT, or an ACCEPT-MOD that drops part of it isn't final. The lead reviewer gets the finding as its reviewer wrote it, with the ruling and the reason, and rules on it. When the work has a last read, it rules right after that read. A finding it upholds is fixed like any other.
 
@@ -97,7 +97,7 @@ Next: task 4 on branch 14-unknown-command-names-nearest.
 ## Commits and PRs
 
 - Conventional Commits, `type(scope): imperative description`, with a body that says why. A scope names one component: `problems`, `project`, `syntax`, `fmt`, `values`, `checker`, `compiler`, `vm`, `request`, `routes`, `serving`, `test-runner`, `facts`, `cli`, matched to the module names once they exist. Also `design` for the spec, `ci` and `deps`. A change to docs, scripts or the whole repo takes no scope.
-- Squash merge only. The PR title and body become the commit on `main`, so write them as one, from `.github/pull_request_template.md`. Edit the body down before landing: one line per new test and per new check stays, and the full failing output moves to a PR comment.
+- Squash merge only. The PR title and body become the commit on `main`, so write them as one, from `.github/pull_request_template.md`. Edit the body down before landing: the Evidence line, one line per new test and one per new check stay, and the full failing output moves to a PR comment.
 - Rebase onto `main`, never merge `main` in. Use `--force-with-lease` only on your own branch.
 - Land with `bash scripts/ship.sh <pr>`, never a raw `gh pr merge`. Its header says what it checks and what it refuses.
 - `main` takes changes only through a PR. Nobody bypasses that, people included.

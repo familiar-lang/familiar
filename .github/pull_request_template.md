@@ -8,9 +8,9 @@ What changed and why, in plain prose. This body becomes the commit on `main`.
 | Cross-provider: <model> | abc123..def456 | APPROVE |
 | Lead: <model> | abc123..def456 | APPROVE |
 
-Evidence: the `fam` command run on a real project and what it showed, with the full output in a PR comment. Or "No user-visible change."
-
 Red first: each new test, and the run that showed it failing.
+
+Evidence: the `fam` command run as a user would and what it showed, with the full output in a PR comment (`dev/testing.md`). Or "Covered by `tests/fam/`." or "No user-visible change."
 
 Gate green at <sha>: <n> tests.
 

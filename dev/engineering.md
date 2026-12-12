@@ -13,9 +13,10 @@ How Familiar's own code is written. The first code sets the pattern for all code
 
 ## Fixes
 
-- Fix the cause, not the symptom. Prefer the clean, simple fix. When the right fix is bigger, do it. If it outgrows the issue, stop and raise it.
-- Never patch around a cause. Leaving a whole fix to a `debt` issue is fine. A patch around the cause until then is not.
-- No comment explains a workaround. When the cause is outside the repo, such as an upstream bug or a platform quirk, the workaround lives in one wrapper. Its comment links the upstream issue, and it comes out when the fix ships.
+- Fix the cause, not the symptom. Prefer the clean, simple fix. When the right fix is bigger, do it.
+- When the right fix needs work the issue's criteria don't cover, stop. Park the issue with `needs-maintainer`, and say in a comment what the fix needs. Touching a module the issue doesn't name is not by itself more work.
+- Never patch around a cause. A separate defect can wait for its own issue. A patch around it until then is not allowed.
+- Code in the repo has no workarounds, so no comment explains one. When the cause is outside the repo, such as an upstream bug or a platform quirk, the workaround lives in one wrapper. Its comment names the cause and links the upstream issue, or the upstream docs or code when there is none. Filing one upstream is the maintainer's call. A `debt` issue whose trigger is the upstream fix takes the wrapper out. Handling behavior that upstream documents is not a workaround.
 
 ## One owner per invariant
 
@@ -38,7 +39,7 @@ How Familiar's own code is written. The first code sets the pattern for all code
 ## Names, comments and errors
 
 - Plain names, in `GLOSSARY.md`'s words. No prefixes such as `Fam`; module paths already say where a name lives.
-- Comments carry only the non-obvious why. Public items get a one-line contract. No issue numbers, stage numbers or narration.
+- Comments carry only the non-obvious why. Public items get a one-line contract. No issue numbers from this repo, stage numbers or narration.
 - A tool error says what to do next. A problem's reason and fixes follow the spec.
 
 ## Scope
