@@ -15,19 +15,5 @@ libfuzzer-sys = "0.4"
 [lints.rust]
 unsafe_code = "forbid"
 
-[[bin]]
-name = "format"
-path = "fuzz_targets/format.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "parse"
-path = "fuzz_targets/parse.rs"
-test = false
-doc = false
-bench = false
-
 [workspace]
 members = ["."]
