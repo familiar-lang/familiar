@@ -13,10 +13,12 @@ How Familiar's own code is written. The first code sets the pattern for all code
 
 ## Fixes
 
-- Fix the cause, not the symptom. Prefer the clean, simple fix. When the right fix is bigger, do it.
-- When the right fix needs work the issue's criteria don't cover, stop. Park the issue with `needs-maintainer`, and say in a comment what the fix needs. Touching a module the issue doesn't name does not by itself outgrow the issue.
-- Never patch around a cause. A separate defect can wait for its own issue. A patch around it until then is not allowed.
-- A cause in the repo is fixed, never worked around, so no comment explains a workaround. When the cause is outside the repo, such as an upstream bug or a platform quirk, the workaround lives in one wrapper. Its comment names the cause and links the upstream issue, or the upstream docs or code when there is none. Filing one upstream is the maintainer's call: say in the PR that there is none. A `debt` issue whose trigger is the upstream change takes the wrapper out. Handling behavior that upstream documents is not a workaround.
+- Fix the cause, not the symptom, with the simplest change that does. When that change is big, it is still the fix.
+- When the fix needs work the issue's criteria don't cover, stop. Park the issue with `needs-maintainer`, and say in a comment what the fix needs. The main session doesn't widen the criteria to cover it. Touching a module the issue doesn't name does not by itself outgrow the issue.
+- A separate defect gets its own issue. Never patch around it in the meantime.
+- A cause in the repo is fixed, never worked around, so no comment explains a workaround.
+- A bug outside the repo, in the toolchain, a crate or the platform, is worked around in one wrapper. Its comment names the bug and links the upstream issue. When there is none, it links the upstream code at fault, or the docs it breaks, and the PR says so. Filing one is the maintainer's call. A `debt` issue takes the wrapper out, and its trigger is the upstream fix.
+- Behavior that the standard library, a crate or the platform documents is not a bug. Code that handles it is ordinary code, with no wrapper and no `debt` issue.
 
 ## One owner per invariant
 

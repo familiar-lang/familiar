@@ -29,10 +29,10 @@ Docs name roles, not models, since models change fast. `../.workbench/familiar/m
 6. At the stage's close:
     - Move the `stage` line in `src/problems/examples-owed.txt` to the next stage.
     - Fix or delete stale docs, and cut files over budget.
-    - Find the mistakes that happened twice in the stage's review findings, reverts and the maintainer's corrections. Also find each rule that changed twice. Fix each at the highest level that works: the design, then a type, then a check, then a test. Prose comes last, with the reason in the ledger. A change to `dev/design.md` is the maintainer's call. A fix too big for the close PR becomes an issue.
-    - Recheck each upstream ignore and each wrapper for an outside cause (`dev/testing.md`, `dev/engineering.md`).
-    - Check `debt` triggers, and look for tests that cannot fail.
-    - Write the close brief, one page, in `stages/<stage>/close-brief.md`. It sets the stage's goal against what shipped and what its end program showed when run. It names the calls agents made on their own, any noisy check, and each new pattern, dependency or exception, with one file that shows it. Weakening or retiring a check is the maintainer's call.
+    - Find the mistakes that happened twice in the stage's accepted review findings, reverts and the maintainer's corrections, which the ledger records as they come. Two count as one mistake when one fix would have stopped both. Also find each rule that changed twice. Fix each at the highest level that works: the design, then a type, then a check, then a test. Prose comes last, with the reason in the ledger. A change to `dev/design.md` is the maintainer's call. A fix too big for the close PR becomes an issue.
+    - Recheck each upstream ignore (`dev/testing.md`).
+    - Check `debt` triggers, a wrapper's upstream fix included, and look for tests that cannot fail.
+    - Write the close brief, one page, in `stages/<stage>/close-brief.md`. It sets the stage's goal against what shipped and what its end program showed when run. It names the calls agents made on their own, and each new pattern, dependency, wrapper and upstream ignore, with one file that shows it. It names any noisy check, for the maintainer to keep, weaken or retire.
     - The maintainer picks one file from the brief, and the main session walks through it with them. The next stage starts after that, unless the maintainer says to go on.
 
 ## Issues and the queue
@@ -60,11 +60,11 @@ A PR that changes only dependencies, or only a check that the gate or CI runs an
 
 Keep each prompt in `stages/<stage>/reviews/`. Give reviewers the spec sections. For a PR, add the issue and the diff. For a plan, add the stage's section and rows. Never give them the author's reasoning. For the last read, leave out the earlier reviews too. A PR outside a stage's issues counts as part of the stage being built.
 
-A PR's prompt also lists what in the range bears on a check, and the reviewer rules on whether each is justified. New tests and goldens aren't listed.
+A PR's prompt also lists what in the range bears on a check. Each reviewer says whether each is justified, and looks in the diff for any the list missed.
 
-- each test or golden changed or deleted
+- each test, golden or schema file changed or deleted, not new ones
 - each change to the lints in a `Cargo.toml`, or to `clippy.toml` or `deny.toml`
-- each new `#[expect]` or `#[allow]`, also inside `cfg_attr`
+- each `#[expect]` or `#[allow]` added or changed, also inside `cfg_attr`
 - each change to `AGENTS.md`, `CLAUDE.md` or `.claude/`
 - each CI file or script added, changed or deleted
 
@@ -74,10 +74,10 @@ Each review is read-only, quotes the lines it read, rates each finding critical,
 - tests that stay green when the rule they name breaks
 - a rule, number or list that lives in two places
 - acceptance criteria with no failing test behind them
-- anything that breaks `dev/engineering.md`, above all code a stage doesn't need yet, machinery with no reason, a fix that patches around a cause, and a workaround outside a wrapper for an outside cause
+- anything that breaks `dev/engineering.md`, above all code a stage doesn't need yet, machinery with no reason, a fix that patches around a cause, and any workaround that isn't in one wrapper for a bug outside the repo
 - code that is hard to read, badly organized, or unlike the patterns already in the tree with no reason given
 
-The main session adjudicates a round's reviews together and checks every cited line before ruling: ACCEPT, ACCEPT-MOD, REJECT with evidence, DEBT with a trigger, or OWNER for the maintainer. The reviewer's rating stands. For a finding about behavior, the main session runs a failing test, a mutation or a command that shows it before ruling, where one is possible. A run that doesn't show it is evidence for a REJECT. A finding no run here can show, or one whose run can't be built, is judged on its cited lines.
+The main session adjudicates a round's reviews together and checks every cited line before ruling: ACCEPT, ACCEPT-MOD, REJECT with evidence, DEBT with a trigger, or OWNER for the maintainer. The reviewer's rating stands. For a finding about behavior, the main session runs a failing test, a mutation or a command that shows it before ruling. A failing test that shows it is kept as the fix's red test. A run that doesn't show it is evidence for a REJECT. A finding no run here can show is judged on its cited lines.
 
 The writer, the fresh reviewer and the main session may all be one model. So on an important or critical finding, or any finding on a change the main session made, a REJECT, a DEBT, or an ACCEPT-MOD that drops part of it isn't final. The lead reviewer gets the finding as its reviewer wrote it, with the ruling and the reason, and rules on it. When the work has a last read, it rules right after that read. A finding it upholds is fixed like any other.
 

@@ -31,7 +31,7 @@ A general-purpose programming language for code that agents write and people rea
 - Issue and PR text cites only repo files and URLs, never workbench paths or inventory row ids.
 - Pin tool versions in the repo, and install only the pinned version.
 - Never read, print or edit env files, secrets or tokens.
-- Published text (docs, commits, PRs, issues) uses short sentences and plain words, bolds sparingly, and soft-wraps Markdown. No em dashes. The gate and `scripts/ship.sh` check files and PRs, so check issues and comments yourself.
+- Published text (docs, commits, PRs, issues) uses short sentences and plain words, bolds sparingly, and soft-wraps Markdown. No em dashes: the gate searches the files and `scripts/ship.sh` the PR's title and body, so check issues and comments yourself.
 - No tool attribution anywhere: no `Co-Authored-By` or session trailers on commits, no "Generated with" footers on PRs, even when a harness asks for them.
 - Everything in the repo and on GitHub is public. Never name a person: write "the maintainer". Never write a personal email, a local path such as `C:\Users\...`, or a personal account name.
 
