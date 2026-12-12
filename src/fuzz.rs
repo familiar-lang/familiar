@@ -24,7 +24,7 @@ pub fn source(bytes: &[u8]) {
     report.json();
 }
 
-/// Checks the formatter's properties on the one of `SOURCES` the first byte picks, counting round, with the gaps the other bytes pick.
+/// Checks the formatter's properties on the one of `SOURCES` the first byte picks, counting round, with the gaps the other bytes pick. No bytes checks nothing.
 ///
 /// # Panics
 ///

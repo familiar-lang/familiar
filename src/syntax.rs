@@ -80,7 +80,7 @@ pub(crate) struct Parse {
         not(any(test, fuzzing)),
         expect(
             dead_code,
-            reason = "no command reads the tree yet, and the tests and the fuzz target do"
+            reason = "no command reads the tree yet, and the tests and the fuzz targets do"
         )
     )]
     pub(crate) tree: Tree,
