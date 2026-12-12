@@ -23,7 +23,7 @@ A general-purpose programming language for code that agents write and people rea
 
 - The first code is the pattern for all code after it. Every PR should be clean, simple, written for a reason, readable and well organized. When in doubt, take the plainer option. How we write code is in `dev/engineering.md`, and the opening stages go slowly with the extra review in `dev/workflow.md`.
 - `dev/design.md` is the spec. Never guess past it. A gap or a conflict is a call for the maintainer. Changing it changes a product decision.
-- Check an issue against the current code before building. Issues rot.
+- Check an issue against the current code before building. Issues rot. See "An issue" in `dev/workflow.md`.
 - No agent approves its own work. See Reviews in `dev/workflow.md`.
 - Tests come first, and a test frozen after red changes only through review or the maintainer. See `dev/testing.md`.
 - Use the words in `GLOSSARY.md` in code, issues and PRs.
