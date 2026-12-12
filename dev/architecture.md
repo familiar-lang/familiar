@@ -5,9 +5,9 @@ How Familiar's code is laid out.
 ## One package
 
 - One package, `fam`: a library in `src/lib.rs` and a thin binary in `src/main.rs` that calls `fam::run`.
-- `fam::run` is one of two `pub` items. It reads the arguments, the current folder and the streams, and hands them to `cli`.
-- `fam::fuzz_source` is the other, built only under `cfg(fuzzing)`. The fuzz target calls it with raw bytes. The target is its own package in `fuzz/`, outside the product, with its own workspace and lock file.
-- Each component is a private module, `src/<module>.rs`. Across modules, items are `pub(crate)`.
+- `fam::run` reads the arguments, the current folder and the streams, and hands them to `cli`.
+- The module `fuzz`, in `src/fuzz.rs`, is built only under `cfg(fuzzing)`. It holds the entry points of the fuzz targets: `fam::fuzz::source` runs raw bytes as one source, and `fam::fuzz::format` checks the formatter's properties. Each target calls one of them with raw bytes. The targets are their own package in `fuzz/`, outside the product, with its own workspace and lock file.
+- Each component is a private module, `src/<module>.rs`. The exception is `fuzz`, which only the fuzz build has and the fuzz targets call. Across modules, items are `pub(crate)`.
 
 ## Modules
 
@@ -26,7 +26,7 @@ How Familiar's code is laid out.
 - `project` and `syntax` report through `problems`.
 - `problems` calls nothing.
 - `fam::run` calls `cli`, and `problems` only when it can't read the current folder.
-- `fam::fuzz_source` calls `project`, `syntax` and `problems`, so the fuzz target reaches the code `fam check` runs.
+- `fuzz` calls `project`, `syntax`, `problems` and `fmt`, so the fuzz targets reach the code `fam check` runs and the formatter.
 - These arrows bind product code. The problem code examples in `src/problems/tests/` run the whole check through `cli`, and read each project through `project` to check the formatter's properties on it.
 
 ## Tests

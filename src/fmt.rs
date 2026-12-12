@@ -1,6 +1,6 @@
 use crate::syntax::{NodeKind, Parse, Step, TokenKind};
 
-#[cfg(test)]
+#[cfg(any(test, fuzzing))]
 pub(crate) mod properties;
 #[cfg(test)]
 mod tests;
@@ -10,8 +10,11 @@ const INDENT: &str = "    ";
 
 /// The text of the source in the one format, or `None` when the source has any problem.
 #[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "no command calls it yet, and the tests do")
+    not(any(test, fuzzing)),
+    expect(
+        dead_code,
+        reason = "no command calls it yet, and the tests and the fuzz target do"
+    )
 )]
 pub(crate) fn format(parse: &Parse) -> Option<String> {
     if !parse.problems.is_empty() {

@@ -1,0 +1,43 @@
+//! The entry points of the fuzz targets, which only the fuzz build has.
+
+use crate::fmt::properties::{SOURCES, check, regapped};
+use crate::{problems, project, syntax};
+
+/// Runs one file's bytes through decoding, parsing and rendering, as `fam check` does.
+///
+/// # Panics
+///
+/// Only when the tree doesn't print back the text or `Tree::check_ranges` fails.
+pub fn source(bytes: &[u8]) {
+    let path = "fuzz.fam";
+    let problems = match project::decode(path, bytes) {
+        Ok(text) => {
+            let parse = syntax::parse(path, text);
+            assert_eq!(parse.tree.text(), text, "the tree prints back the text");
+            parse.tree.check_ranges();
+            parse.problems
+        }
+        Err(problem) => vec![problem],
+    };
+    let report = problems::Report::new(problems);
+    report.text();
+    report.json();
+}
+
+/// Checks the formatter's properties on the one of `SOURCES` the first byte picks, counting round, with the gaps the other bytes pick.
+///
+/// # Panics
+///
+/// Only when one of the properties fails.
+#[expect(
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    reason = "`SOURCES` isn't empty"
+)]
+pub fn format(bytes: &[u8]) {
+    let Some((&first, choices)) = bytes.split_first() else {
+        return;
+    };
+    let source = SOURCES[usize::from(first) % SOURCES.len()];
+    check(&regapped(source, choices));
+}
