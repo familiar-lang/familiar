@@ -71,19 +71,22 @@ struct Folder {
 impl Folder {
     /// The relative path of the entry `name` in this folder. Fails when `name` isn't valid Unicode.
     fn child(&self, name: &OsStr) -> Result<String, ToolError> {
-        let join = |name: &str| {
-            if self.relative.is_empty() {
-                name.to_owned()
-            } else {
-                format!("{}/{name}", self.relative)
-            }
-        };
+        let join = |name: &str| joined(&self.relative, name);
         name.to_str().map(join).ok_or_else(|| {
             ToolError::new(format!(
                 "the name `{}` isn't valid Unicode. Rename it, then run `fam` again.",
                 join(&name.to_string_lossy())
             ))
         })
+    }
+}
+
+/// The path of `name` in the folder at `relative`, a path from the project folder that is empty for the project folder itself.
+fn joined(relative: &str, name: &str) -> String {
+    if relative.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{relative}/{name}")
     }
 }
 
@@ -296,10 +299,6 @@ const NEW_NAMES: u32 = 10;
     not(test),
     expect(dead_code, reason = "no command calls it yet, and the tests do")
 )]
-#[expect(
-    clippy::expect_used,
-    reason = "`fam` builds only for 64-bit targets, where a `usize` fits in a `u64`"
-)]
 pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), ToolError> {
     let shown = &source.path;
     let cant_write = || {
@@ -316,57 +315,54 @@ pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), Tool
             )));
         }
     }
-    let (file, permissions) = open_source(&path).map_err(|_| cant_write())?;
+    #[expect(
+        clippy::expect_used,
+        reason = "`fam` builds only for 64-bit targets, where a `usize` fits in a `u64`"
+    )]
     let limit = u64::try_from(source.text.len()).expect("a `usize` fits in a `u64`");
-    let bytes = read_at_most(&file, limit).map_err(|_| cant_write())?;
-    drop(file);
+    let (permissions, bytes) = read_source(&path, limit).map_err(|_| cant_write())?;
     if bytes.as_deref() != Some(source.text.as_bytes()) {
         return Err(ToolError::new(format!(
             "`{shown}` changed while `fam` ran, so it wasn't written. Run `fam` again."
         )));
     }
     let Some((new, file)) = make_new(&path).map_err(|_| cant_write())? else {
-        let first = match shown.rsplit_once('/') {
-            Some((folder, _)) => format!("{folder}/{}", new_name(0)),
-            None => new_name(0),
-        };
+        let folder = shown.rsplit_once('/').map_or("", |(folder, _)| folder);
+        let first = joined(folder, &new_name(0));
         return Err(ToolError::new(format!(
             "`{first}` and files named like it are in the way of writing `{shown}`. Check that no other `fam` runs here, delete them, then run `fam` again."
         )));
     };
-    if fill(file, permissions, text)
+    fill(file, permissions, text)
         .and_then(|()| replace(&new, &path))
-        .is_err()
-    {
-        // The source is whole either way, and the tool error already says the write failed.
-        let _ = std::fs::remove_file(&new);
-        return Err(cant_write());
-    }
-    Ok(())
+        .map_err(|_| {
+            // The source is whole either way, and the tool error already says the write failed.
+            let _ = std::fs::remove_file(&new);
+            cant_write()
+        })
 }
 
-/// The source at `path`, open for reading and writing, and its permissions.
+/// The permissions of the source at `path`, and its bytes as `read_at_most` gives them. It opens the source for reading and writing, so the system says whether it may be written, and closes it on return.
 #[expect(
     clippy::disallowed_methods,
     reason = "the one place that opens a source to write it, after each name on its path was asked about"
 )]
-fn open_source(path: &Path) -> io::Result<(File, Permissions)> {
+fn read_source(path: &Path, limit: u64) -> io::Result<(Permissions, Option<Vec<u8>>)> {
     let file = File::options().read(true).write(true).open(path)?;
     let permissions = file.metadata()?.permissions();
-    Ok((file, permissions))
+    Ok((permissions, read_at_most(file, limit)?))
 }
 
 /// The bytes `reader` gives, or `None` when there are more than `limit`. Takes at most one byte more than `limit`.
 #[expect(
     clippy::arithmetic_side_effects,
-    reason = "a limit is the length of a text held in memory, so below `u64::MAX`"
+    reason = "every limit is the size of a text `fam` holds in memory, far below `u64::MAX`"
 )]
 fn read_at_most(reader: impl io::Read, limit: u64) -> io::Result<Option<Vec<u8>>> {
+    let mut reader = reader.take(limit + 1);
     let mut bytes = Vec::new();
-    reader.take(limit + 1).read_to_end(&mut bytes)?;
-    Ok(u64::try_from(bytes.len())
-        .is_ok_and(|read| read <= limit)
-        .then_some(bytes))
+    reader.read_to_end(&mut bytes)?;
+    Ok((reader.limit() > 0).then_some(bytes))
 }
 
 /// The `n`th name `write` tries for its new file. It starts with a dot, so the walk skips a leftover.
