@@ -7,7 +7,7 @@ How a stage goes from the build sequence to merged code. The sequence and each s
 Docs name roles, not models, since models change fast. `../.workbench/familiar/machine.md` says which model fills each role today, and gives the commands that run the reviews and the workbench scripts. Every review and ledger line names the real model it used.
 
 - Writer: a frontier coding model. It writes task plans, code and tests.
-- Fresh reviewer: a frontier coding model, which may be the writer's. Each PR or plan gets a new agent that has seen none of the writing.
+- Fresh reviewer: a frontier coding model, which may be the writer's. Each PR, plan, guess check and simplify angle gets a new agent that has seen none of the writing.
 - Lead reviewer: the strongest model available, never the model that wrote the work. It gives the last read and rules on disputed findings.
 - Cross-provider reviewer: the strongest model from a different provider than the writer, at its highest reasoning setting. It catches what one provider's models miss together.
 - Collector: a fast model for search, fetch and lists. It cites sources and says NOT FOUND rather than guess.
@@ -24,7 +24,7 @@ Docs name roles, not models, since models change fast. `../.workbench/familiar/m
     - the design lines those cite
 2. The writer writes the task plan in `stages/<stage>/plan.md`, against the code as it is: small tasks, each with its failing test first, exact files and commands. It follows the stage's "For the task plan" line or says why not.
 3. The plan is reviewed before any code, as Reviews says.
-4. Open the stage's epic, holding the stage's goal and end program in the glossary's words with the design sections as its source, and one issue per task from `.github/ISSUE_TEMPLATE/work-item.md`. A shape the stage asks for, such as one table of problem codes, goes in the issue as a criterion, so reviewers can see it. A fresh agent reads each issue and lists what it would have to guess. A guess that would change the code sends the issue back. Then add the issues to the Queue in order.
+4. Open the stage's epic, holding the stage's goal and end program in the glossary's words with the design sections as its source, and one issue per task from `.github/ISSUE_TEMPLATE/work-item.md`. A shape the stage asks for, such as one table of problem codes, goes in the issue as a criterion, so reviewers can see it. Run the guess check of "An issue" on each. Then add the issues to the Queue in order.
 5. Build each issue as below. The stage is done when its end program runs as the stage says, and stays in the repo green from then on.
 6. At the stage's close: move the `stage` line in `src/problems/examples-owed.txt` to the next stage, fix or delete stale docs, cut files over budget, turn a rule that changed twice into a check, check `debt` triggers, and look for tests that cannot fail.
 
@@ -37,9 +37,9 @@ Docs name roles, not models, since models change fast. `../.workbench/familiar/m
 ## An issue
 
 - One branch and one PR per issue, named `<issue>-<slug>`, as in `12-check-reads-a-project`. Open the PR as a draft.
-- Before the code, a new agent reads the issue alone against the tree as it is now, and lists what it would have to guess. The main session rules on each guess and updates the issue. A guess that needs a product or spec call parks the issue.
+- Before the code, the guess check: a fresh reviewer reads only the issue, against the current tree, and lists what it would have to guess. The main session rules on each guess in the ledger and updates the issue. A guess that needs a product or spec call parks the issue for the maintainer. A PR with no issue has no guess check.
 - The writer writes the code, test first (`dev/testing.md`).
-- When the gate is green, run a simplify pass on the diff. Four new agents read it, one angle each: reuse, simplification, efficiency, and whether each rule sits at the right level. They change nothing. The main session takes what makes the code plainer, and the ledger says what it left and why.
+- When the gate is green on a change to code, run a simplify pass on the diff. Four fresh reviewers read it, one angle each: reuse, simplification, efficiency, and whether each piece sits in the right place. They change nothing. The main session makes the changes that make the code plainer, never to a test seen red (`dev/testing.md`), and runs the gate again. The ledger says what it left and why.
 - Then the reviews, below. Mark the PR ready only when it would ship.
 
 ## Reviews
@@ -62,9 +62,11 @@ Each review is read-only, quotes the lines it read, rates each finding critical,
 - anything that breaks `dev/engineering.md`, above all code a stage doesn't need yet and machinery with no reason
 - code that is hard to read, badly organized, or unlike the patterns already in the tree with no reason given
 
-The main session adjudicates a round's reviews together and checks every cited line before ruling: ACCEPT, ACCEPT-MOD, REJECT with evidence, DEBT with a trigger, or OWNER for the maintainer. The reviewer's rating stands. A ruling that changes what an issue asks for updates the issue too.
+The main session adjudicates a round's reviews together and checks every cited line before ruling: ACCEPT, ACCEPT-MOD, REJECT with evidence, DEBT with a trigger, or OWNER for the maintainer. The reviewer's rating stands.
 
 The writer, the fresh reviewer and the main session may all be one model. So on an important or critical finding, a REJECT, a DEBT, or an ACCEPT-MOD that drops part of it isn't final. The lead reviewer gets the finding as its reviewer wrote it, with the ruling and the reason, and rules on it. When the work has a last read, it rules right after that read. A finding it upholds is fixed like any other.
+
+A ruling that changes what an issue asks for, or a name it uses, updates the issue, whoever made the ruling.
 
 When the last early round or the last read finds something, or the lead reviewer upholds a finding: the main session checks a minor fix against its finding. An important or critical fix goes back to the reviewer that raised it, which reads the fix and not the whole work again. A finding still open after that parks the work for the maintainer.
 
