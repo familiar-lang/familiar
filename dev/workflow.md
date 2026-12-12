@@ -8,10 +8,10 @@ Docs name roles, not models, since models change fast. `../.workbench/familiar/m
 
 - Writer: a frontier coding model. It writes task plans, code and tests.
 - Fresh reviewer: a frontier coding model, which may be the writer's. Each PR, plan, guess check and simplify angle gets a new agent that has seen none of the writing.
-- Lead reviewer: the strongest model available, never the model that wrote the work. It gives the last read and rules on disputed findings.
+- Lead reviewer: the strongest model available, never a model that wrote the work, the simplify changes included. It gives the last read and rules on disputed findings.
 - Cross-provider reviewer: the strongest model from a different provider than the writer, at its highest reasoning setting. It catches what one provider's models miss together.
 - Collector: a fast model for search, fetch and lists. It cites sources and says NOT FOUND rather than guess.
-- The main session routes, runs the gate, makes the simplify pass's changes, adjudicates and records, in a context apart from the writer's. Each session's first ledger line names the main session's model.
+- The main session routes, runs the gate, makes the simplify changes, adjudicates and records, in a context apart from the writer's. Each session's first ledger line names the main session's model.
 
 ## A stage
 
@@ -37,9 +37,9 @@ Docs name roles, not models, since models change fast. `../.workbench/familiar/m
 ## An issue
 
 - One branch and one PR per issue, named `<issue>-<slug>`, as in `12-check-reads-a-project`. Open the PR as a draft.
-- Before the code, the guess check: a fresh reviewer reads only the issue, against the current tree, and lists what it would have to guess. The main session rules on each guess in the ledger and updates the issue. A guess that needs a product or spec call parks the issue for the maintainer. A PR with no issue has no guess check.
+- Before the code, the guess check: a fresh reviewer reads only the issue, against the current tree, and lists what it would have to guess, with no verdict. The main session rules on each guess in the ledger and updates the issue. A guess that needs a product or spec call parks the issue for the maintainer. A PR with no issue has no guess check.
 - The writer writes the code, test first (`dev/testing.md`).
-- When the gate is green on a change to code, run a simplify pass on the diff. Four fresh reviewers read it, one angle each: reuse, simplification, efficiency, and whether each piece sits in the right place. They change nothing and give no verdict. The main session makes the changes that make the code plainer, never to a test seen red (`dev/testing.md`), and runs the gate again. The ledger says what it left and why.
+- When the gate is green on a change to product code, test code or a script, run a simplify pass on the diff. Four fresh reviewers read it, one angle each: reuse, simplification, efficiency, and whether each piece sits in the right place. They change nothing and give no verdict. The main session takes what makes the code plainer and makes those changes itself, never to a test seen red (`dev/testing.md`), and runs the gate again. The ledger says what it left and why.
 - Then the reviews, below. Mark the PR ready only when it would ship.
 
 ## Reviews
@@ -64,9 +64,9 @@ Each review is read-only, quotes the lines it read, rates each finding critical,
 
 The main session adjudicates a round's reviews together and checks every cited line before ruling: ACCEPT, ACCEPT-MOD, REJECT with evidence, DEBT with a trigger, or OWNER for the maintainer. The reviewer's rating stands.
 
-The writer, the fresh reviewer and the main session may all be one model. So on an important or critical finding, a REJECT, a DEBT, or an ACCEPT-MOD that drops part of it isn't final. The lead reviewer gets the finding as its reviewer wrote it, with the ruling and the reason, and rules on it. When the work has a last read, it rules right after that read. A finding it upholds is fixed like any other.
+The writer, the fresh reviewer and the main session may all be one model. So on an important or critical finding, or any finding on a change the main session made, a REJECT, a DEBT, or an ACCEPT-MOD that drops part of it isn't final. The lead reviewer gets the finding as its reviewer wrote it, with the ruling and the reason, and rules on it. When the work has a last read, it rules right after that read. A finding it upholds is fixed like any other.
 
-A ruling that changes what an issue asks for, or a name it uses, updates the issue, whoever made the ruling.
+When a ruling changes what an issue asks for, or a name it uses, the main session updates the issue, whoever made the ruling.
 
 When the last early round or the last read finds something, or the lead reviewer upholds a finding: the main session checks a minor fix against its finding. An important or critical fix goes back to the reviewer that raised it, which reads the fix and not the whole work again. A finding still open after that parks the work for the maintainer.
 
