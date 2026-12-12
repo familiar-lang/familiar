@@ -9,6 +9,11 @@ What Familiar's own tests must show is set by Verification in `dev/design.md`. T
 - A test is frozen once it has been seen red. Product code never special-cases a test. When code and a frozen test disagree, never edit the test to fit. If the spec has a gap or a conflict, it is the maintainer's call. If the test misread a clear spec, the lead reviewer reads the test and the spec lines cold and rules, and the ledger records the ruling.
 - A refactor passes its tests unchanged.
 
+## Proving a change
+
+- A PR that adds a command or an option, or changes what `fam` writes to a user's files, is also proven by use before the last read. The main session installs `fam` from the branch's head into a temporary folder, with `cargo install --locked --path . --root <folder>`, and runs the command as a user would on a project the issue's criteria describe. A command that writes files runs on a copy in a temporary folder. Run it again when a later commit changes what it showed.
+- The PR body says in a line or two what was run and what it showed. The full output, and the diff of any file written, goes in a PR comment, with local paths cut. Any other PR says "Covered by `tests/fam/`." when a user can see the change, such as a change to what a command prints, and "No user-visible change." when not.
+
 ## Where a test goes
 
 Test each rule once, at the lowest level that can see it break.
@@ -58,5 +63,9 @@ What `fam` prints for people and as `--json` is pinned by golden files, so a cha
 - CI runs the gate on both platforms, plus the dependency audit, the coverage floor and a short run of each fuzz target.
 - Long runs, such as fuzz campaigns, run on demand.
 - Tools beyond the Rust toolchain, such as cargo-fuzz, are pinned in the CI workflow. A local run installs the same version with `cargo install --locked --version`.
-- A PR that adds a check shows it failing once: the PR gives the bad change and the failing output.
+- A PR that adds a check shows it failing once: the PR gives the bad change and the failing output. The bad change is a real past mistake when there is one.
+- A new check fixes what it finds in the same PR. When that is too much for one PR, the fixes land first in their own PRs, then the check.
+- When a check flags code, fix the code. Loosening a rule in `Cargo.toml`, `clippy.toml` or `deny.toml`, such as a lint's level or an allow list, weakens the check, so it is the maintainer's call, with the reason in a comment beside the rule. So does loosening or taking out a step in `scripts/gate.sh` or the CI workflow.
+- An `#[expect]` sits on the smallest item that needs it, never a whole module or the crate. Its reason says why the case can't happen there, why the rule doesn't apply, or, for code nothing calls yet, what later change ends it. A new one doesn't weaken the check: each review says whether it is justified (`dev/workflow.md`).
+- An ignore for something upstream, such as an advisory with no fix yet in `deny.toml`, also weakens a check. Its reason links the upstream issue. Each stage's close rechecks it.
 - The coverage floor is set in the CI workflow. Raising it is fine. Lowering it weakens a check.

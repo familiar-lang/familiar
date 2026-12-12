@@ -26,7 +26,14 @@ Docs name roles, not models, since models change fast. `../.workbench/familiar/m
 3. The plan is reviewed before any code, as Reviews says.
 4. Open the stage's epic, holding the stage's goal and end program in the glossary's words with the design sections as its source, and one issue per task from `.github/ISSUE_TEMPLATE/work-item.md`. A shape the stage asks for, such as one table of problem codes, goes in the issue as a criterion, so reviewers can see it. Run the guess check of "An issue" on each issue. Then add the issues to the Queue in order.
 5. Build each issue as below. The stage is done when its end program runs as the stage says, and stays in the repo green from then on.
-6. At the stage's close: move the `stage` line in `src/problems/examples-owed.txt` to the next stage, fix or delete stale docs, cut files over budget, turn a rule that changed twice into a check, check `debt` triggers, and look for tests that cannot fail.
+6. At the stage's close:
+    - Move the `stage` line in `src/problems/examples-owed.txt` to the next stage.
+    - Fix or delete stale docs, and cut files over budget.
+    - Find the mistakes that happened twice in the stage's accepted review findings, reverts and the maintainer's corrections, which the ledger records as they come. Two count as one mistake when one fix would have stopped both. Also find each rule that changed twice. Fix each at the highest level that works: the design, then a type, then a check, then a test. Prose comes last, with the reason in the ledger. A change to `dev/design.md` is the maintainer's call. A fix too big for the close PR becomes an issue.
+    - Recheck each upstream ignore (`dev/testing.md`).
+    - Check `debt` triggers, a wrapper's upstream fix included, and look for tests that cannot fail.
+    - Write the close brief, one page, in `stages/<stage>/close-brief.md`. It sets the stage's goal against what shipped and what its end program showed when run. It names the calls agents made on their own, and each new pattern, dependency, wrapper and upstream ignore, with one file that shows it. It names any noisy check, for the maintainer to keep, weaken or retire.
+    - The maintainer picks one file from the brief, and the main session walks through it with them. The next stage starts after that, unless the maintainer says to go on.
 
 ## Issues and the queue
 
@@ -53,16 +60,24 @@ A PR that changes only dependencies, or only a check that the gate or CI runs an
 
 Keep each prompt in `stages/<stage>/reviews/`. Give reviewers the spec sections. For a PR, add the issue and the diff. For a plan, add the stage's section and rows. Never give them the author's reasoning. For the last read, leave out the earlier reviews too. A PR outside a stage's issues counts as part of the stage being built.
 
+A PR's prompt also lists what in the range bears on a check. Each reviewer says whether each is justified, and looks in the diff for any the list missed.
+
+- each test, golden or schema file changed or deleted, not new ones
+- each change to the lints in a `Cargo.toml`, or to `clippy.toml` or `deny.toml`
+- each `#[expect]` or `#[allow]` added or changed, also inside `cfg_attr`
+- each change to `AGENTS.md`, `CLAUDE.md` or `.claude/`
+- each CI file or script added, changed or deleted
+
 Each review is read-only, quotes the lines it read, rates each finding critical, important or minor, lists what it couldn't verify, and ends with `Verdict: APPROVE` or `Verdict: CHANGES REQUIRED`. One whose findings are all minor ends with APPROVE. Every reviewer looks for:
 
 - behavior that differs from the cited spec sections
 - tests that stay green when the rule they name breaks
 - a rule, number or list that lives in two places
 - acceptance criteria with no failing test behind them
-- anything that breaks `dev/engineering.md`, above all code a stage doesn't need yet and machinery with no reason
+- anything that breaks `dev/engineering.md`, above all code a stage doesn't need yet, machinery with no reason, a fix that patches around a cause, and any workaround that isn't in one wrapper for a bug outside the repo
 - code that is hard to read, badly organized, or unlike the patterns already in the tree with no reason given
 
-The main session adjudicates a round's reviews together and checks every cited line before ruling: ACCEPT, ACCEPT-MOD, REJECT with evidence, DEBT with a trigger, or OWNER for the maintainer. The reviewer's rating stands.
+The main session adjudicates a round's reviews together and checks every cited line before ruling: ACCEPT, ACCEPT-MOD, REJECT with evidence, DEBT with a trigger, or OWNER for the maintainer. The reviewer's rating stands. For a finding about behavior, the main session runs a failing test, a mutation or a command that shows it before ruling. A failing test that shows it is kept as the fix's red test. A run that doesn't show it is evidence for a REJECT. A finding no run here can show is judged on its cited lines.
 
 The writer, the fresh reviewer and the main session may all be one model. So on an important or critical finding, or any finding on a change the main session made, a REJECT, a DEBT, or an ACCEPT-MOD that drops part of it isn't final. The lead reviewer gets the finding as its reviewer wrote it, with the ruling and the reason, and rules on it. When the work has a last read, it rules right after that read. A finding it upholds is fixed like any other.
 
@@ -84,13 +99,14 @@ These are the review steps for each task. A skill's own per-task reviews don't r
 - Dispatch: task 3 writer, <model>. Why: the brief names every interface.
 - Task 3: fresh reviewer <model> APPROVE, cross-provider <model> CHANGES REQUIRED (2 Important). Early round 1 of 2.
 - Ruling: problem codes are four digits. Reason: the design fixes FAM0031. If wrong: a rename across goldens, hours.
+- Correction: the maintainer asked for <what>. Changed: <what>.
 Next: task 4 on branch 14-unknown-command-names-nearest.
 ```
 
 ## Commits and PRs
 
 - Conventional Commits, `type(scope): imperative description`, with a body that says why. A scope names one component: `problems`, `project`, `syntax`, `fmt`, `values`, `checker`, `compiler`, `vm`, `request`, `routes`, `serving`, `test-runner`, `facts`, `cli`, matched to the module names once they exist. Also `design` for the spec, `ci` and `deps`. A change to docs, scripts or the whole repo takes no scope.
-- Squash merge only. The PR title and body become the commit on `main`, so write them as one, from `.github/pull_request_template.md`. Edit the body down before landing: one line per new test and per new check stays, and the full failing output moves to a PR comment.
+- Squash merge only. The PR title and body become the commit on `main`, so write them as one, from `.github/pull_request_template.md`. Edit the body down before landing: the Evidence line, one line per new test and one per new check stay, and the full failing output moves to a PR comment.
 - Rebase onto `main`, never merge `main` in. Use `--force-with-lease` only on your own branch.
 - Land with `bash scripts/ship.sh <pr>`, never a raw `gh pr merge`. Its header says what it checks and what it refuses.
 - `main` takes changes only through a PR. Nobody bypasses that, people included.

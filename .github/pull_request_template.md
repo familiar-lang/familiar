@@ -10,6 +10,8 @@ What changed and why, in plain prose. This body becomes the commit on `main`.
 
 Red first: each new test, and the run that showed it failing.
 
+Evidence: what was run and what it showed (`dev/testing.md`). Or "Covered by `tests/fam/`." or "No user-visible change."
+
 Gate green at <sha>: <n> tests.
 
 Not verified: what wasn't run or tried, such as a platform, or "nothing".

@@ -11,6 +11,15 @@ How Familiar's own code is written. The first code sets the pattern for all code
 - Follow the tree's pattern when the need is the same. Don't copy machinery, such as a trait, an option or a layer, that the new code has no use for.
 - One implementation of each idea. Two clocks, two path readers or two ways to print a problem is a defect.
 
+## Fixes
+
+- Fix the cause, not the symptom, with the simplest change that does. When that change is big, it is still the fix.
+- When the fix needs work the issue's criteria don't cover, stop. Park the issue with `needs-maintainer`, and say in a comment what the fix needs. The main session doesn't widen the criteria to cover it. Touching a module the issue doesn't name does not by itself outgrow the issue.
+- A separate defect gets its own issue. Never patch around it in the meantime.
+- A cause in the repo is fixed, never worked around, so no comment explains a workaround.
+- A bug outside the repo, such as one in the toolchain, a crate, a tool or the platform, is worked around in one wrapper. Its comment names the bug and links the upstream issue. When there is none, it links the upstream code at fault, or the docs it breaks, and the PR says so. Filing one is the maintainer's call. A `debt` issue takes the wrapper out, and its trigger is the upstream fix.
+- Documented behavior of any of these is not a bug. Code that handles it is ordinary code, with no wrapper and no `debt` issue.
+
 ## One owner per invariant
 
 - Each invariant lives in the strongest place that can hold it: a type first, then one check at the boundary where data comes in. Make an invalid state impossible to build where that stays simple.
@@ -32,7 +41,7 @@ How Familiar's own code is written. The first code sets the pattern for all code
 ## Names, comments and errors
 
 - Plain names, in `GLOSSARY.md`'s words. No prefixes such as `Fam`; module paths already say where a name lives.
-- Comments carry only the non-obvious why. Public items get a one-line contract. No issue numbers, stage numbers or narration.
+- Comments carry only the non-obvious why. Public items get a one-line contract. No issue numbers from this repo, stage numbers or narration.
 - A tool error says what to do next. A problem's reason and fixes follow the spec.
 
 ## Scope
