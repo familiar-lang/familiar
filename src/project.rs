@@ -1,6 +1,6 @@
 use std::ffi::{OsStr, OsString};
-use std::fs::FileType;
-use std::io;
+use std::fs::{File, FileType, Permissions};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
 use crate::problems::{Code, LineStarts, Location, Problem, ToolError, after_byte_order_mark};
@@ -267,6 +267,15 @@ fn list(dir: &Path) -> io::Result<Entries> {
         .collect()
 }
 
+/// Whether `path` is a link, asked without following it.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a write asks again about each name on its path, and follows no link"
+)]
+fn is_link(path: &Path) -> io::Result<bool> {
+    Ok(std::fs::symlink_metadata(path)?.file_type().is_symlink())
+}
+
 /// The tool error for a folder or file `fam` can't list or read. `what` names it as the message shows it.
 fn cant(verb: &str, what: &str) -> ToolError {
     ToolError::new(format!(
@@ -277,4 +286,122 @@ fn cant(verb: &str, what: &str) -> ToolError {
 #[expect(clippy::disallowed_methods, reason = "the one place that reads a file")]
 fn read_file(path: &Path) -> io::Result<Vec<u8>> {
     std::fs::read(path)
+}
+
+/// How many names `write` tries for its new file.
+const NEW_NAMES: u32 = 10;
+
+/// Replaces `source`, in the project at `root`, with `text` through a new file renamed over it, or leaves it as it was.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "no command calls it yet, and the tests do")
+)]
+#[expect(
+    clippy::expect_used,
+    reason = "`fam` builds only for 64-bit targets, where a `usize` fits in a `u64`"
+)]
+pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), ToolError> {
+    let shown = &source.path;
+    let cant_write = || {
+        ToolError::new(format!(
+            "can't write `{shown}`. Check that you can write it and its folder, then run `fam` again."
+        ))
+    };
+    let mut path = root.to_path_buf();
+    for name in shown.split('/') {
+        path.push(name);
+        if is_link(&path).map_err(|_| cant_write())? {
+            return Err(ToolError::new(format!(
+                "`{shown}` is reached through a link now, and `fam` never writes through one. Run `fam` again."
+            )));
+        }
+    }
+    let (file, permissions) = open_source(&path).map_err(|_| cant_write())?;
+    let limit = u64::try_from(source.text.len()).expect("a `usize` fits in a `u64`");
+    let bytes = read_at_most(&file, limit).map_err(|_| cant_write())?;
+    drop(file);
+    if bytes.as_deref() != Some(source.text.as_bytes()) {
+        return Err(ToolError::new(format!(
+            "`{shown}` changed while `fam` ran, so it wasn't written. Run `fam` again."
+        )));
+    }
+    let Some((new, file)) = make_new(&path).map_err(|_| cant_write())? else {
+        let first = match shown.rsplit_once('/') {
+            Some((folder, _)) => format!("{folder}/{}", new_name(0)),
+            None => new_name(0),
+        };
+        return Err(ToolError::new(format!(
+            "`{first}` and files named like it are in the way of writing `{shown}`. Check that no other `fam` runs here, delete them, then run `fam` again."
+        )));
+    };
+    if fill(file, permissions, text)
+        .and_then(|()| replace(&new, &path))
+        .is_err()
+    {
+        // The source is whole either way, and the tool error already says the write failed.
+        let _ = std::fs::remove_file(&new);
+        return Err(cant_write());
+    }
+    Ok(())
+}
+
+/// The source at `path`, open for reading and writing, and its permissions.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the one place that opens a source to write it, after each name on its path was asked about"
+)]
+fn open_source(path: &Path) -> io::Result<(File, Permissions)> {
+    let file = File::options().read(true).write(true).open(path)?;
+    let permissions = file.metadata()?.permissions();
+    Ok((file, permissions))
+}
+
+/// The bytes `reader` gives, or `None` when there are more than `limit`. Takes at most one byte more than `limit`.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "a limit is the length of a text held in memory, so below `u64::MAX`"
+)]
+fn read_at_most(reader: impl io::Read, limit: u64) -> io::Result<Option<Vec<u8>>> {
+    let mut bytes = Vec::new();
+    reader.take(limit + 1).read_to_end(&mut bytes)?;
+    Ok(u64::try_from(bytes.len())
+        .is_ok_and(|read| read <= limit)
+        .then_some(bytes))
+}
+
+/// The `n`th name `write` tries for its new file. It starts with a dot, so the walk skips a leftover.
+fn new_name(n: u32) -> String {
+    format!(".fam-{}-{n}", std::process::id())
+}
+
+/// A new, empty file beside `source` at the first name that is free, or `None` when all are taken.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the one place that makes a file, and only where nothing is"
+)]
+fn make_new(source: &Path) -> io::Result<Option<(PathBuf, File)>> {
+    for n in 0..NEW_NAMES {
+        let path = source.with_file_name(new_name(n));
+        match File::create_new(&path) {
+            Ok(file) => return Ok(Some((path, file))),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(None)
+}
+
+/// Gives the empty `file` its `permissions` before any text, so a leftover never shows a private source, then writes `text` to disk.
+fn fill(mut file: File, permissions: Permissions, text: &str) -> io::Result<()> {
+    file.set_permissions(permissions)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()
+}
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the one place that renames a file"
+)]
+fn replace(new: &Path, source: &Path) -> io::Result<()> {
+    std::fs::rename(new, source)
 }

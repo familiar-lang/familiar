@@ -3,7 +3,10 @@ use std::path::Path;
 
 use tempfile::TempDir;
 
-use super::{check_project_file, find, is_linked_source, is_source, read};
+use super::{
+    Source, check_project_file, find, is_linked_source, is_source, list, read, read_at_most,
+    read_file, write,
+};
 use crate::problems::{Code, Position};
 use crate::tests::{language_line, link_file, link_folder, project};
 
@@ -544,4 +547,284 @@ fn a_fifo_named_fam_is_skipped_and_never_opened() {
         .unwrap();
     assert!(made.success(), "mkfifo failed");
     assert_eq!(walked(dir.path()), ["FAM0001 bad.fam"]);
+}
+
+const OLD: &[u8] = b"// old\n";
+const NEW: &str = "// new\n";
+
+/// The source at `path` in the project at `root`, as `read` gives it.
+fn source_at(root: &Path, path: &str) -> Source {
+    read(root)
+        .unwrap()
+        .sources
+        .into_iter()
+        .find(|source| source.path == path)
+        .unwrap()
+}
+
+/// The names in the folder `dir`, sorted.
+fn names(dir: &Path) -> Vec<String> {
+    let mut names: Vec<_> = list(dir)
+        .unwrap()
+        .into_iter()
+        .map(|(name, _)| name.into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+fn bytes(path: &Path) -> Vec<u8> {
+    read_file(path).unwrap()
+}
+
+/// The tool error `write` gives.
+fn write_error(root: &Path, source: &Source, text: &str) -> Option<String> {
+    write(root, source, text)
+        .err()
+        .map(|error| error.to_string())
+}
+
+fn cant_write(path: &str) -> String {
+    format!(
+        "fam: can't write `{path}`. Check that you can write it and its folder, then run `fam` again."
+    )
+}
+
+#[cfg(unix)]
+#[expect(clippy::disallowed_methods, reason = "the test reads the mode")]
+fn mode(path: &Path) -> u32 {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(path).unwrap().permissions().mode() & 0o7777
+}
+
+#[test]
+fn write_replaces_the_whole_file() {
+    let dir = project(&[("sub/x.fam", OLD)]);
+    let sub = dir.path().join("sub");
+    let file = sub.join("x.fam");
+    #[cfg(unix)]
+    set_mode(&file, 0o755);
+    let source = source_at(dir.path(), "sub/x.fam");
+    write(dir.path(), &source, NEW).unwrap();
+    assert_eq!(bytes(&file), NEW.as_bytes());
+    assert_eq!(names(&sub), ["x.fam"]);
+    #[cfg(unix)]
+    assert_eq!(mode(&file), 0o755);
+}
+
+#[test]
+fn a_hard_link_outside_keeps_its_bytes() {
+    let outside = tempfile::tempdir().unwrap();
+    let out = outside.path().join("x.fam");
+    std::fs::write(&out, OLD).unwrap();
+    let dir = project(&[]);
+    let file = dir.path().join("x.fam");
+    std::fs::hard_link(&out, &file).unwrap();
+    let source = source_at(dir.path(), "x.fam");
+    write(dir.path(), &source, NEW).unwrap();
+    assert_eq!(bytes(&file), NEW.as_bytes());
+    assert_eq!(bytes(&out), OLD);
+}
+
+#[test]
+fn a_file_that_changed_since_it_was_read_isnt_written() {
+    for changed in [&b"// odd\n"[..], b"// old\n// more\n"] {
+        let dir = project(&[("x.fam", OLD)]);
+        let file = dir.path().join("x.fam");
+        let source = source_at(dir.path(), "x.fam");
+        std::fs::write(&file, changed).unwrap();
+        assert_eq!(
+            write_error(dir.path(), &source, NEW).as_deref(),
+            Some("fam: `x.fam` changed while `fam` ran, so it wasn't written. Run `fam` again."),
+            "{changed:?}"
+        );
+        assert_eq!(bytes(&file), changed);
+    }
+}
+
+#[test]
+fn reading_stops_one_byte_past_the_limit() {
+    let all: Vec<u8> = (0..100).collect();
+    for (len, back) in [(9, true), (10, true), (11, false), (100, false)] {
+        let read = read_at_most(&all[..len], 10).unwrap();
+        assert_eq!(read, back.then(|| all[..len].to_vec()), "{len} bytes");
+    }
+    let mut rest = &all[..];
+    read_at_most(&mut rest, 10).unwrap();
+    assert_eq!(rest.len(), 89);
+}
+
+#[test]
+fn a_link_on_the_path_is_a_tool_error() {
+    let through_a_link = |path: &str| {
+        Some(format!(
+            "fam: `{path}` is reached through a link now, and `fam` never writes through one. Run `fam` again."
+        ))
+    };
+    let outside = tempfile::tempdir().unwrap();
+    let out = outside.path();
+    std::fs::create_dir(out.join("sub")).unwrap();
+    std::fs::write(out.join("x.fam"), OLD).unwrap();
+    std::fs::write(out.join("sub/x.fam"), OLD).unwrap();
+
+    let file = project(&[("x.fam", OLD)]);
+    let source = source_at(file.path(), "x.fam");
+    std::fs::remove_file(file.path().join("x.fam")).unwrap();
+    link_file(&out.join("x.fam"), &file.path().join("x.fam"));
+    assert_eq!(
+        write_error(file.path(), &source, NEW),
+        through_a_link("x.fam")
+    );
+    assert_eq!(bytes(&out.join("x.fam")), OLD);
+    assert_eq!(names(file.path()), ["fam.project", "x.fam"]);
+
+    let folder = project(&[("sub/x.fam", OLD)]);
+    let source = source_at(folder.path(), "sub/x.fam");
+    std::fs::remove_dir_all(folder.path().join("sub")).unwrap();
+    link_folder(&out.join("sub"), &folder.path().join("sub"));
+    assert_eq!(
+        write_error(folder.path(), &source, NEW),
+        through_a_link("sub/x.fam")
+    );
+    assert_eq!(bytes(&out.join("sub/x.fam")), OLD);
+    assert_eq!(names(&out.join("sub")), ["x.fam"]);
+
+    let linked = project(&[("x.fam", OLD)]);
+    let holder = tempfile::tempdir().unwrap();
+    let root = holder.path().join("root");
+    link_folder(linked.path(), &root);
+    let source = source_at(&root, "x.fam");
+    write(&root, &source, NEW).unwrap();
+    assert_eq!(bytes(&linked.path().join("x.fam")), NEW.as_bytes());
+}
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks that the file really can't be opened for writing"
+)]
+fn can_open_for_writing(path: &Path) -> bool {
+    std::fs::File::options().write(true).open(path).is_ok()
+}
+
+#[expect(clippy::disallowed_methods, reason = "the test reads the permissions")]
+fn set_read_only(path: &Path, read_only: bool) {
+    let mut permissions = std::fs::metadata(path).unwrap().permissions();
+    permissions.set_readonly(read_only);
+    std::fs::set_permissions(path, permissions).unwrap();
+}
+
+#[test]
+fn a_read_only_file_isnt_written() {
+    let dir = project(&[("x.fam", OLD)]);
+    let file = dir.path().join("x.fam");
+    let source = source_at(dir.path(), "x.fam");
+    #[cfg(unix)]
+    set_mode(&file, 0o444);
+    #[cfg(windows)]
+    set_read_only(&file, true);
+    let writable = can_open_for_writing(&file);
+    let error = write_error(dir.path(), &source, NEW);
+    set_read_only(&file, false);
+    assert!(
+        !writable,
+        "the tests that take away write access can't run as root"
+    );
+    assert_eq!(error, Some(cant_write("x.fam")));
+    assert_eq!(bytes(&file), OLD);
+    assert_eq!(names(dir.path()), ["fam.project", "x.fam"]);
+}
+
+/// Holds `path` open for reading, sharing reading and writing but not deleting.
+#[cfg(windows)]
+#[expect(clippy::disallowed_methods, reason = "the test holds the file open")]
+fn hold(path: &Path) -> std::fs::File {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_SHARE_READ: u32 = 1;
+    const FILE_SHARE_WRITE: u32 = 2;
+    std::fs::File::options()
+        .read(true)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
+        .open(path)
+        .unwrap()
+}
+
+#[test]
+fn a_write_that_cant_finish_leaves_the_file_whole_and_nothing_beside_it() {
+    let dir = project(&[("sub/x.fam", OLD)]);
+    let sub = dir.path().join("sub");
+    let file = sub.join("x.fam");
+    let source = source_at(dir.path(), "sub/x.fam");
+    #[cfg(unix)]
+    {
+        set_mode(&sub, 0o555);
+        let made = std::fs::write(sub.join("made.txt"), b"").is_ok();
+        let error = write_error(dir.path(), &source, NEW);
+        set_mode(&sub, 0o755);
+        assert!(
+            !made,
+            "the tests that take away write access can't run as root"
+        );
+        assert_eq!(error, Some(cant_write("sub/x.fam")));
+    }
+    #[cfg(windows)]
+    {
+        let held = hold(&file);
+        let error = write_error(dir.path(), &source, NEW);
+        drop(held);
+        assert_eq!(error, Some(cant_write("sub/x.fam")));
+    }
+    assert_eq!(bytes(&file), OLD);
+    assert_eq!(names(&sub), ["x.fam"]);
+}
+
+#[test]
+fn a_leftover_at_the_temporary_name_is_passed_by() {
+    let id = std::process::id();
+    let (first, second) = (format!(".fam-{id}-0"), format!(".fam-{id}-1"));
+    let outside = tempfile::tempdir().unwrap();
+    let out = outside.path().join("out");
+    std::fs::write(&out, b"outside").unwrap();
+    let dir = project(&[("x.fam", OLD)]);
+    let root = dir.path();
+    std::fs::write(root.join(&first), b"left").unwrap();
+    link_file(&out, &root.join(&second));
+    let source = source_at(root, "x.fam");
+    write(root, &source, NEW).unwrap();
+    assert_eq!(bytes(&root.join("x.fam")), NEW.as_bytes());
+    assert_eq!(bytes(&root.join(&first)), b"left");
+    assert_eq!(bytes(&out), b"outside");
+    let entries = list(root).unwrap();
+    let still_a_link = entries
+        .iter()
+        .any(|(name, kind)| *name == *second && kind.is_symlink());
+    assert!(still_a_link, "{entries:?}");
+    let mut expected = [first, second, "fam.project".to_owned(), "x.fam".to_owned()];
+    expected.sort();
+    assert_eq!(names(root), expected);
+}
+
+#[test]
+fn with_every_temporary_name_taken_the_error_names_a_leftover() {
+    let id = std::process::id();
+    let dir = project(&[("sub/x.fam", OLD)]);
+    let sub = dir.path().join("sub");
+    let leftovers: Vec<_> = (0..10).map(|n| format!(".fam-{id}-{n}")).collect();
+    for name in &leftovers {
+        std::fs::write(sub.join(name), b"left").unwrap();
+    }
+    let source = source_at(dir.path(), "sub/x.fam");
+    assert_eq!(
+        write_error(dir.path(), &source, NEW),
+        Some(format!(
+            "fam: `sub/.fam-{id}-0` and files named like it are in the way of writing `sub/x.fam`. Check that no other `fam` runs here, delete them, then run `fam` again."
+        ))
+    );
+    assert_eq!(bytes(&sub.join("x.fam")), OLD);
+    for name in &leftovers {
+        assert_eq!(bytes(&sub.join(name)), b"left", "{name}");
+    }
+    let mut expected = leftovers;
+    expected.push("x.fam".to_owned());
+    expected.sort();
+    assert_eq!(names(&sub), expected);
 }
