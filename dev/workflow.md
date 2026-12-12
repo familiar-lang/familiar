@@ -99,6 +99,7 @@ These are the review steps for each task. A skill's own per-task reviews don't r
 - Dispatch: task 3 writer, <model>. Why: the brief names every interface.
 - Task 3: fresh reviewer <model> APPROVE, cross-provider <model> CHANGES REQUIRED (2 Important). Early round 1 of 2.
 - Ruling: problem codes are four digits. Reason: the design fixes FAM0031. If wrong: a rename across goldens, hours.
+- Correction: the maintainer asked for <what>. Changed: <what>.
 Next: task 4 on branch 14-unknown-command-names-nearest.
 ```
 

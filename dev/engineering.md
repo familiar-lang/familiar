@@ -17,8 +17,8 @@ How Familiar's own code is written. The first code sets the pattern for all code
 - When the fix needs work the issue's criteria don't cover, stop. Park the issue with `needs-maintainer`, and say in a comment what the fix needs. The main session doesn't widen the criteria to cover it. Touching a module the issue doesn't name does not by itself outgrow the issue.
 - A separate defect gets its own issue. Never patch around it in the meantime.
 - A cause in the repo is fixed, never worked around, so no comment explains a workaround.
-- A bug outside the repo, in the toolchain, a crate or the platform, is worked around in one wrapper. Its comment names the bug and links the upstream issue. When there is none, it links the upstream code at fault, or the docs it breaks, and the PR says so. Filing one is the maintainer's call. A `debt` issue takes the wrapper out, and its trigger is the upstream fix.
-- Behavior that the standard library, a crate or the platform documents is not a bug. Code that handles it is ordinary code, with no wrapper and no `debt` issue.
+- A bug outside the repo, such as one in the toolchain, a crate, a tool or the platform, is worked around in one wrapper. Its comment names the bug and links the upstream issue. When there is none, it links the upstream code at fault, or the docs it breaks, and the PR says so. Filing one is the maintainer's call. A `debt` issue takes the wrapper out, and its trigger is the upstream fix.
+- Documented behavior of any of these is not a bug. Code that handles it is ordinary code, with no wrapper and no `debt` issue.
 
 ## One owner per invariant
 
