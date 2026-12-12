@@ -5,9 +5,9 @@
 # clippy with warnings as errors, clippy again on the library built with
 # `--cfg fuzzing`, the tests, a search for the em dash and for markers of
 # unfinished work in every file git tracks or doesn't ignore, and the length
-# limits on AGENTS.md and CLAUDE.md. A pass
-# prints "gate: green, <n> tests". A failure prints "gate: <check>" and exits
-# 1, and so does a test run where no test passed.
+# limits on AGENTS.md and CLAUDE.md. A pass prints "gate: green, <n> tests".
+# A failure prints "gate: <check>" and exits 1, and so does a test run where no
+# test passed.
 # Never skip or weaken a check to get green, and never report green from a run
 # you didn't see.
 set -euo pipefail
