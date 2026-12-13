@@ -628,6 +628,7 @@ Ships with Data.
 - Every path ends with `return`, `fail` or `unreachable`, unless the function returns nothing. A `match` whose arms all end a path ends the path.
 - `match` covers every case or has `else`. Arms use `=>`, one per line.
 - In a `match` on an enum, a union, or an optional of either, `else` is a problem, so a member added later can't be swallowed, as with failures (see Failures). Its fix, which is safe, lists the missing members in one arm. `else` stays for `Int`, `String` and ranges. A `Bool` counts as an enum of `true` and `false` here.
+- For the same reason, an `if` and its `else if` lines are a problem when every condition tests one value with `==` against members of its enum, alone or joined by `||`, and they name two or more members between them, as in `if s == Status.Pending` then `else if s == Status.Paid`. A member added later would fall into `else`, or into no branch, without a word. The fix, which is safe, writes a `match` on the value: an arm for each condition's members, and one for the members left, holding the `else` body, or `{}` when there is no `else`. An optional enum counts, with `none` as one more member. A single comparison, as in `if s == Status.Paid`, asks yes or no and stays an `if`.
 - Patterns are literals, including strings, negative numbers such as `-1`, enum members, ranges like `2..=9`, `none`, a type with an optional name like `Person p` or, for a generic type, `List[Play] rows`, and `else`. A type pattern's name is a local whose scope is its arm, so two arms may use the same name. Type patterns test the value's declared type, never a refined type's condition.
 - An arm can list several patterns, separated by commas, as in Java, Kotlin and Swift. `else` can't share an arm with other patterns. Neither can a type pattern that has a name, since the name would have no single type.
 - An arm is an expression, `return`, `fail`, `unreachable`, inside a loop `break` or `continue`, or a block. In a `match` used as a statement, whose result nothing takes, an arm can also be a call that returns nothing, and an arm that does nothing is `{}` on its line.
@@ -760,7 +761,7 @@ Code can't catch a fault. It ends the request with a 500 and adds its details to
 
 Under `fam run` a fault's body is problem details (see Problem details) with type `about:blank`, title `Internal Server Error`, status 500 and its `instance`. `fam dev` adds `kind`, `location` and `promise` members. The request line holds the kind, the location and the promise's text, never values.
 
-`unreachable` marks a path the author knows can't happen, such as the `Invalid` arm of `PersonId(n)` after checking `n >= 1`. Like `fail`, it can be the right side of `??`, as in `items[i] ?? unreachable`. Facts list every use.
+`unreachable` marks a path the author knows can't happen, such as the `Invalid` arm of `PersonId(n)` after checking `n >= 1`. Like `fail`, it can be the right side of `??`, as in `items[i] ?? unreachable`. Facts list every use. Code can't prove what a service answers, so `unreachable` for an operation call's `none` or failure is a problem: on the right side of `??` after the call, in a `match` arm on it, or the same on a local bound straight from it. Its reason says the calling code decides what the answer means. Its fix, which isn't safe, writes `fail` with that failure, or with `NotFound` for `none`, and lists it in `fails`.
 
 A request can also end in an outage. These are outages:
 
@@ -1489,11 +1490,11 @@ uses     Sessions
 - A route's body type can't have a field with the same name and type as one of the route's placeholders, since the two could name different records. In `PUT "/tasks/{id}" with task: Task`, a `Task` with an `id: TaskId` field is a problem, because the path's id and the body's could differ.
 - The `data` type a route names in `with` or `query` can't appear anywhere in what any route in the project writes to the client, so a client can't set a field the server owns. Types held inside it, such as a `Period` or an `Address`, may appear in both.
 - In a type a route reads with `with` or `query`, at any depth, each of these with no upper length bound is a problem, since otherwise only the body size limit (see Serving) bounds how much work one request starts:
-    - a `String` or `List`
+    - a `String`, a distinct form of one, or a `List`
     - a `Sensitive` or `Secret`, which only a body can hold (see Query parameters)
     - In Data, a `Map` or `Set`
     - With Jobs, a `Bytes`
-- The fix names a refined type and isn't safe, since the author picks the number. Built-in types the runtime reads with their own rules, such as the time types and `Zone`, need no bound. An `Int` is bounded on the wire (see What a route does), and within that its range is the author's.
+- The fix names a refined type and isn't safe, since the author picks the number. A distinct type has no `where`, so its fix makes it a refined type over its base. Built-in types the runtime reads with their own rules, such as the time types and `Zone`, need no bound. An `Int` is bounded on the wire (see What a route does), and within that its range is the author's.
 - An upper bound is `length <= n`, `length < n` or `length == n`, with `n` a literal or constant, written as a whole clause of the condition's top-level `&&` chain, so a bound inside `||` or `!` doesn't count. A chained `a <= length <= b` counts. A pattern never bounds a length, so a type with a pattern states its length too, as `PickCode` does.
 
 **Uploads**
@@ -3001,7 +3002,7 @@ Agents and CI run `fam` on repositories they didn't write, so it treats every pr
             - `np.dot` and `cosine_similarity` point to `dot` and `cosine`
 - A habit that points to a feature the project's language version doesn't admit yet gives that word's message instead, naming its step and what to write now (see Versions in Files and names). So every habit is checked from the first release. A mark on a habit area names the step its features arrive with, not when the habit is checked. The one exception is a habit that can only be told apart on a type that arrives with its feature, such as `m[k] = v` on a map, which is checked once that type arrives.
 - The lists below are an index. Each problem's rule is stated in the sections its list names. A list names the main problems, not every one, and where it differs from its section, the section's rule holds.
-- The problems for what a route reads are stated with their rules (see Bodies, Route paths and Query parameters in The api block): a `String`, `List`, `Sensitive` or `Secret`, or in Data a `Map` or `Set`, with no upper bound, and a `Sensitive` or `Secret` at any depth in a `query` type or as a path value.
+- The problems for what a route reads are stated with their rules (see Bodies, Route paths and Query parameters in The api block): a `String` or a distinct form of one, a `List`, `Sensitive` or `Secret`, or in Data a `Map` or `Set`, with no upper bound, and a `Sensitive` or `Secret` at any depth in a `query` type or as a path value.
 - With Jobs, the problems for files, child programs, tables and lone files are stated with their rules too (see Kinds and targets, Folders and Programs in Reach, Text and bytes, Tests, Routes, Bodies and What a route does in The api block, and Options and Lone files in The main block):
     - a `FilePath` literal that breaks its rule
     - two literal folder targets that are the same or nested, or one that is `build`, is under it, has a segment that starts with `.` or passes through a link
@@ -3445,7 +3446,7 @@ No model has seen Familiar, so its docs are part of the language.
 - The agent guide says that when a test and the task disagree, the agent stops and says so, and never edits the test to make it pass. When a test asks for what the rules forbid, the agent leaves that test as it is, failing, and says which rule it conflicts with. That holds too when the test is itself a check problem, and the guide says `fam test` then reports the problem instead of a red test and runs nothing. The agent may add the safe alternative beside it, with tests of its own. A person decides, and until then the red test, or the problem, blocks shipping, as any failing test does.
 - The agent guide says to give each kind of caller its own block, listing only the ways that kind arrives by, rather than listing several ways in one block and telling callers apart in code. One block with two ways is right when both bring the same callers, as when a member signs in with a session or acts through an agent token.
 - The agent guide shows two kinds of caller who sign in the same way and share a route, such as customers and staff: a block whose caller function returns a union, as in `type ShopCaller = Customer | Staff`, and refuses a caller who is neither, and rules that `match` on it with an arm for each kind. Each member is chosen by a positive match, a record found by the caller's `id` or a role the identity provider sends, never because another lookup found nothing, and a route only one kind may use goes in a block whose caller function returns only that kind.
-- The agent guide says that `unreachable` is only for what the code has proven, as after a check that rules the case out, and that a missing stored file is a declared failure, a `T?` the code handles or a failure the route maps, never `unreachable`.
+- The agent guide says that `unreachable` is only for what the code has proven, as after a check that rules the case out.
 - The agent guide says to test a tenant rule against two tenants, so a rule that holds only for the first fails a test.
 - The agent guide says to sort by two keys with two stable `sortedBy` passes, the minor key first, as in `tickets.sortedBy(t => t.id).sortedBy(t => t.deadline)`.
 - The agent guide shows that a `data` row type may state a rule across its fields in `where`, as in `where openedAt <= firstResponseAt`.
@@ -3459,7 +3460,7 @@ No model has seen Familiar, so its docs are part of the language.
 - The agent guide says to write code without counting columns, then run `fam fmt`, and never to shorten a name or split an expression only to fit 100 characters.
 - The agent guide says that `"""` is raw, unlike Python's `"""` and Java's text blocks: `\n` in one is a backslash and an `n`, as a JSON fixture or a pattern wants, and an ordinary string writes a tab or a line break with its escape.
 - The agent guide says that `monthsUntil` counts the `plusMonths` steps that fit, and that a test of month math covers a start on a month's last day and a span that runs backward.
-- The agent guide says that an id an outside system makes, such as a Snowflake id, is a distinct type over `String` when it can pass ±(2^53 - 1), since an `Int` that large faults when a route writes it and small test ids never show it.
+- The agent guide says that an id an outside system makes, such as a Snowflake id, is a refined `String` with an upper bound when it can pass ±(2^53 - 1), since an `Int` that large faults when a route writes it and small test ids never show it.
 - The agent guide shows `fam run` in a container: started with `--host` and `--port`, behind a proxy, with its probes on `/_health/live` and `/_health/ready`.
 - It says where tests and fixtures go. Tests sit in the code's file while it is small, and move to their own file in the same folder once the file passes about 400 lines. A value one test needs is a `let` in that test. Fixtures a folder's tests share are `private const`. Fixtures other features' tests need are plain constants in the folder that owns their type, so a fixture of a private type is made in the folder that may make it. It steers away from one shared fixtures file that every feature edits. Each test writes all of its own `given` lines, none shared, so a reader sees a test's whole setup in one place.
 - One set of Markdown files in `docs/` serves people and agents: the layers and pages above, a page for each problem code, and a short agent guide.
@@ -3528,7 +3529,7 @@ These are goals, not gates on a `fam` release. Results are kept in the repo. A s
 
 ### Verification
 
-- Each problem code has an example that triggers only it, and a corrected one that triggers nothing.
+- Each problem code has an example that triggers only it, and a corrected one that triggers nothing. Each fix, applied to its problem's example, clears that problem, adds none and writes what `fam fmt` would. Run again, `fam check --fix` changes nothing.
 - Changing whitespace between tokens, outside strings and comments, where a space isn't needed to separate them, changes neither the program nor its formatted text. Line breaks and blank lines are not part of this check.
 - Formatting twice equals formatting once, and doesn't change the program.
 - Facts and OpenAPI are byte-identical across runs and platforms.
