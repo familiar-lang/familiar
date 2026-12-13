@@ -1070,7 +1070,7 @@ data     Listing {
 
 - Reads give `T?`, and there is no `exists`. `none` means no file is there, and a folder at that path isn't a file, so a read gives `none` for it too. Code reads once and says what a missing file means, so no check comes before a read for another process to race.
 - `readText` and `readLines` decode UTF-8 strictly and skip a leading byte order mark. Invalid UTF-8 or a NUL fails `Invalid`, whose `reason` names the byte offset, never the bytes. `readText` keeps the text exactly, CR LF included. `readLines` splits on LF and CR LF, keeps a lone CR, and caps one line's length. A longer line fails `Invalid`.
-- `readJson` uses the routes' JSON reader, except that unknown fields are ignored (see Text and bytes below). Its `T`, and that of every reader that reads as it does, is a type a route's body may read (see Bodies), except that a `FilePath` and a string or list with no upper bound are allowed, since a file isn't a client and the read cap bounds the whole. `check` reports any other type as a problem. Duplicate keys, bad numbers, `null` for a field that isn't `T?`, and a shape that doesn't fit fail `Invalid`, with `field` as a JSON Pointer. A `readJson` with no expected type is a problem whose fix adds one (see Unions and fitting a wider type in Types).
+- `readJson` uses the routes' JSON reader, with the differences in Text and bytes below. Its `T`, and that of every reader that reads as it does, is a type a route's body may read (see Bodies), except that a `FilePath` and a string or list with no upper bound are allowed, since a file isn't a client and the read cap bounds the whole. `check` reports any other type as a problem. Duplicate keys, bad numbers, `null` for a field that isn't `T?`, and a shape that doesn't fit fail `Invalid`, with `field` as a JSON Pointer. A `readJson` with no expected type is a problem whose fix adds one (see Unions and fitting a wider type in Types).
 - Before it allocates, each read compares the file's size with a fixed read cap, larger in a run than in a request, and with what is left of the memory budget. It counts while reading too, since a size can change or lie. Past the cap is `Invalid`, as for `Input`. Past the memory budget is a fault.
 - A route doesn't pass a read's `Invalid` to the client as a 400 (see What a route does). A request's read cap is at least the largest `Bytes` body a route may read, so a request can read back any upload a route stored.
 - Whole-file writes are atomic, with no setting: a crash leaves the old file or the new one, never a torn or empty one. The runtime writes a `.fam-` file beside the target through the folder's handle, flushes it to disk, renames it over the target, then flushes the folder. On Windows the rename uses `FileRenameInfoEx` with POSIX semantics, and a rename another process blocks is retried briefly, then counts as the host refusing. The cost is two flushes a write, which is measured on jobs that write many small files.
@@ -2062,7 +2062,7 @@ Each way in is a security scheme, and each route lists the ways its block accept
 
 - Request bodies carry `additionalProperties: false`, and outputs stay open. A query field is a parameter `in: query`.
 - An `Int` is `format: int64`, with a `minimum` and `maximum` of ±(2^53 - 1) unless a refinement is narrower, a distinct form of `String` in what a route or, in Data, an MCP tool reads has a `maxLength` of its fixed length (see Bodies), an `Instant` is `format: date-time`, a `Date` is `format: date`, a `Time` is `format: time-local`, a `DateTime` is `format: date-time-local`, a `Duration` is `format: duration`, and a `Zone` is a string.
-- In Data, an `IssuedKey` is `readOnly`, a `Decimal` is `type: string, format: decimal`, a `Float` is `type: number`, a set is an array with `uniqueItems`, a map is an object with `additionalProperties` for its values and `propertyNames` for a refined, distinct or enum key, a union is a `oneOf` with a `discriminator` on `kind` and each member's `kind` a `const`, and a generic `data` gets one schema per type argument, named as `PageOrder` is for `Page[Order]`.
+- In Data, an `IssuedKey` is `readOnly`, a `Decimal` is `type: string, format: decimal`, a `Float` is `type: number`, a set is an array with `uniqueItems`, a map is an object with `additionalProperties` for its values and `propertyNames` for a refined or enum key, or for a distinct `String` key in input, a union is a `oneOf` with a `discriminator` on `kind` and each member's `kind` a `const`, and a generic `data` gets one schema per type argument, named as `PageOrder` is for `Page[Order]`.
 - A `T?` request field allows `null`, except in a `PATCH` body before Data, where `null` is a 400.
 - A `T?` field in an output is required and allows `null`, since a response writes a `none` field as `null`.
 - A `data` with `where` puts the text of each condition in its schema's `description`, with constants replaced by their values, since JSON Schema can't compare two fields. A single comparison on optional fields says when it applies, as in `from < to, when both are given`, and any other condition on optional fields says that a missing field counts as in a SQL `CHECK`.
@@ -2261,7 +2261,7 @@ fails    NoQuote
     - `readLines(limit)` reads the rest as lines, up to `limit` lines
     - `nextLine()` reads one line, or gives `none` at the end, so a `for` loop with a bound can read line by line
     - `readBytes(limit)` reads the rest as `Bytes`
-    - `readJson()` reads the rest as one JSON value into the type expected where it is called, as in `let rows: Rows = try Input.readJson()`, with the routes' reader, except that unknown fields are ignored (see Text and bytes)
+    - `readJson()` reads the rest as one JSON value into the type expected where it is called, as in `let rows: Rows = try Input.readJson()`, as `readJson` on a `Folder` does (see Text and bytes)
 - Each read fails `Invalid` and gives a `String`, except `readLines`, which gives a `List[String]`, `nextLine`, which gives a `String?`, `readBytes`, which gives `Bytes`, and `readJson`, which gives the type expected. A `limit` is an `Int` counted in bytes for `readText` and `readBytes` and in lines for `readLines`, and `nextLine` caps one line's length as `readLines` does, and a longer line fails `Invalid`.
 - Every read stops at a fixed cap in the reference, and a limit can't be larger. A limit below 1 or past the cap is a problem when it is fixed and a fault when it is computed. Input past its limit, text that isn't UTF-8 or holds a NUL, JSON that doesn't fit its type, and anything but whitespace after `readJson`'s value fail with `Invalid`. A run that never calls `Input` never reads standard input, so a job under a scheduler can't hang on it.
 - A route that depends on `Output` or `Input` is a problem, since a server's standard output and input aren't a request's. A route answers with what its function returns.
@@ -3075,7 +3075,7 @@ FAM0031  unhandled failure                     people.fam:27
 fix 1    list it:  fails    NotFound
 ```
 
-For a call that can fail, FAM0031's fix lists the failure in `fails` and adds `try` where the call has none. For a conversion or a build from a computed value, such as `Renewals(left - 1)` for a refined `Int` named `Renewals`, it also offers a `match` with `Invalid => unreachable`, first, with a line saying that listing `Invalid` would answer the client 400 for the server's own arithmetic. Any other call gets only the first fix, since what its failure means is the author's to write.
+For a call that can fail, FAM0031's fix, which isn't safe, lists the failure in `fails` and adds `try` where the call has none. For a conversion or a build from a computed value, such as `Renewals(left - 1)` for a refined `Int` named `Renewals`, it also offers a `match` with `Invalid => unreachable`, first, with a line saying that listing `Invalid` would answer the client 400 for the server's own arithmetic. Any other call gets only the `fails` fix, since what its failure means is the author's to write.
 
 ### Local development
 
@@ -3208,7 +3208,7 @@ Ships with Data.
     - a caller refusal disappears, or a check of the caller that reached one is no longer there with the same text
     - a `Sensitive` or `Secret` field becomes another type
     - an `Audit.record` call disappears, or `audit required` is removed from an event
-    - a refined limit on a type a route reads gets looser, or a bounded `String` there becomes a distinct one
+    - a refined limit on a type a route reads gets looser, or a change between a refined `String` and a distinct one there raises its length limit
     - after language 1.0, the `language` line in `fam.project` is lowered, since newer checks follow it
     - `cache` is added to a route
     - a route or a main depends on an `external` service it didn't, other than a built-in one
@@ -3531,7 +3531,7 @@ These are goals, not gates on a `fam` release. Results are kept in the repo. A s
 ### Verification
 
 - Each problem code has an example that triggers only it, and a corrected one that triggers nothing. Each fix, applied to its problem's example, clears that problem, adds none and writes what `fam fmt` would.
-- `fam check --fix` ends on every example, and running it twice equals running it once.
+- `fam check --fix` ends within its passes on every example, and running it twice equals running it once.
 - Changing whitespace between tokens, outside strings and comments, where a space isn't needed to separate them, changes neither the program nor its formatted text. Line breaks and blank lines are not part of this check.
 - Formatting twice equals formatting once, and doesn't change the program.
 - Facts and OpenAPI are byte-identical across runs and platforms.
