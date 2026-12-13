@@ -3075,7 +3075,7 @@ FAM0031  unhandled failure                     people.fam:27
 fix 1    list it:  fails    NotFound
 ```
 
-For a call that can fail, FAM0031's fix, which isn't safe, lists the failure in `fails` and adds `try` where the call has none. For a conversion or a build from a computed value, such as `Renewals(left - 1)` for a refined `Int` named `Renewals`, it also offers a `match` with `Invalid => unreachable`, first, with a line saying that listing `Invalid` would answer the client 400 for the server's own arithmetic. Any other call gets only the `fails` fix, since what its failure means is the author's to write.
+For a call that can fail, FAM0031's `fails` fix lists the failure in `fails` and adds `try` where the call has none. For a conversion or a build from a computed value, such as `Renewals(left - 1)` for a refined `Int` named `Renewals`, it also offers a `match` with `Invalid => unreachable`, first, with a line saying that listing `Invalid` would answer the client 400 for the server's own arithmetic. Any other call gets only the `fails` fix, since what its failure means is the author's to write. Neither fix is safe.
 
 ### Local development
 
@@ -3208,7 +3208,7 @@ Ships with Data.
     - a caller refusal disappears, or a check of the caller that reached one is no longer there with the same text
     - a `Sensitive` or `Secret` field becomes another type
     - an `Audit.record` call disappears, or `audit required` is removed from an event
-    - a refined limit on a type a route reads gets looser, or a change between a refined `String` and a distinct one there raises its length limit
+    - a refined limit on a type a route, an MCP tool (Data) or a `run` line (Jobs) reads gets looser, or a change between a refined `String` and a distinct one there raises its upper length limit
     - after language 1.0, the `language` line in `fam.project` is lowered, since newer checks follow it
     - `cache` is added to a route
     - a route or a main depends on an `external` service it didn't, other than a built-in one
