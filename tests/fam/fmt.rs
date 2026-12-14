@@ -149,6 +149,8 @@ fn fmt_prints_the_problems_check_prints_for_files_it_cant_read() {
     );
     assert_eq!(bytes(&dir.path().join("good.fam")), FORMATTED.as_bytes());
     assert_eq!(bytes(&target), UNFORMATTED.as_bytes());
+    assert_eq!(bytes(&dir.path().join("bad.fam")), b"\xff");
+    assert_eq!(bytes(&dir.path().join("fam.project")), b"language\n");
 }
 
 #[test]
@@ -196,7 +198,8 @@ fn large() -> String {
 }
 
 /// Runs the bash in `first`, then `fam fmt` in `dir` with a file size limit of one 1024-byte block, with each of `env` set.
-/// It gives how the run ended and its stderr: a run that a signal ends has no exit code, so the runner in `common` can't report it.
+/// It gives how the run ended and its stderr, and checks that stdout is empty, since the one write fails or is cut off.
+/// A run that a signal ends has no exit code, so the runner in `common` can't report it.
 #[cfg(unix)]
 fn fmt_under_a_size_limit(
     dir: &Path,
@@ -210,6 +213,7 @@ fn fmt_under_a_size_limit(
         .current_dir(dir)
         .output()
         .unwrap();
+    assert_eq!(String::from_utf8(output.stdout).unwrap(), "", "stdout");
     (output.status, String::from_utf8(output.stderr).unwrap())
 }
 

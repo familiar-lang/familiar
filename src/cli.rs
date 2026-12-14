@@ -66,7 +66,7 @@ fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
         )));
     };
     let word = unicode(first)?;
-    if word.starts_with('-') {
+    if is_option(word) {
         return Err(ToolError::new(format!(
             "`fam` takes no options, but got `{word}`. Run `fam` with a command: {}.",
             command_list()
@@ -87,7 +87,7 @@ fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, T
     let mut json = false;
     for arg in args {
         let word = unicode(arg)?;
-        if !word.starts_with('-') {
+        if !is_option(word) {
             return Err(takes_no("check", word));
         }
         let option = lookup(word, &CHECK_OPTIONS).map_err(|nearest| {
@@ -136,9 +136,14 @@ fn run_fmt(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, Too
     Ok(report.exit_code())
 }
 
+/// Whether `word` is an option: a word that starts with `-`, `-` alone included.
+fn is_option(word: &str) -> bool {
+    word.starts_with('-')
+}
+
 /// The tool error for `word`, an option or an argument given to `command`, which takes none of that kind.
 fn takes_no(command: &str, word: &str) -> ToolError {
-    let what = if word.starts_with('-') {
+    let what = if is_option(word) {
         "options"
     } else {
         "arguments"

@@ -192,7 +192,7 @@ impl Tree {
     /// The text of the node's tokens.
     #[cfg_attr(
         not(test),
-        expect(dead_code, reason = "no command reads the tree yet, and the tests do")
+        expect(dead_code, reason = "no command calls it yet, and the tests do")
     )]
     pub(crate) fn text_of(&self, id: NodeId) -> String {
         let range = &self.node(id).tokens;
@@ -204,7 +204,7 @@ impl Tree {
         not(any(test, fuzzing)),
         expect(
             dead_code,
-            reason = "no command reads the tree yet, and the tests and the fuzz target do"
+            reason = "no command calls it yet, and the tests and the fuzz target do"
         )
     )]
     pub(crate) fn text(&self) -> String {

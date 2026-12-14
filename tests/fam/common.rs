@@ -48,6 +48,7 @@ pub(crate) fn fam(dir: &Path, args: &[&str]) -> Run {
     }
 }
 
+/// The bytes of the file at `path`.
 #[expect(
     clippy::disallowed_methods,
     reason = "the test reads back what `fam` left in the file"
