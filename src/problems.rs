@@ -275,7 +275,7 @@ impl Report {
 
     /// 0 when there are no problems, and 1 when there are any.
     pub(crate) fn exit_code(&self) -> u8 {
-        u8::from(!self.problems.is_empty())
+        u8::from(!self.is_empty())
     }
 }
 

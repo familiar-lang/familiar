@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::common::{bytes, can_open_for_writing, fam, link_file, project, set_read_only};
+use crate::common::{bytes, fam, link_file, project};
 
 /// A source in the one format.
 const FORMATTED: &str =
@@ -13,6 +13,46 @@ const UNFORMATTED: &str =
 /// A source with a syntax problem on line 2.
 const BROKEN: &str =
     "// Says hello.\nfunction hello( -> String\n{\n    return \"Hello, world!\"\n}\n";
+
+/// The names in the folder `dir`, sorted.
+#[cfg(unix)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks what `fam` left in the folder"
+)]
+fn names(dir: &Path) -> Vec<String> {
+    let mut names: Vec<_> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+#[cfg(unix)]
+#[expect(clippy::disallowed_methods, reason = "the test reads the mode")]
+fn mode(path: &Path) -> u32 {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(path).unwrap().permissions().mode() & 0o7777
+}
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test reads the permissions to change them"
+)]
+fn set_read_only(path: &Path, read_only: bool) {
+    let mut permissions = std::fs::metadata(path).unwrap().permissions();
+    permissions.set_readonly(read_only);
+    std::fs::set_permissions(path, permissions).unwrap();
+}
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks that the file really can't be opened for writing"
+)]
+fn can_open_for_writing(path: &Path) -> bool {
+    std::fs::File::options().write(true).open(path).is_ok()
+}
 
 /// Takes away write access to `path`, and checks that it is really gone.
 fn make_read_only(path: &Path) {
@@ -179,8 +219,6 @@ fn a_killed_fmt_leaves_the_old_file_whole() {
     use std::os::unix::fs::PermissionsExt;
     use std::os::unix::process::ExitStatusExt;
 
-    use crate::common::{mode, names};
-
     let old = large();
     let new = old.replace('\r', "");
     let dir = project(&[("x.fam", old.as_bytes())]);
@@ -216,8 +254,6 @@ fn a_killed_fmt_leaves_the_old_file_whole() {
 #[cfg(unix)]
 #[test]
 fn a_failed_write_leaves_no_temporary_file() {
-    use crate::common::names;
-
     let old = large();
     let dir = project(&[("x.fam", old.as_bytes())]);
     // Under the size limit a build for coverage can't write its profile either, and says so on stderr.

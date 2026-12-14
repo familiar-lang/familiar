@@ -56,46 +56,6 @@ pub(crate) fn bytes(path: &Path) -> Vec<u8> {
     std::fs::read(path).unwrap()
 }
 
-/// The names in the folder `dir`, sorted.
-#[cfg(unix)]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test checks what `fam` left in the folder"
-)]
-pub(crate) fn names(dir: &Path) -> Vec<String> {
-    let mut names: Vec<_> = std::fs::read_dir(dir)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .collect();
-    names.sort();
-    names
-}
-
-#[cfg(unix)]
-#[expect(clippy::disallowed_methods, reason = "the test reads the mode")]
-pub(crate) fn mode(path: &Path) -> u32 {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::metadata(path).unwrap().permissions().mode() & 0o7777
-}
-
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test reads the permissions to change them"
-)]
-pub(crate) fn set_read_only(path: &Path, read_only: bool) {
-    let mut permissions = std::fs::metadata(path).unwrap().permissions();
-    permissions.set_readonly(read_only);
-    std::fs::set_permissions(path, permissions).unwrap();
-}
-
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test checks that the file really can't be opened for writing"
-)]
-pub(crate) fn can_open_for_writing(path: &Path) -> bool {
-    std::fs::File::options().write(true).open(path).is_ok()
-}
-
 /// Makes `link` a link to the file `target`, which needn't exist.
 #[cfg(unix)]
 pub(crate) fn link_file(target: &Path, link: &Path) {

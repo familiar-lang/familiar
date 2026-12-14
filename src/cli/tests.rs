@@ -3,7 +3,7 @@ use std::io::{self, Write};
 use std::path::Path;
 
 use super::{check, nearest, run};
-use crate::tests::project;
+use crate::tests::{bytes, project};
 
 /// Calls `run` and returns its exit code, stdout and stderr.
 fn call(args: &[OsString], cwd: &Path) -> (u8, String, String) {
@@ -169,14 +169,6 @@ fn a_tool_error_escapes_control_characters() {
     assert_eq!(code, 2);
     assert!(err.contains(r"a\u{1b}b"));
     assert!(!err.contains('\u{1b}'));
-}
-
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test reads back what `fmt` left in the file"
-)]
-fn bytes(path: &Path) -> Vec<u8> {
-    std::fs::read(path).unwrap()
 }
 
 #[test]

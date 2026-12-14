@@ -33,19 +33,20 @@ pub(crate) struct Project {
     pub(crate) problems: Vec<Problem>,
 }
 
-/// A source's path, relative to the project folder with `/`, and its text. Only `read` builds one, which `write` relies on.
+/// A source's path, relative to the project folder with `/` and no `.` or `..` part, and its text as read.
+/// Only `read` builds one, so `write` can trust both.
 pub(crate) struct Source {
     path: String,
     text: String,
 }
 
 impl Source {
-    /// The path, relative to the project folder with `/`.
+    /// The source's path.
     pub(crate) fn path(&self) -> &str {
         &self.path
     }
 
-    /// The whole text, as read.
+    /// The source's text.
     pub(crate) fn text(&self) -> &str {
         &self.text
     }

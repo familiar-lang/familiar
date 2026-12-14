@@ -88,9 +88,7 @@ fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, T
     for arg in args {
         let word = unicode(arg)?;
         if !word.starts_with('-') {
-            return Err(ToolError::new(format!(
-                "`check` takes no arguments, but got `{word}`. Run `fam check` alone."
-            )));
+            return Err(takes_no("check", word));
         }
         let option = lookup(word, &CHECK_OPTIONS).map_err(|nearest| {
             ToolError::new(format!(
@@ -109,15 +107,7 @@ fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, T
 
 fn run_fmt(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, ToolError> {
     if let Some(arg) = args.first() {
-        let word = unicode(arg)?;
-        let what = if word.starts_with('-') {
-            "options"
-        } else {
-            "arguments"
-        };
-        return Err(ToolError::new(format!(
-            "`fmt` takes no {what}, but got `{word}`. Run `fam fmt` alone."
-        )));
+        return Err(takes_no("fmt", unicode(arg)?));
     }
     let root = find(cwd, "fmt")?;
     let mut project = project::read(&root)?;
@@ -144,6 +134,18 @@ fn run_fmt(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, Too
         (true, true) => {}
     }
     Ok(report.exit_code())
+}
+
+/// The tool error for `word`, an option or an argument given to `command`, which takes none of that kind.
+fn takes_no(command: &str, word: &str) -> ToolError {
+    let what = if word.starts_with('-') {
+        "options"
+    } else {
+        "arguments"
+    };
+    ToolError::new(format!(
+        "`{command}` takes no {what}, but got `{word}`. Run `fam {command}` alone."
+    ))
 }
 
 /// The project folder at or above `cwd`. `command` is the command the message says to run inside one.

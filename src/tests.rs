@@ -57,3 +57,12 @@ pub(crate) fn link_folder(target: &Path, link: &Path) {
         .unwrap();
     assert!(output.status.success(), "mklink /J failed: {output:?}");
 }
+
+/// The bytes of the file at `path`.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test reads back what `fam` left in the file"
+)]
+pub(crate) fn bytes(path: &Path) -> Vec<u8> {
+    std::fs::read(path).unwrap()
+}
