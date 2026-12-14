@@ -60,6 +60,7 @@ What `fam` prints for people and as `--json` is pinned by golden files, so a cha
 ## Checks
 
 - `bash scripts/gate.sh` runs format, lint, tests and the text checks, and fails when no test ran.
+- On Linux the tests need a user that isn't root and is in a second group, such as with `--group-add` in Docker. A test that needs either fails without it, and says why.
 - CI runs the gate on both platforms, plus the dependency audit, the coverage floor and a short run of each fuzz target.
 - Long runs, such as fuzz campaigns, run on demand.
 - Tools beyond the Rust toolchain, such as cargo-fuzz, are pinned in the CI workflow. A local run installs the same version with `cargo install --locked --version`.

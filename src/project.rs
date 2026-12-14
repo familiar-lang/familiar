@@ -1,5 +1,5 @@
 use std::ffi::{OsStr, OsString};
-use std::fs::{File, FileType, Permissions};
+use std::fs::{File, FileType, Metadata, Permissions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
@@ -303,17 +303,13 @@ const NEW_NAMES: u32 = 10;
 
 /// Replaces `source`, in the project at `root`, with `text` through a new file renamed over it, or leaves it as it was.
 /// `source` is one that `read(root)` gave, so its path stays inside the project.
+/// The new file keeps the source's mode, and on Unix its group. On Windows it takes its folder's access list.
 pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), ToolError> {
     let shown = &source.path;
-    let cant_write = || {
-        ToolError::new(format!(
-            "can't write `{shown}`. Check that you can write it and its folder, then run `fam` again."
-        ))
-    };
     let mut path = root.to_path_buf();
     for name in shown.split('/') {
         path.push(name);
-        if is_link(&path).map_err(|_| cant_write())? {
+        if is_link(&path).map_err(|_| cant_write(shown))? {
             return Err(ToolError::new(format!(
                 "`{shown}` is reached through a link now, and `fam` never writes through one. Run `fam` again."
             )));
@@ -324,25 +320,49 @@ pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), Tool
         reason = "no target Rust builds for has a `usize` wider than 64 bits"
     )]
     let limit = u64::try_from(source.text.len()).expect("a `usize` fits in a `u64`");
-    let (permissions, bytes) = read_source(&path, limit).map_err(|_| cant_write())?;
+    let (kept, bytes) = read_source(&path, limit).map_err(|_| cant_write(shown))?;
     if bytes.as_deref() != Some(source.text.as_bytes()) {
         return Err(ToolError::new(format!(
             "`{shown}` changed while `fam` ran, so it wasn't written. Run `fam` again."
         )));
     }
-    let Some((new, file)) = make_new(&path).map_err(|_| cant_write())? else {
+    write_new(&path, shown, &kept, text)
+}
+
+/// Replaces the source at `path`, shown as `shown`, with `text` through a new file that gets `kept`'s group and mode, or leaves it as it was.
+fn write_new(path: &Path, shown: &str, kept: &Metadata, text: &str) -> Result<(), ToolError> {
+    let Some((new, file)) = make_new(path).map_err(|_| cant_write(shown))? else {
         let folder = shown.rsplit_once('/').map_or("", |(folder, _)| folder);
         let first = joined(folder, &new_name(0));
         return Err(ToolError::new(format!(
             "`{first}` and files named like it are in the way of writing `{shown}`. Check that no other `fam` runs here, delete them, then run `fam` again."
         )));
     };
-    let written = fill(file, permissions, text).and_then(|()| replace(&new, &path));
+    #[cfg(unix)]
+    let grouped = keep_group(&file, kept).map_err(|_| {
+        ToolError::new(format!(
+            "`{shown}` can't keep its group, so it wasn't written. Check that you are in its group, then run `fam` again."
+        ))
+    });
+    #[cfg(not(unix))]
+    let grouped = Ok(());
+    let written = grouped.and_then(|()| {
+        fill(file, kept.permissions(), text)
+            .and_then(|()| replace(&new, path))
+            .map_err(|_| cant_write(shown))
+    });
     if written.is_err() {
         // The source is whole either way, and the tool error already says the write failed.
         let _ = std::fs::remove_file(&new);
     }
-    written.map_err(|_| cant_write())
+    written
+}
+
+/// The tool error for a source `fam` can't write, shown as `shown`.
+fn cant_write(shown: &str) -> ToolError {
+    ToolError::new(format!(
+        "can't write `{shown}`. Check that you can write it and its folder, then run `fam` again."
+    ))
 }
 
 /// Whether `path` is a link, asked without following it.
@@ -354,19 +374,19 @@ fn is_link(path: &Path) -> io::Result<bool> {
     Ok(std::fs::symlink_metadata(path)?.file_type().is_symlink())
 }
 
-/// The permissions of the source at `path`, and its bytes as `read_at_most` gives them. It opens the source for reading and writing, so the system says whether it may be written, and closes it on return.
+/// The metadata of the source at `path`, which holds its group and mode, and its bytes as `read_at_most` gives them. It opens the source for reading and writing, so the system says whether it may be written, and closes it on return.
 /// Anything but a file is an error, since a fifo opened this way would never end a read.
 #[expect(
     clippy::disallowed_methods,
-    reason = "the one place that opens a source for writing, to check it and take its permissions, after each name on its path was asked about"
+    reason = "the one place that opens a source for writing, to check it and take its metadata, after each name on its path was asked about"
 )]
-fn read_source(path: &Path, limit: u64) -> io::Result<(Permissions, Option<Vec<u8>>)> {
+fn read_source(path: &Path, limit: u64) -> io::Result<(Metadata, Option<Vec<u8>>)> {
     let file = File::options().read(true).write(true).open(path)?;
     let metadata = file.metadata()?;
     if !metadata.is_file() {
         return Err(io::Error::other("not a file"));
     }
-    Ok((metadata.permissions(), read_at_most(file, limit)?))
+    Ok((metadata, read_at_most(file, limit)?))
 }
 
 /// The bytes `reader` gives, or `None` when there are more than `limit`. Takes at most one byte more than `limit`.
@@ -383,7 +403,7 @@ fn new_name(n: u32) -> String {
 }
 
 /// A new, empty file beside `source` at the first name that is free, or `None` when all are taken.
-/// On Unix only its owner may open it, so nobody else holds it open when it gets the source's mode and text.
+/// On Unix only its owner may open it, so nobody else holds it open when it gets the source's group, mode and text.
 #[expect(
     clippy::disallowed_methods,
     reason = "the one place that makes a file, and only where nothing is"
@@ -402,6 +422,14 @@ fn make_new(source: &Path) -> io::Result<Option<(PathBuf, File)>> {
         }
     }
     Ok(None)
+}
+
+/// Gives the empty `file` the group of the source whose metadata is `kept`.
+/// The group comes before the mode, so the file stays its owner's alone until it has the source's group: a handle opened in between would keep its access.
+#[cfg(unix)]
+fn keep_group(file: &File, kept: &Metadata) -> io::Result<()> {
+    use std::os::unix::fs::MetadataExt;
+    std::os::unix::fs::fchown(file, None, Some(kept.gid()))
 }
 
 /// Gives the empty `file` its `permissions` before any text, so a leftover never shows a private source, then writes `text` to disk.
