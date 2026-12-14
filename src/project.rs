@@ -433,7 +433,7 @@ fn keep_group(file: &File, kept: &Metadata) -> io::Result<()> {
 }
 
 /// Gives the empty `file` its `permissions` before any text, so a leftover never shows a private source, then writes `text` to disk.
-/// On Unix the system clears the set-user-ID and set-group-ID bits when the text is written, so those two don't carry over.
+/// On Unix writing the text can clear the set-user-ID and set-group-ID bits, by the system's rules, so they may not carry over. An empty text clears neither.
 fn fill(mut file: File, permissions: Permissions, text: &str) -> io::Result<()> {
     file.set_permissions(permissions)?;
     file.write_all(text.as_bytes())?;
