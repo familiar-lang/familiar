@@ -111,7 +111,7 @@ Next: task 4 on branch 14-unknown-command-names-nearest.
 - Land with `bash scripts/ship.sh <pr>`, never a raw `gh pr merge`. Its header says what it checks and what it refuses.
 - `main` takes changes only through a PR. Nobody bypasses that, people included.
 - A dependency PR needs no issue. Its body is rewritten from the template.
-- Dependabot opens one PR per ecosystem each month. A session that finds one open reads the release notes and the lock diff, and lands it through `ship.sh` once CI passes. An update that needs a code change, or brings in a crate that owns a layer, is parked for the maintainer instead. CodeQL skips a push made by Dependabot, so push an empty commit to the branch first.
+- Dependabot opens one PR per ecosystem each month. A session that finds one open reads the release notes and the lock diff, takes its commit onto a branch of its own, and opens a PR with a body from the template. CodeQL skips Dependabot's own PRs, and its text isn't ours to edit. Land the new PR through `ship.sh` once CI passes, and close Dependabot's with a link to it. An update that needs a code change, or brings in a crate that owns a layer, is parked for the maintainer instead.
 - Parallel work goes in a git worktree beside the repo.
 - No version bumps and no tags before the first release, `fam 0.1.0`. A stage's build is a commit.
 
