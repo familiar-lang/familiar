@@ -48,6 +48,15 @@ pub(crate) fn fam(dir: &Path, args: &[&str]) -> Run {
     }
 }
 
+/// The bytes of the file at `path`.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test reads back what `fam` left in the file"
+)]
+pub(crate) fn bytes(path: &Path) -> Vec<u8> {
+    std::fs::read(path).unwrap()
+}
+
 /// Makes `link` a link to the file `target`, which needn't exist.
 #[cfg(unix)]
 pub(crate) fn link_file(target: &Path, link: &Path) {

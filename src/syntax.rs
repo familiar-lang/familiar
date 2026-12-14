@@ -76,13 +76,6 @@ fn continues_name(c: char) -> bool {
 
 /// A source's syntax tree and its problems.
 pub(crate) struct Parse {
-    #[cfg_attr(
-        not(any(test, fuzzing)),
-        expect(
-            dead_code,
-            reason = "no command reads the tree yet, and the tests and the fuzz targets do"
-        )
-    )]
     pub(crate) tree: Tree,
     pub(crate) problems: Vec<Problem>,
 }
@@ -199,7 +192,7 @@ impl Tree {
     /// The text of the node's tokens.
     #[cfg_attr(
         not(test),
-        expect(dead_code, reason = "no command reads the tree yet, and the tests do")
+        expect(dead_code, reason = "no command calls it yet, and the tests do")
     )]
     pub(crate) fn text_of(&self, id: NodeId) -> String {
         let range = &self.node(id).tokens;
@@ -211,7 +204,7 @@ impl Tree {
         not(any(test, fuzzing)),
         expect(
             dead_code,
-            reason = "no command reads the tree yet, and the tests and the fuzz target do"
+            reason = "no command calls it yet, and the tests and the fuzz target do"
         )
     )]
     pub(crate) fn text(&self) -> String {

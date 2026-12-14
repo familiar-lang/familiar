@@ -4,11 +4,10 @@ use std::path::Path;
 use tempfile::TempDir;
 
 use super::{
-    Source, check_project_file, find, is_linked_source, is_source, list, read, read_at_most,
-    read_file, write,
+    Source, check_project_file, find, is_linked_source, is_source, list, read, read_at_most, write,
 };
 use crate::problems::{Code, Position};
-use crate::tests::{language_line, link_file, link_folder, project};
+use crate::tests::{bytes, language_line, link_file, link_folder, project};
 
 /// A temporary project with each folder in `folders`, and each file in `files` holding the language line.
 fn layout(folders: &[&str], files: &[&str]) -> TempDir {
@@ -571,10 +570,6 @@ fn names(dir: &Path) -> Vec<String> {
         .collect();
     names.sort();
     names
-}
-
-fn bytes(path: &Path) -> Vec<u8> {
-    read_file(path).unwrap()
 }
 
 /// The tool error `write` gives.

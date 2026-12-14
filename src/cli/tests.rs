@@ -3,7 +3,7 @@ use std::io::{self, Write};
 use std::path::Path;
 
 use super::{check, nearest, run};
-use crate::tests::project;
+use crate::tests::{bytes, project};
 
 /// Calls `run` and returns its exit code, stdout and stderr.
 fn call(args: &[OsString], cwd: &Path) -> (u8, String, String) {
@@ -74,6 +74,7 @@ fn a_command_or_option_in_another_case_is_unknown() {
     let dir = project(&[]);
     for (args, message) in [
         (vec!["CHECK"], "unknown command `CHECK`"),
+        (vec!["FMT"], "unknown command `FMT`"),
         (vec!["check", "--JSON"], "unknown option `--JSON`"),
     ] {
         let args: Vec<_> = args.into_iter().map(OsString::from).collect();
@@ -124,6 +125,7 @@ fn an_argument_that_isnt_unicode_is_a_tool_error() {
     for args in [
         vec![not_unicode()],
         vec![OsString::from("check"), not_unicode()],
+        vec![OsString::from("fmt"), not_unicode()],
     ] {
         let (code, out, err) = call(&args, dir.path());
         assert_eq!((code, out.as_str()), (2, ""));
@@ -167,4 +169,29 @@ fn a_tool_error_escapes_control_characters() {
     assert_eq!(code, 2);
     assert!(err.contains(r"a\u{1b}b"));
     assert!(!err.contains('\u{1b}'));
+}
+
+#[test]
+fn fmt_stops_when_a_wrote_line_cant_be_printed() {
+    let text = b"// Says hello.  \n";
+    for closed in [true, false] {
+        let dir = project(&[("a.fam", text), ("b.fam", text)]);
+        let args = [OsString::from("fmt")];
+        let mut err = Vec::new();
+        let code = if closed {
+            run(&args, dir.path(), &mut Closed, &mut err)
+        } else {
+            run(&args, dir.path(), &mut Unflushed, &mut err)
+        };
+        assert_eq!(
+            (code, String::from_utf8(err).unwrap().as_str()),
+            (
+                2,
+                "fam: can't write to stdout. Check that it is open, then run `fam` again.\n"
+            ),
+            "closed: {closed}"
+        );
+        assert_eq!(bytes(&dir.path().join("a.fam")), b"// Says hello.\n");
+        assert_eq!(bytes(&dir.path().join("b.fam")), text);
+    }
 }

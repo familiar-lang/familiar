@@ -268,9 +268,14 @@ impl Report {
         escaped
     }
 
+    /// Whether there are no problems.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.problems.is_empty()
+    }
+
     /// 0 when there are no problems, and 1 when there are any.
     pub(crate) fn exit_code(&self) -> u8 {
-        u8::from(!self.problems.is_empty())
+        u8::from(!self.is_empty())
     }
 }
 
@@ -309,7 +314,7 @@ impl fmt::Display for ToolError {
 }
 
 /// Writes every control character but tab as `\u{...}`.
-fn escape(text: &str) -> String {
+pub(crate) fn escape(text: &str) -> String {
     let mut escaped = String::with_capacity(text.len());
     for c in text.chars() {
         if c.is_control() && c != '\t' {

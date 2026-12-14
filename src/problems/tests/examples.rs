@@ -183,11 +183,11 @@ fn each_example_keeps_the_formatters_properties() {
             let Some(build) = kind.of(code) else { continue };
             let dir = build();
             for source in crate::project::read(dir.path()).unwrap().sources {
-                let parses = properties::check(&source.text);
+                let parses = properties::check(source.text());
                 assert!(
                     parses || kind == Kind::Example,
                     "{code}'s corrected example has a problem from parsing in {}",
-                    source.path
+                    source.path()
                 );
             }
         }

@@ -1,0 +1,5 @@
+---
+source: tests/fam/cli.rs
+expression: run.stderr
+---
+fam: `fmt` takes no options, but got `--check`. Run `fam fmt` alone.

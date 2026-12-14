@@ -1,4 +1,4 @@
-use crate::common::{fam, project};
+use crate::common::{bytes, fam, project};
 
 #[test]
 fn check_in_a_project_folder_prints_no_problems_and_exits_0() {
@@ -59,11 +59,15 @@ fn unknown_command_exits_2_and_names_the_nearest() {
 #[test]
 fn unknown_command_names_the_nearest_however_far() {
     let dir = project(&[]);
-    for word in ["frobnicate", "fmt", "build"] {
+    for (word, nearest) in [("frobnicate", "fmt"), ("build", "check")] {
         let run = fam(dir.path(), &[word]);
         assert_eq!((run.code, run.stdout.as_str()), (2, ""));
         assert!(run.stderr.contains(&format!("`{word}`")));
-        assert!(run.stderr.contains("`check`"));
+        assert!(
+            run.stderr.contains(&format!("Did you mean `{nearest}`?")),
+            "{word}: {}",
+            run.stderr
+        );
     }
 }
 
@@ -182,4 +186,54 @@ fn the_first_wrong_argument_after_an_option_is_the_error() {
         "{}",
         run.stderr
     );
+}
+
+#[test]
+fn fmt_takes_no_options_and_no_arguments() {
+    let text = b"// Says hello.  \n";
+    let dir = project(&[("hello.fam", text)]);
+    let hello = dir.path().join("hello.fam");
+
+    let run = fam(dir.path(), &["fmt", "--check"]);
+    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+    insta::assert_snapshot!("fmt_takes_no_options", run.stderr);
+    let run = fam(dir.path(), &["fmt", "hello.fam"]);
+    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+    insta::assert_snapshot!("fmt_takes_no_arguments", run.stderr);
+    for (args, message) in [
+        (
+            ["fmt", "-", "hello.fam"],
+            "fam: `fmt` takes no options, but got `-`. Run `fam fmt` alone.\n",
+        ),
+        (
+            ["fmt", ".", "--check"],
+            "fam: `fmt` takes no arguments, but got `.`. Run `fam fmt` alone.\n",
+        ),
+    ] {
+        let run = fam(dir.path(), &args);
+        assert_eq!(
+            (run.code, run.stdout.as_str(), run.stderr.as_str()),
+            (2, "", message)
+        );
+    }
+    assert_eq!(bytes(&hello), text);
+
+    let outside = tempfile::tempdir().unwrap();
+    let run = fam(outside.path(), &["fmt", "--check"]);
+    assert_eq!(
+        (run.code, run.stdout.as_str(), run.stderr.as_str()),
+        (
+            2,
+            "",
+            "fam: `fmt` takes no options, but got `--check`. Run `fam fmt` alone.\n"
+        )
+    );
+}
+
+#[test]
+fn fmt_outside_a_project_names_fam_fmt() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = fam(dir.path(), &["fmt"]);
+    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+    insta::assert_snapshot!("fmt_outside_a_project", run.stderr);
 }

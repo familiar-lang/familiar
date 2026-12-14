@@ -1,9 +1,9 @@
 use std::ffi::{OsStr, OsString};
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use crate::problems::{Report, ToolError};
-use crate::{project, syntax};
+use crate::problems::{Report, ToolError, escape};
+use crate::{fmt, project, syntax};
 
 #[cfg(test)]
 mod tests;
@@ -11,10 +11,11 @@ mod tests;
 #[derive(Clone, Copy)]
 enum Command {
     Check,
+    Fmt,
 }
 
 /// Every command, in the order messages name them.
-const COMMANDS: [(&str, Command); 1] = [("check", Command::Check)];
+const COMMANDS: [(&str, Command); 2] = [("check", Command::Check), ("fmt", Command::Fmt)];
 
 #[derive(Clone, Copy)]
 enum CheckOption {
@@ -65,7 +66,7 @@ fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
         )));
     };
     let word = unicode(first)?;
-    if word.starts_with('-') {
+    if is_option(word) {
         return Err(ToolError::new(format!(
             "`fam` takes no options, but got `{word}`. Run `fam` with a command: {}.",
             command_list()
@@ -78,6 +79,7 @@ fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
     })?;
     match command {
         Command::Check => run_check(rest, cwd, out),
+        Command::Fmt => run_fmt(rest, cwd, out),
     }
 }
 
@@ -85,10 +87,8 @@ fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, T
     let mut json = false;
     for arg in args {
         let word = unicode(arg)?;
-        if !word.starts_with('-') {
-            return Err(ToolError::new(format!(
-                "`check` takes no arguments, but got `{word}`. Run `fam check` alone."
-            )));
+        if !is_option(word) {
+            return Err(takes_no("check", word));
         }
         let option = lookup(word, &CHECK_OPTIONS).map_err(|nearest| {
             ToolError::new(format!(
@@ -99,19 +99,78 @@ fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, T
             CheckOption::Json => json = true,
         }
     }
-    let Some(root) = project::find(cwd)? else {
-        return Err(ToolError::new(
-            "no `fam.project` in this folder or any above it. A project is the folder that holds `fam.project`. Run `fam check` inside one.",
-        ));
-    };
+    let root = find(cwd, "check")?;
     let report = check(&root)?;
-    let output = if json { report.json() } else { report.text() };
-    out.write_all(output.as_bytes())
+    print(out, &if json { report.json() } else { report.text() })?;
+    Ok(report.exit_code())
+}
+
+fn run_fmt(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, ToolError> {
+    if let Some(arg) = args.first() {
+        return Err(takes_no("fmt", unicode(arg)?));
+    }
+    let root = find(cwd, "fmt")?;
+    let project::Project {
+        mut sources,
+        mut problems,
+    } = project::read(&root)?;
+    // As text, not as paths, so the files are written in the order their problems print.
+    sources.sort_by(|a, b| a.path().cmp(b.path()));
+    let mut wrote = false;
+    for source in &sources {
+        let parse = syntax::parse(source.path(), source.text());
+        if let Some(text) = fmt::format(&parse)
+            && text != source.text()
+        {
+            project::write(&root, source, &text)?;
+            print(out, &format!("wrote {}\n", escape(source.path())))?;
+            wrote = true;
+        }
+        problems.extend(parse.problems);
+    }
+    let report = Report::new(problems);
+    match (wrote, report.is_empty()) {
+        (false, true) => print(out, "nothing to write\n")?,
+        (false, false) => print(out, &report.text())?,
+        (true, false) => print(out, &format!("\n{}", report.text()))?,
+        (true, true) => {}
+    }
+    Ok(report.exit_code())
+}
+
+/// Whether `word` is an option: a word that starts with `-`, `-` alone included.
+fn is_option(word: &str) -> bool {
+    word.starts_with('-')
+}
+
+/// The tool error for `word`, an option or an argument given to `command`, which takes none of that kind.
+fn takes_no(command: &str, word: &str) -> ToolError {
+    let what = if is_option(word) {
+        "options"
+    } else {
+        "arguments"
+    };
+    ToolError::new(format!(
+        "`{command}` takes no {what}, but got `{word}`. Run `fam {command}` alone."
+    ))
+}
+
+/// The project folder at or above `cwd`. `command` is the command the message says to run inside one.
+fn find(cwd: &Path, command: &str) -> Result<PathBuf, ToolError> {
+    project::find(cwd)?.ok_or_else(|| {
+        ToolError::new(format!(
+            "no `fam.project` in this folder or any above it. A project is the folder that holds `fam.project`. Run `fam {command}` inside one."
+        ))
+    })
+}
+
+/// Writes `text` to stdout, `out`, and flushes it.
+fn print(out: &mut dyn Write, text: &str) -> Result<(), ToolError> {
+    out.write_all(text.as_bytes())
         .and_then(|()| out.flush())
         .map_err(|_| {
             ToolError::new("can't write to stdout. Check that it is open, then run `fam` again.")
-        })?;
-    Ok(report.exit_code())
+        })
 }
 
 /// Checks the project whose folder is `root`.
@@ -119,7 +178,7 @@ pub(crate) fn check(root: &Path) -> Result<Report, ToolError> {
     let project = project::read(root)?;
     let mut problems = project.problems;
     for source in &project.sources {
-        problems.extend(syntax::parse(&source.path, &source.text).problems);
+        problems.extend(syntax::parse(source.path(), source.text()).problems);
     }
     Ok(Report::new(problems))
 }

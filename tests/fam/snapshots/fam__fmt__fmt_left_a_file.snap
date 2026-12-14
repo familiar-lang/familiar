@@ -1,0 +1,13 @@
+---
+source: tests/fam/fmt.rs
+expression: run.stdout
+---
+wrote c.fam
+
+FAM0005  syntax problem                        a.fam:2
+         Expected `)`, found `->`.
+
+FAM0004  not a declaration                     b.fam:1
+         A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
+
+2 problems
