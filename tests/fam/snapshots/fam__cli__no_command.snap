@@ -2,4 +2,4 @@
 source: tests/fam/cli.rs
 expression: run.stderr
 ---
-fam: no command given. Run `fam` with a command: `check`.
+fam: no command given. Run `fam` with a command: `check`, `fmt`.

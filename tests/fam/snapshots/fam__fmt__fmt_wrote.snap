@@ -1,0 +1,7 @@
+---
+source: tests/fam/fmt.rs
+expression: run.stdout
+---
+wrote a-b.fam
+wrote a/x.fam
+wrote b.fam

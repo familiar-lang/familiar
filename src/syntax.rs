@@ -76,13 +76,6 @@ fn continues_name(c: char) -> bool {
 
 /// A source's syntax tree and its problems.
 pub(crate) struct Parse {
-    #[cfg_attr(
-        not(any(test, fuzzing)),
-        expect(
-            dead_code,
-            reason = "no command reads the tree yet, and the tests and the fuzz targets do"
-        )
-    )]
     pub(crate) tree: Tree,
     pub(crate) problems: Vec<Problem>,
 }

@@ -2,4 +2,4 @@
 source: tests/fam/cli.rs
 expression: run.stderr
 ---
-fam: `fam` takes no options, but got `--help`. Run `fam` with a command: `check`.
+fam: `fam` takes no options, but got `--help`. Run `fam` with a command: `check`, `fmt`.

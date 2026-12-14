@@ -33,10 +33,22 @@ pub(crate) struct Project {
     pub(crate) problems: Vec<Problem>,
 }
 
-/// A source's path, relative to the project folder with `/`, and its text.
+/// A source's path, relative to the project folder with `/`, and its text. Only `read` builds one, which `write` relies on.
 pub(crate) struct Source {
-    pub(crate) path: String,
-    pub(crate) text: String,
+    path: String,
+    text: String,
+}
+
+impl Source {
+    /// The path, relative to the project folder with `/`.
+    pub(crate) fn path(&self) -> &str {
+        &self.path
+    }
+
+    /// The whole text, as read.
+    pub(crate) fn text(&self) -> &str {
+        &self.text
+    }
 }
 
 /// Reads `fam.project` in `root`, the project folder, then every source below it.
@@ -290,10 +302,6 @@ const NEW_NAMES: u32 = 10;
 
 /// Replaces `source`, in the project at `root`, with `text` through a new file renamed over it, or leaves it as it was.
 /// `source` is one that `read(root)` gave, so its path stays inside the project.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "no command calls it yet, and the tests do")
-)]
 pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), ToolError> {
     let shown = &source.path;
     let cant_write = || {
