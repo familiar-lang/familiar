@@ -197,22 +197,28 @@ fn large() -> String {
     "// Says hello.\r\n".repeat(400)
 }
 
-/// Runs the bash in `first`, then `fam fmt` in `dir` with a file size limit of one 1024-byte block, with each of `env` set.
+/// Runs `fam fmt` in `dir` with a file size limit of one 1024-byte block, so the write passes the limit.
+/// With `ignore_the_signal` the signal is ignored and the write fails, so `fam` goes on; without it the signal ends the run.
 /// It gives how the run ended and its stderr, and checks that stdout is empty, since the one write fails or is cut off.
 /// A run that a signal ends has no exit code, so the runner in `common` can't report it.
 #[cfg(unix)]
 fn fmt_under_a_size_limit(
     dir: &Path,
-    first: &str,
-    env: &[(&str, &str)],
+    ignore_the_signal: bool,
 ) -> (std::process::ExitStatus, String) {
-    let script = format!(r#"{first}ulimit -c 0; ulimit -f 1; exec "$0" fmt"#);
-    let output = std::process::Command::new("bash")
-        .args(["-c", &script, env!("CARGO_BIN_EXE_fam")])
-        .envs(env.iter().copied())
-        .current_dir(dir)
-        .output()
-        .unwrap();
+    let trap = if ignore_the_signal {
+        r#"trap "" XFSZ; "#
+    } else {
+        ""
+    };
+    let script = format!(r#"{trap}ulimit -c 0; ulimit -f 1; exec "$0" fmt"#);
+    let mut command = std::process::Command::new("bash");
+    command.args(["-c", &script, env!("CARGO_BIN_EXE_fam")]);
+    if ignore_the_signal {
+        // A build for coverage can't write its profile past the limit either, and says so on stderr. A killed run writes none.
+        command.env("LLVM_PROFILE_FILE", "/dev/null");
+    }
+    let output = command.current_dir(dir).output().unwrap();
     assert_eq!(String::from_utf8(output.stdout).unwrap(), "", "stdout");
     (output.status, String::from_utf8(output.stderr).unwrap())
 }
@@ -228,9 +234,10 @@ fn a_killed_fmt_leaves_the_old_file_whole() {
     let dir = project(&[("x.fam", old.as_bytes())]);
     let file = dir.path().join("x.fam");
     std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o640)).unwrap();
-    let (status, _) = fmt_under_a_size_limit(dir.path(), "", &[]);
+    let (status, stderr) = fmt_under_a_size_limit(dir.path(), false);
     // A system that hands cores to a program reports one whatever `ulimit -c` says, so only the signal is asserted.
     assert_eq!(status.signal(), Some(SIGXFSZ), "{status:?}");
+    assert_eq!(stderr, "", "stderr");
     assert_eq!(bytes(&file), old.as_bytes());
     let left: Vec<_> = names(dir.path())
         .into_iter()
@@ -260,9 +267,7 @@ fn a_killed_fmt_leaves_the_old_file_whole() {
 fn a_failed_write_leaves_no_temporary_file() {
     let old = large();
     let dir = project(&[("x.fam", old.as_bytes())]);
-    // Under the size limit a build for coverage can't write its profile either, and says so on stderr.
-    let env = [("LLVM_PROFILE_FILE", "/dev/null")];
-    let (status, stderr) = fmt_under_a_size_limit(dir.path(), r#"trap "" XFSZ; "#, &env);
+    let (status, stderr) = fmt_under_a_size_limit(dir.path(), true);
     assert_eq!(
         (status.code(), stderr.as_str()),
         (

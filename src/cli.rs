@@ -110,12 +110,14 @@ fn run_fmt(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, Too
         return Err(takes_no("fmt", unicode(arg)?));
     }
     let root = find(cwd, "fmt")?;
-    let mut project = project::read(&root)?;
+    let project::Project {
+        mut sources,
+        mut problems,
+    } = project::read(&root)?;
     // As text, not as paths, so the files are written in the order their problems print.
-    project.sources.sort_by(|a, b| a.path().cmp(b.path()));
-    let mut problems = project.problems;
+    sources.sort_by(|a, b| a.path().cmp(b.path()));
     let mut wrote = false;
-    for source in &project.sources {
+    for source in &sources {
         let parse = syntax::parse(source.path(), source.text());
         if let Some(text) = fmt::format(&parse)
             && text != source.text()
