@@ -53,12 +53,12 @@ Docs name roles, not models, since models change fast. `../.workbench/familiar/m
 
 A PR and a stage's task plan are reviewed in the same two steps:
 
-1. Early rounds. The fresh reviewer and the cross-provider reviewer each read the same diff or plan. When one asks for changes and a round is left, both read the changed work against the first round's findings. Through stage 1.08 there are up to two early rounds, since the early code is the pattern for the rest. Later stages get one.
+1. Early rounds. In the first round only the fresh reviewer reads the diff or plan. When it asks for changes and a round is left, the second round has two reads: the fresh reviewer reads the changed work against the first round's findings, and the cross-provider reviewer reads the whole of it cold. Through stage 1.08 there are up to two early rounds, since the early code is the pattern for the rest. Later stages get one.
 2. The last read. The lead reviewer and the cross-provider reviewer read the finished work cold, each as a new agent. The lead reviewer must approve before a PR lands or a plan's issues open. When a PR changes code, both also answer: is this the code every later PR should copy?
 
-A PR that changes only a check that the gate or CI runs, and the docs that describe it, gets one early round and no last read. A PR that only updates dependency versions gets no review: see "Commits and PRs". Every other PR gets both steps, and so does any PR that changes product code, test code, the spec or this page. For a change to the spec, the lead reviewer also does the security read of `dev/security-read.md`.
+A PR that changes only a check that the gate or CI runs, and the docs that describe it, gets one early round, read by both the fresh and the cross-provider reviewer, and no last read. A PR that only updates dependency versions gets no review: see "Commits and PRs". Every other PR gets both steps, and so does any PR that changes product code, test code, the spec or this page. For a change to the spec, the lead reviewer also does the security read of `dev/security-read.md`.
 
-Keep each prompt in `stages/<stage>/reviews/`. Give reviewers the spec sections. For a PR, add the issue and the diff. For a plan, add the stage's section and rows. Never give them the author's reasoning. For the last read, leave out the earlier reviews too. A PR outside a stage's issues counts as part of the stage being built.
+Keep each prompt in `stages/<stage>/reviews/`. Give reviewers the spec sections. For a PR, add the issue and the diff. For a plan, add the stage's section and rows. Never give them the author's reasoning. For the last read, and for the cross-provider reviewer in the second round, leave out the earlier reviews too. A PR outside a stage's issues counts as part of the stage being built.
 
 A PR's prompt also lists what in the range bears on a check. Each reviewer says whether each is justified, and looks in the diff for any the list missed.
 
@@ -97,7 +97,7 @@ These are the review steps for each task. A skill's own per-task reviews don't r
 
 ```text
 - Dispatch: task 3 writer, <model>. Why: the brief names every interface.
-- Task 3: fresh reviewer <model> APPROVE, cross-provider <model> CHANGES REQUIRED (2 Important). Early round 1 of 2.
+- Task 3: fresh reviewer <model> APPROVE, cross-provider <model> CHANGES REQUIRED (2 Important). Early round 2 of 2.
 - Ruling: problem codes are four digits. Reason: the design fixes FAM0031. If wrong: a rename across goldens, hours.
 - Correction: the maintainer asked for <what>. Changed: <what>.
 Next: task 4 on branch 14-unknown-command-names-nearest.
