@@ -14,7 +14,7 @@ Familiar's own words, from `dev/design.md`, which owns their full meaning. Use t
 | link | A symbolic link or junction. `fam` never follows one | symlink |
 | lint | A problem about legal code that is likely a mistake. It fails `check` but lets `test` and `dev` run | warning |
 | habit | A form brought from another language, reported with the Familiar form and a fix | anti-pattern |
-| safe fix | A fix `fam check --fix` applies, because calling code sees no change and a full `fam test` needs nothing new | auto-fix |
+| safe fix | A fix `fam check --fix` applies, because calling code sees no change, a full `fam test` needs nothing new and it adds no problem there | auto-fix |
 | problem details | The RFC 9457 body the runtime sends a client. Unrelated to a problem | error response |
 | failure | An expected outcome that isn't success, which calling code handles | error, exception |
 | fault | A bug or a broken limit. It ends the request with a 500 | crash, panic, exception |
