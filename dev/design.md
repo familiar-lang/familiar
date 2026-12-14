@@ -47,7 +47,7 @@ Marks such as "In Data," and "With Jobs," and lines such as "Ships with Data." n
 - A **caller refusal** is a refusal that needs its own test: a `fail Forbidden`, a `fail` whose guard reads `caller`, or that a check reading `caller` reaches, and whose failure answers 403 or 404, a `fail` in a caller function, or the scope a route names. Each **check of the caller** that reaches one must make a difference in a test it answered (see Caller refusal tests).
 - A **scope** is what a route, or in Data a tool, needs from a way in that gives scopes, named with `scope`, as in `scope BookingsWrite` (see Scopes in Who is calling).
 - **Trailing words** come after a route's expression, such as `status 201` or `scope BookingsWrite`, or after an operation's failures and before its `ensures`, such as `cached` (see Routes and Outgoing calls).
-- A **safe fix** is one that `fam check --fix` applies. A fix that changes what calling code sees, such as one to a `fails` list, or what a full `fam test` needs, isn't safe (see Checking).
+- A **safe fix** is one that `fam check --fix` applies. A fix that changes what calling code sees, such as one to a `fails` list, changes what a full `fam test` needs, or adds a problem, isn't safe (see Checking).
 - A **lint** problem flags code that is legal but likely a mistake, such as an unused local or a `GET` route that writes. Like every problem it fails `check`, but it lets `test` and `dev` run (see Checking).
 - **Facts** describe every declaration and what it depends on. `fam check` writes them to `build/facts.json`, for agents and outside checkers, and `fam facts` computes them to print (see Facts).
 - A **deployment value** differs between deployments, such as a credential or a database address. The operator sets it, and it never reaches Familiar code (see Deployment values).
@@ -3043,7 +3043,7 @@ Agents and CI run `fam` on repositories they didn't write, so it treats every pr
     - a `Model` or `Embedder` call's `Invalid`, or one from converting what it gave, that can reach a route's or tool's answer
     - an MCP tool whose `with` type or result isn't a `data`, two tools with one name in a block, an `mcp` block's `path` that is reserved or a route's, and a tool test with no `with` on a tool that has one, or with `with` on a tool that has none
     - `dot` or `cosine` on refined lists whose literal lengths differ
-- A problem has a stable code, a location, a title, a reason and any fixes. A fix has a title, text edits, and whether it is safe. A fix's text is formatted as `fam fmt` would write it, and a format problem shows the formatted text. Formatting and making `uses` exact are safe. A fix to `fails` is not, because calling code sees it, and neither is one that changes what a full `fam test` needs. A fix is safe only where it adds no problem, so one can be safe in one place and not in another.
+- A problem has a stable code, a location, a title, a reason and any fixes. A fix has a title, text edits, and whether it is safe. A fix's text is formatted as `fam fmt` would write it, and a format problem shows the formatted text. Formatting and making `uses` exact are safe. A fix to `fails` is not, because calling code sees it, and neither is one that changes what a full `fam test` needs. A fix is safe only where it adds no problem anywhere in the project, so one can be safe in one place and not in another. A problem in what the fix writes, such as a name that clashes, a dropped result, a failure left unhandled or a word not allowed there, is added. One the code already had, which the fix only brings into view, such as a format problem once a syntax problem is gone, isn't. Two fixes that would clash in one pass, such as two renames to one name, aren't safe.
 - With `--json`, a problem gives its fields once, without the text rendered for people.
 - After a syntax problem, parsing recovers inside the body where it can. A line that starts with a declaration keyword, after `private` or `export` if either is there, and then a name or a string always starts a new declaration, even inside a broken one. Problems that follow from an earlier problem aren't reported.
 - Lint covers:
@@ -3530,7 +3530,7 @@ These are goals, not gates on a `fam` release. Results are kept in the repo. A s
 
 ### Verification
 
-- Each problem code has an example that triggers only it, and a corrected one that triggers nothing. Each fix, applied to its problem's example, clears that problem, adds none and writes what `fam fmt` would.
+- Each problem code has an example that triggers only it, and a corrected one that triggers nothing. Each fix, applied to its problem's example, clears that problem, adds none and writes what `fam fmt` would. A fix that is safe only in some places also has an example where it would add a problem, and there it isn't offered as safe.
 - `fam check --fix` ends within its passes on every example, and running it twice equals running it once.
 - Changing whitespace between tokens, outside strings and comments, where a space isn't needed to separate them, changes neither the program nor its formatted text. Line breaks and blank lines are not part of this check.
 - Formatting twice equals formatting once, and doesn't change the program.
