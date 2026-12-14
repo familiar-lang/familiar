@@ -56,7 +56,7 @@ A PR and a stage's task plan are reviewed in the same two steps:
 1. Early rounds. The fresh reviewer and the cross-provider reviewer each read the same diff or plan. When one asks for changes and a round is left, both read the changed work against the first round's findings. Through stage 1.08 there are up to two early rounds, since the early code is the pattern for the rest. Later stages get one.
 2. The last read. The lead reviewer and the cross-provider reviewer read the finished work cold, each as a new agent. The lead reviewer must approve before a PR lands or a plan's issues open. When a PR changes code, both also answer: is this the code every later PR should copy?
 
-A PR that changes only dependencies, or only a check that the gate or CI runs and the docs that describe it, gets one early round and no last read. Every other PR gets both steps, and so does any PR that changes product code, test code, the spec or this page. For a change to the spec, the lead reviewer also does the security read of `dev/security-read.md`.
+A PR that changes only a check that the gate or CI runs, and the docs that describe it, gets one early round and no last read. A PR that only updates dependency versions gets no review: see "Commits and PRs". Every other PR gets both steps, and so does any PR that changes product code, test code, the spec or this page. For a change to the spec, the lead reviewer also does the security read of `dev/security-read.md`.
 
 Keep each prompt in `stages/<stage>/reviews/`. Give reviewers the spec sections. For a PR, add the issue and the diff. For a plan, add the stage's section and rows. Never give them the author's reasoning. For the last read, leave out the earlier reviews too. A PR outside a stage's issues counts as part of the stage being built.
 
@@ -111,6 +111,7 @@ Next: task 4 on branch 14-unknown-command-names-nearest.
 - Land with `bash scripts/ship.sh <pr>`, never a raw `gh pr merge`. Its header says what it checks and what it refuses.
 - `main` takes changes only through a PR. Nobody bypasses that, people included.
 - A dependency PR needs no issue. Its body is rewritten from the template.
+- Dependabot opens one PR per ecosystem each month. A session that finds one open reads the release notes and the lock diff, and lands it through `ship.sh` once CI passes. An update that needs a code change, or brings in a crate that owns a layer, is parked for the maintainer instead. CodeQL skips a push made by Dependabot, so push an empty commit to the branch first.
 - Parallel work goes in a git worktree beside the repo.
 - No version bumps and no tags before the first release, `fam 0.1.0`. A stage's build is a commit.
 
