@@ -329,7 +329,7 @@ pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), Tool
     write_new(&path, shown, &kept, text)
 }
 
-/// Replaces the source at `path`, shown as `shown`, with `text` through a new file that gets `kept`'s group and mode, or leaves it as it was.
+/// Replaces the source at `path`, which `write` has checked, with `text` through a new file made like `kept`, or leaves it as it was. `shown` names the source in a tool error.
 fn write_new(path: &Path, shown: &str, kept: &Metadata, text: &str) -> Result<(), ToolError> {
     let Some((new, file)) = make_new(path).map_err(|_| cant_write(shown))? else {
         let folder = shown.rsplit_once('/').map_or("", |(folder, _)| folder);
@@ -374,7 +374,7 @@ fn is_link(path: &Path) -> io::Result<bool> {
     Ok(std::fs::symlink_metadata(path)?.file_type().is_symlink())
 }
 
-/// The metadata of the source at `path`, which holds its group and mode, and its bytes as `read_at_most` gives them. It opens the source for reading and writing, so the system says whether it may be written, and closes it on return.
+/// The metadata of the source at `path`, which holds its mode and on Unix its group, and its bytes as `read_at_most` gives them. It opens the source for reading and writing, so the system says whether it may be written, and closes it on return.
 /// Anything but a file is an error, since a fifo opened this way would never end a read.
 #[expect(
     clippy::disallowed_methods,
