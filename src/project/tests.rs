@@ -676,21 +676,34 @@ fn write_keeps_the_sources_group() {
     assert_eq!(mode(&file), 0o750);
 }
 
+/// The system takes the set-user-ID bit from a file that is given a group, and an empty text clears nothing, so the bit lasts only when the group came first.
+#[cfg(unix)]
+#[test]
+fn the_new_file_gets_its_group_before_its_mode() {
+    let dir = project(&[("x.fam", OLD)]);
+    let file = dir.path().join("x.fam");
+    set_mode(&file, 0o4755);
+    let source = source_at(dir.path(), "x.fam");
+    write(dir.path(), &source, "").unwrap();
+    assert_eq!(mode(&file), 0o4755);
+}
+
 #[cfg(unix)]
 #[test]
 fn a_group_the_system_refuses_is_a_tool_error() {
-    let scratch = tempfile::tempfile().unwrap();
-    assert!(
-        std::os::unix::fs::fchown(&scratch, None, Some(0)).is_err(),
-        "the tests that give a group the user isn't in can't run as root or in group 0"
-    );
-    let dir = project(&[("sub/x.fam", OLD)]);
-    let sub = dir.path().join("sub");
+    use std::os::unix::fs::MetadataExt;
     #[expect(
         clippy::disallowed_methods,
         reason = "the test takes the metadata of a file in group 0"
     )]
     let in_group_0 = std::fs::metadata("/etc/passwd").unwrap();
+    let scratch = tempfile::tempfile().unwrap();
+    assert!(
+        std::os::unix::fs::fchown(&scratch, None, Some(in_group_0.gid())).is_err(),
+        "the tests that give a group the user isn't in can't run as root or in group 0"
+    );
+    let dir = project(&[("sub/x.fam", OLD)]);
+    let sub = dir.path().join("sub");
     let error = super::write_new(&sub.join("x.fam"), "sub/x.fam", &in_group_0, NEW)
         .err()
         .map(|error| error.to_string());

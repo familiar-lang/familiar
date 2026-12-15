@@ -58,7 +58,7 @@ bash scripts/gate.sh
 
 The first builds `fam`. The second runs every check that runs locally. On Windows, run it in Git Bash.
 
-Some tests need a certain kind of user. Checks in `dev/testing.md` says which.
+Some tests need a certain setup. "Checks" in `dev/testing.md` says which.
 
 ## License
 
