@@ -1,0 +1,8 @@
+---
+source: tests/fam/check.rs
+expression: run.stdout
+---
+FAM0007  file too large                        big.fam
+         `fam` reads a file of at most 4 MiB.
+
+1 problem

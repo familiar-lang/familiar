@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::common::{Run, UNFORMATTED, codes, fam, link_file, link_folder, project};
+use crate::common::{FILE_LIMIT, Run, UNFORMATTED, codes, fam, link_file, link_folder, project};
 
 #[test]
 fn a_bad_project_file_prints_its_problem_and_exits_1() {
@@ -51,6 +51,14 @@ fn a_source_that_isnt_in_the_one_format_prints_its_problem_and_exits_1() {
     let run = fam(dir.path(), &["check"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
     insta::assert_snapshot!("check_format_problem", run.stdout);
+}
+
+#[test]
+fn a_file_too_large_prints_its_problem_and_exits_1() {
+    let dir = project(&[("big.fam", &vec![b'\n'; FILE_LIMIT + 1])]);
+    let run = fam(dir.path(), &["check"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    insta::assert_snapshot!("check_file_too_large", run.stdout);
 }
 
 #[test]

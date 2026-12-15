@@ -40,6 +40,7 @@ pub(crate) enum Code {
     NotADeclaration = 4,
     Syntax = 5,
     Format = 6,
+    TooLarge = 7,
     #[cfg_attr(
         not(test),
         expect(
@@ -60,6 +61,7 @@ impl Code {
             Code::NotADeclaration => "not a declaration",
             Code::Syntax => "syntax problem",
             Code::Format => "format problem",
+            Code::TooLarge => "file too large",
             Code::UnhandledFailure => "unhandled failure",
         }
     }

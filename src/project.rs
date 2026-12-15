@@ -13,6 +13,9 @@ pub(crate) const LANGUAGE_VERSION: &str = "0.1";
 
 const PROJECT_FILE: &str = "fam.project";
 
+/// The size of the largest file `fam` reads, in MiB.
+const FILE_LIMIT_MIB: u64 = 4;
+
 /// The nearest folder at or above `start`, the folder `fam` runs in, that holds `fam.project`, or `None` up to the root.
 /// Fails when `start` can't be listed. A folder above it that can't be listed holds no `fam.project`.
 pub(crate) fn find(start: &Path) -> Result<Option<PathBuf>, ToolError> {
@@ -27,7 +30,7 @@ pub(crate) fn find(start: &Path) -> Result<Option<PathBuf>, ToolError> {
         .map(Path::to_path_buf))
 }
 
-/// What reading a project found: each source that is UTF-8, in walk order, and the problems.
+/// What reading a project found: each source that is UTF-8 and at most `FILE_LIMIT_MIB` MiB, in walk order, and the problems.
 pub(crate) struct Project {
     pub(crate) sources: Vec<Source>,
     pub(crate) problems: Vec<Problem>,
@@ -63,7 +66,10 @@ pub(crate) fn read(root: &Path) -> Result<Project, ToolError> {
     let problems = match kind {
         Some(kind) if kind.is_symlink() => vec![linked_source(PROJECT_FILE)],
         Some(kind) if kind.is_file() => {
-            check_project_file(&read_file(&root.join(PROJECT_FILE)).map_err(|_| unreadable())?)
+            match read_file(&root.join(PROJECT_FILE)).map_err(|_| unreadable())? {
+                Some(bytes) => check_project_file(&bytes),
+                None => vec![too_large(PROJECT_FILE)],
+            }
         }
         _ => return Err(unreadable()),
     };
@@ -152,8 +158,12 @@ fn take(
             });
         } else if kind.is_file() && is_source(&name) {
             let relative = folder.child(&name)?;
-            let bytes = read_file(&folder.path.join(&name))
-                .map_err(|_| cant("read", &format!("`{relative}`")))?;
+            let Some(bytes) = read_file(&folder.path.join(&name))
+                .map_err(|_| cant("read", &format!("`{relative}`")))?
+            else {
+                project.problems.push(too_large(&relative));
+                continue;
+            };
             match decode(&relative, &bytes) {
                 Ok(text) => project.sources.push(Source {
                     path: relative,
@@ -183,6 +193,14 @@ fn linked_source(path: &str) -> Problem {
         Code::LinkedSource,
         Location::file(path),
         "`fam` never follows a link. Put the file or folder itself here.",
+    )
+}
+
+fn too_large(path: &str) -> Problem {
+    Problem::new(
+        Code::TooLarge,
+        Location::file(path),
+        format!("`fam` reads a file of at most {FILE_LIMIT_MIB} MiB."),
     )
 }
 
@@ -290,12 +308,13 @@ fn cant(verb: &str, what: &str) -> ToolError {
     ))
 }
 
+/// The bytes of the file at `path`, or `None` when it is over `FILE_LIMIT_MIB` MiB, found by reading and never by asking its size.
 #[expect(
     clippy::disallowed_methods,
     reason = "the one place that reads a file the listing found"
 )]
-fn read_file(path: &Path) -> io::Result<Vec<u8>> {
-    std::fs::read(path)
+fn read_file(path: &Path) -> io::Result<Option<Vec<u8>>> {
+    read_at_most(File::open(path)?, FILE_LIMIT_MIB * 1024 * 1024)
 }
 
 /// How many names `write` tries for its new file.

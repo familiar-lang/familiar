@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::common::{FORMATTED, UNFORMATTED, bytes, codes, fam, link_file, project};
+use crate::common::{FILE_LIMIT, FORMATTED, UNFORMATTED, bytes, codes, fam, link_file, project};
 
 /// A source with a syntax problem on line 2.
 const BROKEN: &str =
@@ -104,6 +104,19 @@ fn fmt_leaves_a_file_with_a_syntax_problem_and_exits_1() {
     assert_eq!(bytes(&dir.path().join("a.fam")), a.as_bytes());
     assert_eq!(bytes(&dir.path().join("b.fam")), b.as_bytes());
     assert_eq!(bytes(&dir.path().join("c.fam")), FORMATTED.as_bytes());
+}
+
+#[test]
+fn fmt_leaves_a_file_too_large_and_exits_1() {
+    let big = vec![b'\n'; FILE_LIMIT + 1];
+    let dir = project(&[("big.fam", &big), ("hello.fam", UNFORMATTED.as_bytes())]);
+    let run = fam(dir.path(), &["fmt"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    assert!(bytes(&dir.path().join("big.fam")) == big, "big.fam changed");
+    assert_eq!(bytes(&dir.path().join("hello.fam")), FORMATTED.as_bytes());
+    let check = fam(dir.path(), &["check"]);
+    assert_eq!(codes(&check.stdout), ["FAM0007"], "{}", check.stdout);
+    assert_eq!(run.stdout, format!("wrote hello.fam\n\n{}", check.stdout));
 }
 
 #[test]
