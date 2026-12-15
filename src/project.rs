@@ -30,7 +30,7 @@ pub(crate) fn find(start: &Path) -> Result<Option<PathBuf>, ToolError> {
         .map(Path::to_path_buf))
 }
 
-/// What reading a project found: each source that is at most 4 MiB and UTF-8, in walk order, and the problems.
+/// What reading a project found: each source that is UTF-8 and at most `LIMIT_MIB` MiB, in walk order, and the problems.
 pub(crate) struct Project {
     pub(crate) sources: Vec<Source>,
     pub(crate) problems: Vec<Problem>,
@@ -308,7 +308,7 @@ fn cant(verb: &str, what: &str) -> ToolError {
     ))
 }
 
-/// The bytes of the file at `path`, or `None` when it is over the limit, found by reading and never by asking its size.
+/// The bytes of the file at `path`, or `None` when it is over `LIMIT_MIB` MiB, found by reading and never by asking its size.
 #[expect(
     clippy::disallowed_methods,
     reason = "the one place that reads a file the listing found"
