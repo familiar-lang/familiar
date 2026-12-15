@@ -15,12 +15,15 @@ const FORMAT_VERSION: u32 = 1;
 /// The unit a column counts, by LSP's name for it.
 const POSITION_ENCODING: &str = "utf-8";
 
-/// The bytes of a byte order mark at the start of a file.
-const BYTE_ORDER_MARK: &[u8] = b"\xEF\xBB\xBF";
+/// The width of the margin left of a problem's reason and its rows.
+const MARGIN: usize = 9;
+
+/// A byte order mark, which a file may start with.
+pub(crate) const BYTE_ORDER_MARK: &str = "\u{feff}";
 
 /// The offset where a file's text starts, after a leading byte order mark, and the text from there.
 pub(crate) fn after_byte_order_mark(bytes: &[u8]) -> (usize, &[u8]) {
-    match bytes.strip_prefix(BYTE_ORDER_MARK) {
+    match bytes.strip_prefix(BYTE_ORDER_MARK.as_bytes()) {
         Some(text) => (BYTE_ORDER_MARK.len(), text),
         None => (0, bytes),
     }
@@ -36,6 +39,7 @@ pub(crate) enum Code {
     LinkedSource = 3,
     NotADeclaration = 4,
     Syntax = 5,
+    Format = 6,
     #[cfg_attr(
         not(test),
         expect(
@@ -55,6 +59,7 @@ impl Code {
             Code::LinkedSource => "linked source",
             Code::NotADeclaration => "not a declaration",
             Code::Syntax => "syntax problem",
+            Code::Format => "format problem",
             Code::UnhandledFailure => "unhandled failure",
         }
     }
@@ -152,6 +157,14 @@ impl Location {
         }
     }
 
+    /// Column 1 of line `line`, counted from 1, in the file at `path`.
+    pub(crate) fn line(path: &str, line: usize) -> Self {
+        Self {
+            path: path.to_owned(),
+            position: Some(Position { line, column: 1 }),
+        }
+    }
+
     /// The byte at `offset` in the file at `path`, whose line starts are `lines`.
     pub(crate) fn at(path: &str, lines: &LineStarts, offset: usize) -> Self {
         Self {
@@ -184,6 +197,11 @@ pub(crate) struct Problem {
     location: Location,
     /// Why this is a problem.
     reason: String,
+    /// For a format problem, the line as `fam fmt` would write it, without its line break or byte order mark. Empty when it would write a blank line there or none. It is project text and may hold control characters.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    // An `Option` alone lets the schema allow null, which `fam` never writes, so the type is given: a string that isn't required.
+    #[cfg_attr(test, schemars(extend("sourceText" = true, "type" = "string")))]
+    formatted: Option<String>,
 }
 
 impl Problem {
@@ -194,6 +212,33 @@ impl Problem {
             title: code.title(),
             location,
             reason: reason.into(),
+            formatted: None,
+        }
+    }
+
+    /// A format problem at `location`, where `formatted` is the line as `fam fmt` would write it, without its line break or byte order mark.
+    pub(crate) fn format(location: Location, formatted: &str) -> Self {
+        Self {
+            formatted: Some(formatted.to_owned()),
+            ..Self::new(
+                Code::Format,
+                location,
+                "Run `fam fmt`, which writes every file in the one format.",
+            )
+        }
+    }
+
+    /// The problem as text: its head and reason, then a row for a formatted line that isn't empty.
+    fn text(&self) -> String {
+        let text = block(
+            &self.code.to_string(),
+            self.title,
+            &self.location,
+            &self.reason,
+        );
+        match self.formatted.as_deref() {
+            None | Some("") => text,
+            Some(line) => format!("{text}{:<MARGIN$}{}\n\n", "fmt", escape(line)),
         }
     }
 }
@@ -224,20 +269,9 @@ impl Report {
         }
     }
 
-    /// Each problem's block, then a count, or `no problems` when there are none.
+    /// Each problem's text, then a count, or `no problems` when there are none.
     pub(crate) fn text(&self) -> String {
-        let blocks: String = self
-            .problems
-            .iter()
-            .map(|problem| {
-                block(
-                    &problem.code.to_string(),
-                    problem.title,
-                    &problem.location,
-                    &problem.reason,
-                )
-            })
-            .collect();
+        let blocks: String = self.problems.iter().map(Problem::text).collect();
         let count = match self.problems.len() {
             0 => "no problems".to_owned(),
             1 => "1 problem".to_owned(),
@@ -279,10 +313,10 @@ impl Report {
     }
 }
 
-/// One problem as text: the location starts at column 48, or two spaces after a longer title, and the reason sits under the title.
+/// A problem's head and reason as text: the location starts at column 48, or two spaces after a longer title, and the reason sits under the title.
 fn block(code: &str, title: &str, location: &Location, reason: &str) -> String {
     let head = format!("{code}  {title}");
-    format!("{head:<45}  {location}\n         {reason}\n\n")
+    format!("{head:<45}  {location}\n{:MARGIN$}{reason}\n\n", "")
 }
 
 /// `fam` couldn't do what was asked. The message says what to do next.

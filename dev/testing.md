@@ -31,6 +31,7 @@ Test each rule once, at the lowest level that can see it break.
 
 - On each of `SOURCES`, the tests and the `format` fuzz target check all four properties, also with many other gaps between its tokens.
 - On each problem code's example and corrected example, the tests check all four properties when it has no problem from parsing. A corrected example never has one.
+- Any other source a test passes through `fam check` clean is only checked to be in the one format.
 - `properties` is built for the fuzz target too, so the product code's lints apply to it, not the allowances `clippy.toml` gives tests.
 - A change that reads a new form, or a new place for a comment, adds it to `SOURCES`, in a new, small source: the gap test's time grows with the square of a source's length. The tests catch a new kind of node or token. They can't catch a new place for a comment, a new pair of neighbors, such as a statement right after a statement, or a word with no kind of its own, such as `private`.
 
@@ -42,7 +43,7 @@ What `fam` prints for people and as `--json` is pinned by golden files, so a cha
 - Update them with `INSTA_UPDATE=always cargo test --locked`, then read each changed `.snap` before commit. CI never writes them.
 - insta turns CR LF into LF, drops leading blank lines and drops all trailing whitespace. So the runner in `tests/fam/common.rs` checks raw stdout and stderr itself: no CR, no leading blank line, and when not empty, one final LF with no whitespace before it. A test that needs how a run ended, such as by a signal, has its own runner beside it, and compares the streams exactly.
 - A golden file changes only in the commit that changes the rule behind it, and the commit body says why.
-- Each problem code that `fam` reports has a golden in `tests/fam/check.rs`, which pins its title, its reason and the layout. The JSON form has a golden for a problem with a position, one for a problem about a whole file, and one for the report `check_reads_a_project_end_to_end` gives. A new code adds no JSON golden, since both forms render from the same fields.
+- Each problem code that `fam` reports has a golden in `tests/fam/check.rs`, which pins its title, its reason and the layout. The JSON form has a golden for a problem with a position, one for a problem about a whole file, one for a format problem, and one for the report `check_reads_a_project_end_to_end` gives. A new code adds no JSON golden unless it brings a field of its own, since both forms render from the same fields.
 - `--json` is rendered from the same fields as the text for people, and has a schema file in the repo: `schemas/check.schema.json` for `check`. `schemars` generates it from the report types, so their doc comments are its descriptions.
 - A unit test fails when the schema file differs from the generated schema, and prints the generated schema. Copy that into the file and read the diff in review, as for a golden. Another unit test validates real output against the file with `jsonschema`.
 - Bytes that git or an editor would normalize, such as CR LF, a byte order mark, tabs, a missing final newline or invalid UTF-8, are built in test code, never stored as fixture files.

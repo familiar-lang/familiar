@@ -16,17 +16,17 @@ How Familiar's code is laid out.
 | `cli` | The table of commands and the table of `check`'s options, reading the arguments, and running a command: `check`, or `fmt`, which writes each source that isn't in the one format |
 | `project` | Finding the project, reading `fam.project` and checking its `language` line, walking the project to read every source and keep its text, and replacing a source. Reading judges a link by its name alone and never follows it. A write asks again whether each name on the source's path is a link. It holds the one function that lists a folder, the one that reads a file the listing found, and the one that writes a file |
 | `syntax` | Parsing a source into its syntax tree, a flat list of tokens and one of nodes, and the tree's readers. One of them is the walk, which gives every node and token in order. The one function that says how a line starts a declaration, the declaration keywords, the words that start header lines, and the tokens after which an unread statement goes on. Its lexer and its parser are private submodules, `src/syntax/lexer.rs` and `src/syntax/parser.rs` |
-| `fmt` | The one format of a source, computed from its syntax tree. It turns the walk into a flat list of lines, each with one group of pieces, and one function prints them. The layout puts the spaces among the pieces. Only the printing writes a line break or an indentation. A source with any problem has no format, and `fmt::format` alone decides that |
+| `fmt` | The one format of a source, computed from its syntax tree. It turns the walk into a flat list of lines, each with one group of pieces, and one function prints them. The layout puts the spaces among the pieces. Only the printing writes a line break or an indentation. A source with any problem has no format, and `fmt::format` alone decides that. `fmt::rewrite` alone decides whether `fam fmt` writes a source, and `fmt::check` gives the format problem of one it would write |
 | `problems` | The table of problem codes, problems and their locations, positions in a file and the byte order mark rule, the report with its text and its JSON, tool errors and their exit code, and escaping text for output. `schemas/check.schema.json` is generated from its report types |
 
 ## Calls run one way
 
 - `cli` calls `project`, `syntax`, `fmt` and `problems`.
-- `fmt` calls `syntax`.
+- `fmt` calls `syntax` and `problems`.
 - `project` and `syntax` report through `problems`.
 - `problems` calls nothing.
 - `fam::run` calls `cli`, and `problems` only when it can't read the current folder.
-- `fuzz` calls `project`, `syntax`, `problems` and `fmt`, so the fuzz targets reach the code `fam check` runs and the formatter.
+- `fuzz` calls `project`, `syntax`, `problems` and `fmt`, so `fuzz::source` runs what `fam check` runs on a source, `fmt::check` included, and the `format` target reaches the formatter.
 - These arrows bind product code. The problem code examples in `src/problems/tests/` run the whole check through `cli`, and read each project through `project` to check the formatter's properties on it.
 
 ## Tests

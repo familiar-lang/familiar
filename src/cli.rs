@@ -88,7 +88,7 @@ fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, T
     for arg in args {
         let word = unicode(arg)?;
         if !is_option(word) {
-            return Err(takes_no("check", word));
+            return Err(takes_no("check", word, ""));
         }
         let option = lookup(word, &CHECK_OPTIONS).map_err(|nearest| {
             ToolError::new(format!(
@@ -107,7 +107,11 @@ fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, T
 
 fn run_fmt(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, ToolError> {
     if let Some(arg) = args.first() {
-        return Err(takes_no("fmt", unicode(arg)?));
+        return Err(takes_no(
+            "fmt",
+            unicode(arg)?,
+            ", or `fam check` to see which files it would change",
+        ));
     }
     let root = find(cwd, "fmt")?;
     let project::Project {
@@ -119,9 +123,7 @@ fn run_fmt(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, Too
     let mut wrote = false;
     for source in &sources {
         let parse = syntax::parse(source.path(), source.text());
-        if let Some(text) = fmt::format(&parse)
-            && text != source.text()
-        {
+        if let Some(text) = fmt::rewrite(source.text(), &parse) {
             project::write(&root, source, &text)?;
             print(out, &format!("wrote {}\n", escape(source.path())))?;
             wrote = true;
@@ -143,15 +145,15 @@ fn is_option(word: &str) -> bool {
     word.starts_with('-')
 }
 
-/// The tool error for `word`, an option or an argument given to `command`, which takes none of that kind.
-fn takes_no(command: &str, word: &str) -> ToolError {
+/// The tool error for `word`, an option or an argument given to `command`, which takes none of that kind. `more` goes after "Run `fam <command>` alone".
+fn takes_no(command: &str, word: &str, more: &str) -> ToolError {
     let what = if is_option(word) {
         "options"
     } else {
         "arguments"
     };
     ToolError::new(format!(
-        "`{command}` takes no {what}, but got `{word}`. Run `fam {command}` alone."
+        "`{command}` takes no {what}, but got `{word}`. Run `fam {command}` alone{more}."
     ))
 }
 
@@ -173,12 +175,14 @@ fn print(out: &mut dyn Write, text: &str) -> Result<(), ToolError> {
         })
 }
 
-/// Checks the project whose folder is `root`.
+/// Checks the project whose folder is `root`. `fuzz::source` runs the same steps on one source, so a step added here goes there too.
 pub(crate) fn check(root: &Path) -> Result<Report, ToolError> {
     let project = project::read(root)?;
     let mut problems = project.problems;
     for source in &project.sources {
-        problems.extend(syntax::parse(source.path(), source.text()).problems);
+        let parse = syntax::parse(source.path(), source.text());
+        problems.extend(fmt::check(source.path(), source.text(), &parse));
+        problems.extend(parse.problems);
     }
     Ok(Report::new(problems))
 }

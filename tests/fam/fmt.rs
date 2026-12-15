@@ -1,14 +1,6 @@
 use std::path::Path;
 
-use crate::common::{bytes, fam, link_file, project};
-
-/// A source in the one format.
-const FORMATTED: &str =
-    "// Says hello.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
-
-/// `FORMATTED` with its body indented two spaces.
-const UNFORMATTED: &str =
-    "// Says hello.\nfunction hello() -> String\n{\n  return \"Hello, world!\"\n}\n";
+use crate::common::{FORMATTED, UNFORMATTED, bytes, codes, fam, link_file, project};
 
 /// A source with a syntax problem on line 2.
 const BROKEN: &str =
@@ -135,13 +127,12 @@ fn fmt_prints_the_problems_check_prints_for_files_it_cant_read() {
     link_file(&target, &dir.path().join("linked.fam"));
     let run = fam(dir.path(), &["fmt"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    let codes: Vec<_> = run
-        .stdout
-        .lines()
-        .filter(|line| line.starts_with("FAM"))
-        .filter_map(|line| line.split_whitespace().next())
-        .collect();
-    assert_eq!(codes, ["FAM0001", "FAM0002", "FAM0003"], "{}", run.stdout);
+    assert_eq!(
+        codes(&run.stdout),
+        ["FAM0001", "FAM0002", "FAM0003"],
+        "{}",
+        run.stdout
+    );
     assert!(
         run.stdout.starts_with("wrote good.fam\n\n"),
         "{}",

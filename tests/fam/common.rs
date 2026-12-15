@@ -3,11 +3,28 @@ use std::process::Command;
 
 use tempfile::TempDir;
 
+/// A source in the one format.
+pub(crate) const FORMATTED: &str =
+    "// Says hello.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
+
+/// `FORMATTED` with its body indented two spaces.
+pub(crate) const UNFORMATTED: &str =
+    "// Says hello.\nfunction hello() -> String\n{\n  return \"Hello, world!\"\n}\n";
+
 /// What one run of `fam` gave.
 pub(crate) struct Run {
     pub(crate) code: i32,
     pub(crate) stdout: String,
     pub(crate) stderr: String,
+}
+
+/// The code of each problem a report printed, in order.
+pub(crate) fn codes(stdout: &str) -> Vec<&str> {
+    stdout
+        .lines()
+        .filter(|line| line.starts_with("FAM"))
+        .filter_map(|line| line.split_whitespace().next())
+        .collect()
 }
 
 /// A temporary project folder: `fam.project` for the current language version, then each file, given as a path with `/` and its bytes.

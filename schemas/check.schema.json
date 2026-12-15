@@ -73,6 +73,11 @@
           "type": "string",
           "pattern": "^FAM[0-9]{4}$"
         },
+        "formatted": {
+          "description": "For a format problem, the line as `fam fmt` would write it, without its line break or byte order mark. Empty when it would write a blank line there or none. It is project text and may hold control characters.",
+          "type": "string",
+          "sourceText": true
+        },
         "location": {
           "$ref": "#/$defs/Location"
         },
