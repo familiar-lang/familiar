@@ -722,10 +722,10 @@ fn write_keeps_the_sources_group() {
     assert_eq!(mode(&file), 0o750);
 }
 
-/// The system takes the set-user-ID bit from a file that is given a group, and an empty text clears nothing, so the bit lasts only when the group came first.
+/// The system takes the set-user-ID bit from a file that is given an owner or a group, and an empty text clears nothing, so the bit lasts only when both came first.
 #[cfg(unix)]
 #[test]
-fn the_new_file_gets_its_group_before_its_mode() {
+fn the_new_file_gets_its_owner_and_group_before_its_mode() {
     let dir = project(&[("x.fam", OLD)]);
     let file = dir.path().join("x.fam");
     set_mode(&file, 0o4755);
@@ -945,6 +945,17 @@ fn a_source_with_no_list_in_a_folder_with_none_is_written() {
     write(dir.path(), &source, NEW).unwrap();
     assert_eq!(bytes(&file), NEW.as_bytes());
     assert_eq!(list_of(&file, ACCESS), None);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_file_system_that_keeps_no_lists_gives_no_list() {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test opens a file on a file system that keeps no lists"
+    )]
+    let file = std::fs::File::open("/proc/self/status").unwrap();
+    assert_eq!(super::access_list(&file).unwrap(), None);
 }
 
 #[test]
