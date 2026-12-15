@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::common::{Run, fam, link_file, link_folder, project};
+use crate::common::{Run, UNFORMATTED, fam, link_file, link_folder, project};
 
 #[test]
 fn a_bad_project_file_prints_its_problem_and_exits_1() {
@@ -45,13 +45,9 @@ fn a_broken_signature_prints_its_problem_and_exits_1() {
     insta::assert_snapshot!("check_syntax_problem", run.stdout);
 }
 
-/// The source in `fam check`'s format problem golden: its body is indented two spaces, not four.
-const TWO_SPACES: &str =
-    "// Says hello.\nfunction hello() -> String\n{\n  return \"Hello, world!\"\n}\n";
-
 #[test]
 fn a_source_that_isnt_in_the_one_format_prints_its_problem_and_exits_1() {
-    let dir = project(&[("hello.fam", TWO_SPACES.as_bytes())]);
+    let dir = project(&[("hello.fam", UNFORMATTED.as_bytes())]);
     let run = fam(dir.path(), &["check"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
     insta::assert_snapshot!("check_format_problem", run.stdout);
@@ -59,10 +55,19 @@ fn a_source_that_isnt_in_the_one_format_prints_its_problem_and_exits_1() {
 
 #[test]
 fn check_json_on_a_format_problem() {
-    let dir = project(&[("hello.fam", TWO_SPACES.as_bytes())]);
+    let dir = project(&[("hello.fam", UNFORMATTED.as_bytes())]);
     let run = fam(dir.path(), &["check", "--json"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
     insta::assert_snapshot!("check_format_problem_json", run.stdout);
+}
+
+/// The code of each problem `fam check` printed, in order.
+fn codes(stdout: &str) -> Vec<&str> {
+    stdout
+        .lines()
+        .filter(|line| line.starts_with("FAM"))
+        .filter_map(|line| line.split_whitespace().next())
+        .collect()
 }
 
 /// The location of each problem `fam check` printed, in order.
@@ -207,15 +212,6 @@ fn check_survives_truncated_and_odd_files() {
         );
         assert_eq!(run.stderr, "", "{args:?}");
     }
-}
-
-/// The code of each problem `fam check` printed, in order.
-fn codes(stdout: &str) -> Vec<&str> {
-    stdout
-        .lines()
-        .filter(|line| line.starts_with("FAM"))
-        .filter_map(|line| line.split_whitespace().next())
-        .collect()
 }
 
 #[test]

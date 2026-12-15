@@ -15,6 +15,9 @@ const FORMAT_VERSION: u32 = 1;
 /// The unit a column counts, by LSP's name for it.
 const POSITION_ENCODING: &str = "utf-8";
 
+/// The width of the margin left of a problem's reason and its rows.
+const MARGIN: usize = 9;
+
 /// The bytes of a byte order mark at the start of a file.
 const BYTE_ORDER_MARK: &[u8] = b"\xEF\xBB\xBF";
 
@@ -212,7 +215,7 @@ impl Problem {
         }
     }
 
-    /// A format problem at `location`, where `formatted` is the line as `fam fmt` would write it.
+    /// A format problem at `location`, where `formatted` is the line as `fam fmt` would write it, without its line break or byte order mark.
     pub(crate) fn format(location: Location, formatted: &str) -> Self {
         Self {
             formatted: Some(formatted.to_owned()),
@@ -221,6 +224,20 @@ impl Problem {
                 location,
                 "Run `fam fmt`, which writes every file in the one format.",
             )
+        }
+    }
+
+    /// The problem as text: its head and reason, then a row for a formatted line that isn't empty.
+    fn text(&self) -> String {
+        let text = block(
+            &self.code.to_string(),
+            self.title,
+            &self.location,
+            &self.reason,
+        );
+        match self.formatted.as_deref() {
+            None | Some("") => text,
+            Some(line) => format!("{text}{:<MARGIN$}{}\n\n", "fmt", escape(line)),
         }
     }
 }
@@ -251,26 +268,9 @@ impl Report {
         }
     }
 
-    /// Each problem's block, with a row for a formatted line that isn't empty, then a count, or `no problems` when there are none.
+    /// Each problem's text, then a count, or `no problems` when there are none.
     pub(crate) fn text(&self) -> String {
-        let blocks: String = self
-            .problems
-            .iter()
-            .map(|problem| {
-                let block = block(
-                    &problem.code.to_string(),
-                    problem.title,
-                    &problem.location,
-                    &problem.reason,
-                );
-                match problem.formatted.as_deref() {
-                    Some(line) if !line.is_empty() => {
-                        format!("{block}{:<9}{}\n\n", "fmt", escape(line))
-                    }
-                    _ => block,
-                }
-            })
-            .collect();
+        let blocks: String = self.problems.iter().map(Problem::text).collect();
         let count = match self.problems.len() {
             0 => "no problems".to_owned(),
             1 => "1 problem".to_owned(),
@@ -315,7 +315,7 @@ impl Report {
 /// A problem's head and reason as text.
 fn block(code: &str, title: &str, location: &Location, reason: &str) -> String {
     let head = format!("{code}  {title}");
-    format!("{head:<45}  {location}\n         {reason}\n\n")
+    format!("{head:<45}  {location}\n{:MARGIN$}{reason}\n\n", "")
 }
 
 /// `fam` couldn't do what was asked. The message says what to do next.

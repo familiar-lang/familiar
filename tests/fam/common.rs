@@ -3,6 +3,14 @@ use std::process::Command;
 
 use tempfile::TempDir;
 
+/// A source in the one format.
+pub(crate) const FORMATTED: &str =
+    "// Says hello.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
+
+/// `FORMATTED` with its body indented two spaces.
+pub(crate) const UNFORMATTED: &str =
+    "// Says hello.\nfunction hello() -> String\n{\n  return \"Hello, world!\"\n}\n";
+
 /// What one run of `fam` gave.
 pub(crate) struct Run {
     pub(crate) code: i32,

@@ -85,7 +85,7 @@ fn a_location_escapes_control_characters_in_its_path() {
 /// A problem at `path`, at line 1 column 1 when `positioned`, or about the whole file.
 fn problem(code: Code, path: &str, positioned: bool) -> Problem {
     let location = if positioned {
-        Location::at(path, &LineStarts::new(b""), 0)
+        Location::line(path, 1)
     } else {
         Location::file(path)
     };

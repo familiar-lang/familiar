@@ -1,14 +1,6 @@
 use std::path::Path;
 
-use crate::common::{bytes, fam, link_file, project};
-
-/// A source in the one format.
-const FORMATTED: &str =
-    "// Says hello.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
-
-/// `FORMATTED` with its body indented two spaces.
-const UNFORMATTED: &str =
-    "// Says hello.\nfunction hello() -> String\n{\n  return \"Hello, world!\"\n}\n";
+use crate::common::{FORMATTED, UNFORMATTED, bytes, fam, link_file, project};
 
 /// A source with a syntax problem on line 2.
 const BROKEN: &str =
