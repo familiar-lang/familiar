@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::common::{FORMATTED, UNFORMATTED, bytes, codes, fam, link_file, project};
+use crate::common::{FILE_LIMIT, FORMATTED, UNFORMATTED, bytes, codes, fam, link_file, project};
 
 /// A source with a syntax problem on line 2.
 const BROKEN: &str =
@@ -108,7 +108,7 @@ fn fmt_leaves_a_file_with_a_syntax_problem_and_exits_1() {
 
 #[test]
 fn fmt_leaves_a_file_too_large_and_exits_1() {
-    let big = vec![b'\n'; 4_194_305];
+    let big = vec![b'\n'; FILE_LIMIT + 1];
     let dir = project(&[("big.fam", &big), ("hello.fam", UNFORMATTED.as_bytes())]);
     let run = fam(dir.path(), &["fmt"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));

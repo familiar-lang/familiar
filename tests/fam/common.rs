@@ -11,6 +11,9 @@ pub(crate) const FORMATTED: &str =
 pub(crate) const UNFORMATTED: &str =
     "// Says hello.\nfunction hello() -> String\n{\n  return \"Hello, world!\"\n}\n";
 
+/// 4 MiB, the largest file `fam` reads. It is written apart from `project`'s constant, so a changed limit turns the tests red.
+pub(crate) const FILE_LIMIT: usize = 4_194_304;
+
 /// What one run of `fam` gave.
 pub(crate) struct Run {
     pub(crate) code: i32,

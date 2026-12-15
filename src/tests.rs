@@ -8,6 +8,9 @@ use crate::project::LANGUAGE_VERSION;
 pub(crate) const HELLO: &str =
     "// Says hello.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
 
+/// 4 MiB, the largest file `fam` reads. It is written apart from `project`'s constant, so a changed limit turns the tests red.
+pub(crate) const FILE_LIMIT: usize = 4_194_304;
+
 /// The `language` line for the version `fam` reads, without its line break.
 pub(crate) fn language_line() -> String {
     format!("language {LANGUAGE_VERSION}")

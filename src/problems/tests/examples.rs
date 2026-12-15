@@ -4,7 +4,7 @@ use tempfile::TempDir;
 use crate::cli;
 use crate::fmt::properties;
 use crate::problems::Code;
-use crate::tests::{HELLO, language_line, link_file, project};
+use crate::tests::{FILE_LIMIT, HELLO, language_line, link_file, project};
 
 /// A stage, as its major and minor numbers.
 type Stage = (u32, u32);
@@ -60,7 +60,7 @@ fn example(code: Code) -> Option<fn() -> TempDir> {
             let text = HELLO.replace("String\n{", "String {");
             project(&[("hello.fam", text.as_bytes())])
         }),
-        Code::TooLarge => Some(|| project(&[("big.fam", &vec![b'\n'; 4_194_305])])),
+        Code::TooLarge => Some(|| project(&[("big.fam", &vec![b'\n'; FILE_LIMIT + 1])])),
         Code::UnhandledFailure => None,
     }
 }

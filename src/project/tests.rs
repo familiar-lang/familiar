@@ -7,7 +7,7 @@ use super::{
     Source, check_project_file, find, is_linked_source, is_source, list, read, read_at_most, write,
 };
 use crate::problems::{Code, Position};
-use crate::tests::{bytes, language_line, link_file, link_folder, project};
+use crate::tests::{FILE_LIMIT, bytes, language_line, link_file, link_folder, project};
 
 /// A temporary project with each folder in `folders`, and each file in `files` holding the language line.
 fn layout(folders: &[&str], files: &[&str]) -> TempDir {
@@ -422,9 +422,8 @@ fn read_sources(root: &Path, text: &str) -> Vec<(String, bool)> {
 
 #[test]
 fn a_file_at_the_limit_is_read_and_one_byte_more_is_a_problem() {
-    const LIMIT: usize = 4_194_304;
-    let comment = format!("// {}\n", "x".repeat(LIMIT - 4));
-    let mut over = vec![b'\n'; LIMIT + 1];
+    let comment = format!("// {}\n", "x".repeat(FILE_LIMIT - 4));
+    let mut over = vec![b'\n'; FILE_LIMIT + 1];
     over[0] = 0xff;
     let sources = project(&[("at.fam", comment.as_bytes()), ("over.fam", &over)]);
     assert_eq!(walked(sources.path()), ["FAM0007 over.fam"]);
@@ -434,13 +433,13 @@ fn a_file_at_the_limit_is_read_and_one_byte_more_is_a_problem() {
     );
 
     let mut project_file = format!("{}\n", language_line()).into_bytes();
-    project_file.resize(LIMIT, b'\n');
+    project_file.resize(FILE_LIMIT, b'\n');
     let project_at_limit = project(&[("fam.project", &project_file)]);
     assert_eq!(walked(project_at_limit.path()), Vec::<String>::new());
 
     let small = "// Small.\n";
     let project_over = project(&[
-        ("fam.project", &vec![b'\n'; LIMIT + 1]),
+        ("fam.project", &vec![b'\n'; FILE_LIMIT + 1]),
         ("small.fam", small.as_bytes()),
     ]);
     assert_eq!(walked(project_over.path()), ["FAM0007 fam.project"]);
