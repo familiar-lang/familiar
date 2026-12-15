@@ -410,7 +410,7 @@ fn reading_gives_each_utf8_source_in_walk_order() {
     assert_eq!(problems, [(Code::NotUtf8, "a/bad.fam")]);
 }
 
-/// Each source's path that `read` gives on the project at `root`, and whether its text is `text`.
+/// Each source's path that `read` gives on the project at `root`, and whether its text is `text`. A `bool`, so a failure doesn't print a text of 4 MiB.
 fn read_sources(root: &Path, text: &str) -> Vec<(String, bool)> {
     read(root)
         .unwrap()
@@ -425,11 +425,11 @@ fn a_file_at_the_limit_is_read_and_one_byte_more_is_a_problem() {
     let comment = format!("// {}\n", "x".repeat(FILE_LIMIT - 4));
     let mut over = vec![b'\n'; FILE_LIMIT + 1];
     over[0] = 0xff;
-    let sources = project(&[("at.fam", comment.as_bytes()), ("over.fam", &over)]);
-    assert_eq!(walked(sources.path()), ["FAM0007 over.fam"]);
+    let sources = project(&[("a.fam", &over), ("b.fam", comment.as_bytes())]);
+    assert_eq!(walked(sources.path()), ["FAM0007 a.fam"]);
     assert_eq!(
         read_sources(sources.path(), &comment),
-        [("at.fam".to_owned(), true)]
+        [("b.fam".to_owned(), true)]
     );
 
     let mut project_file = format!("{}\n", language_line()).into_bytes();
