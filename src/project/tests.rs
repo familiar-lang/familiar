@@ -748,6 +748,7 @@ fn write_new_error(sub: &Path, kept: &super::Kept) -> Option<String> {
         .map(|error| error.to_string())
 }
 
+/// The group is one the system refuses too, so the owner's message shows that the owner is given first.
 #[cfg(unix)]
 #[test]
 fn an_owner_the_system_refuses_is_a_tool_error() {
@@ -760,6 +761,7 @@ fn an_owner_the_system_refuses_is_a_tool_error() {
     let sub = dir.path().join("sub");
     let mut kept = kept(&sub.join("x.fam"));
     kept.owner = 0;
+    kept.group = 0;
     assert_eq!(
         write_new_error(&sub, &kept).as_deref(),
         Some(
@@ -955,6 +957,11 @@ fn a_file_system_that_keeps_no_lists_gives_no_list() {
         reason = "the test opens a file on a file system that keeps no lists"
     )]
     let file = std::fs::File::open("/proc/self/status").unwrap();
+    assert_eq!(
+        rustix::fs::fgetxattr(&file, "system.posix_acl_access", &mut [0_u8; 0]).err(),
+        Some(rustix::io::Errno::OPNOTSUPP),
+        "the test needs `/proc` on a file system that keeps no lists"
+    );
     assert_eq!(super::access_list(&file).unwrap(), None);
 }
 
