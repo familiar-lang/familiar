@@ -358,41 +358,7 @@ fn write_new(path: &Path, shown: &str, kept: &Kept, text: &str) -> Result<(), To
             "`{first}` and files named like it are in the way of writing `{shown}`. Check that no other `fam` runs here, delete them, then run `fam` again."
         )));
     };
-    // The owner and the group come before the mode, so the file stays its owner's alone until it has them: a handle opened in between would keep its access.
-    #[cfg(unix)]
-    let owned = std::os::unix::fs::fchown(&file, Some(kept.owner), None).map_err(|_| {
-        ToolError::new(format!(
-            "`{shown}` can't keep its owner, so it wasn't written. Check that you own it, then run `fam` again."
-        ))
-    });
-    #[cfg(unix)]
-    let grouped = owned.and_then(|()| {
-        std::os::unix::fs::fchown(&file, None, Some(kept.group)).map_err(|_| {
-            ToolError::new(format!(
-                "`{shown}` can't keep its group, so it wasn't written. Check that you are in its group, then run `fam` again."
-            ))
-        })
-    });
-    #[cfg(not(unix))]
-    let grouped = Ok(());
-    // The mode comes before any text, so a leftover never shows a private source.
-    let moded = grouped.and_then(|()| {
-        file.set_permissions(kept.permissions.clone())
-            .map_err(|_| cant_write(shown))
-    });
-    // A list's mask follows the mode, so the lists compare only once the new file has the source's mode.
-    #[cfg(target_os = "linux")]
-    let listed = moded.and_then(|()| {
-        if access_list(&file).map_err(|_| cant_write(shown))? == kept.list {
-            return Ok(());
-        }
-        Err(ToolError::new(format!(
-            "`{shown}` would get a different access list, so it wasn't written. Give it the list its folder gives new files, then run `fam` again."
-        )))
-    });
-    #[cfg(not(target_os = "linux"))]
-    let listed = moded;
-    let written = listed.and_then(|()| {
+    let written = keep(&file, kept, shown).and_then(|()| {
         fill(file, text)
             .and_then(|()| replace(&new, path))
             .map_err(|_| cant_write(shown))
@@ -402,6 +368,35 @@ fn write_new(path: &Path, shown: &str, kept: &Kept, text: &str) -> Result<(), To
         let _ = std::fs::remove_file(&new);
     }
     written
+}
+
+/// Gives the empty `file` all of `kept`, or the tool error of the first step that fails. `shown` names the source in a tool error.
+fn keep(file: &File, kept: &Kept, shown: &str) -> Result<(), ToolError> {
+    // The owner and the group come before the mode, so the file stays its owner's alone until it has them: a handle opened in between would keep its access.
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::fchown(file, Some(kept.owner), None).map_err(|_| {
+            ToolError::new(format!(
+                "`{shown}` can't keep its owner, so it wasn't written. Check that you own it, then run `fam` again."
+            ))
+        })?;
+        std::os::unix::fs::fchown(file, None, Some(kept.group)).map_err(|_| {
+            ToolError::new(format!(
+                "`{shown}` can't keep its group, so it wasn't written. Check that you are in its group, then run `fam` again."
+            ))
+        })?;
+    }
+    // The mode comes before any text, so a leftover never shows a private source.
+    file.set_permissions(kept.permissions.clone())
+        .map_err(|_| cant_write(shown))?;
+    // A list's mask follows the mode, so the lists compare only once the new file has the source's mode.
+    #[cfg(target_os = "linux")]
+    if access_list(file).map_err(|_| cant_write(shown))? != kept.list {
+        return Err(ToolError::new(format!(
+            "`{shown}` would get a different access list, so it wasn't written. Give it the list its folder gives new files, then run `fam` again."
+        )));
+    }
+    Ok(())
 }
 
 /// The tool error for a source `fam` can't write, shown as `shown`.
@@ -444,7 +439,7 @@ fn read_source(path: &Path, limit: u64) -> io::Result<(Kept, Option<Vec<u8>>)> {
     Ok((kept, read_at_most(file, limit)?))
 }
 
-/// What a source's new file keeps of it: its permissions, on Unix its owner and group, and on Linux its POSIX access list, `None` when it has none or its file system keeps none.
+/// What a source's new file keeps of it.
 struct Kept {
     permissions: Permissions,
     #[cfg(unix)]
@@ -487,7 +482,7 @@ fn new_name(n: u32) -> String {
 }
 
 /// A new, empty file beside `source` at the first name that is free, or `None` when all are taken.
-/// On Unix only its owner may open it, so nobody else holds it open when it gets the source's owner, group, mode and text.
+/// On Unix only its owner may open it.
 #[expect(
     clippy::disallowed_methods,
     reason = "the one place that makes a file, and only where nothing is"

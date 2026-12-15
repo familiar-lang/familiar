@@ -638,6 +638,13 @@ fn group(path: &Path) -> u32 {
     std::fs::metadata(path).unwrap().gid()
 }
 
+#[cfg(target_os = "linux")]
+#[expect(clippy::disallowed_methods, reason = "the test reads the owner")]
+fn owner(path: &Path) -> u32 {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata(path).unwrap().uid()
+}
+
 /// The groups the test's user is in, as `id -G` gives them.
 #[cfg(unix)]
 fn groups() -> Vec<u32> {
@@ -820,25 +827,13 @@ fn stored(entries: &[(u16, u16, u32)]) -> Vec<u8> {
     list
 }
 
-/// A list that gives the user `me` an entry of its own, the group nothing and the mask `rw-`, so its mode's group bits aren't its group's.
+/// A list that gives the user `me` an entry of its own, the group the permissions `group` and the mask `rw-`, so its mode's group bits aren't its group's.
 #[cfg(target_os = "linux")]
-fn named_list(me: u32) -> Vec<u8> {
+fn list_naming(me: u32, group: u16) -> Vec<u8> {
     stored(&[
         (OWNER, 6, NO_ID),
         (NAMED_USER, 6, me),
-        (GROUP, 0, NO_ID),
-        (MASK, 6, NO_ID),
-        (OTHER, 0, NO_ID),
-    ])
-}
-
-/// A folder's default list, which gives a new file an entry for the user `me` and gives the group `r--`.
-#[cfg(target_os = "linux")]
-fn default_list(me: u32) -> Vec<u8> {
-    stored(&[
-        (OWNER, 6, NO_ID),
-        (NAMED_USER, 6, me),
-        (GROUP, 4, NO_ID),
+        (GROUP, group, NO_ID),
         (MASK, 6, NO_ID),
         (OTHER, 0, NO_ID),
     ])
@@ -872,14 +867,6 @@ fn list_of(path: &Path, name: &str) -> Option<Vec<u8>> {
     }
 }
 
-/// The owner of the file or folder at `path`.
-#[cfg(target_os = "linux")]
-#[expect(clippy::disallowed_methods, reason = "the test reads the owner")]
-fn owner(path: &Path) -> u32 {
-    use std::os::unix::fs::MetadataExt;
-    std::fs::metadata(path).unwrap().uid()
-}
-
 /// Writes the source `sub/x.fam` of the project `dir` and checks that it was refused for its list: its bytes and list stay as they were, and nothing is left beside it.
 #[cfg(target_os = "linux")]
 fn assert_refused_for_its_list(dir: &TempDir) {
@@ -903,7 +890,7 @@ fn assert_refused_for_its_list(dir: &TempDir) {
 fn a_source_with_a_list_its_folder_doesnt_give_is_refused() {
     let dir = project(&[("sub/x.fam", OLD)]);
     let file = dir.path().join("sub/x.fam");
-    give_list(&file, ACCESS, &named_list(owner(dir.path())));
+    give_list(&file, ACCESS, &list_naming(owner(dir.path()), 0));
     assert_refused_for_its_list(&dir);
 }
 
@@ -913,7 +900,7 @@ fn a_source_made_in_a_folder_with_a_default_list_is_written_with_it() {
     let dir = project(&[]);
     let sub = dir.path().join("sub");
     std::fs::create_dir(&sub).unwrap();
-    give_list(&sub, DEFAULT, &default_list(owner(dir.path())));
+    give_list(&sub, DEFAULT, &list_naming(owner(dir.path()), 4));
     let file = sub.join("x.fam");
     std::fs::write(&file, OLD).unwrap();
     let (list, made) = (list_of(&file, ACCESS), mode(&file));
@@ -932,7 +919,7 @@ fn a_source_with_no_list_in_a_folder_with_a_default_list_is_refused() {
     give_list(
         &dir.path().join("sub"),
         DEFAULT,
-        &default_list(owner(dir.path())),
+        &list_naming(owner(dir.path()), 4),
     );
     assert_refused_for_its_list(&dir);
 }
@@ -942,8 +929,8 @@ fn a_source_with_no_list_in_a_folder_with_a_default_list_is_refused() {
 fn a_source_with_another_list_than_its_folders_default_is_refused() {
     let dir = project(&[("sub/x.fam", OLD)]);
     let me = owner(dir.path());
-    give_list(&dir.path().join("sub/x.fam"), ACCESS, &named_list(me));
-    give_list(&dir.path().join("sub"), DEFAULT, &default_list(me));
+    give_list(&dir.path().join("sub/x.fam"), ACCESS, &list_naming(me, 0));
+    give_list(&dir.path().join("sub"), DEFAULT, &list_naming(me, 4));
     assert_refused_for_its_list(&dir);
 }
 
