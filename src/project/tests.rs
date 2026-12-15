@@ -410,6 +410,46 @@ fn reading_gives_each_utf8_source_in_walk_order() {
     assert_eq!(problems, [(Code::NotUtf8, "a/bad.fam")]);
 }
 
+/// Each source's path that `read` gives on the project at `root`, and whether its text is `text`.
+fn read_sources(root: &Path, text: &str) -> Vec<(String, bool)> {
+    read(root)
+        .unwrap()
+        .sources
+        .into_iter()
+        .map(|source| (source.path, source.text == text))
+        .collect()
+}
+
+#[test]
+fn a_file_at_the_limit_is_read_and_one_byte_more_is_a_problem() {
+    const LIMIT: usize = 4_194_304;
+    let comment = format!("// {}\n", "x".repeat(LIMIT - 4));
+    let mut over = vec![b'\n'; LIMIT + 1];
+    over[0] = 0xff;
+    let sources = project(&[("at.fam", comment.as_bytes()), ("over.fam", &over)]);
+    assert_eq!(walked(sources.path()), ["FAM0007 over.fam"]);
+    assert_eq!(
+        read_sources(sources.path(), &comment),
+        [("at.fam".to_owned(), true)]
+    );
+
+    let mut project_file = format!("{}\n", language_line()).into_bytes();
+    project_file.resize(LIMIT, b'\n');
+    let project_at_limit = project(&[("fam.project", &project_file)]);
+    assert_eq!(walked(project_at_limit.path()), Vec::<String>::new());
+
+    let small = "// Small.\n";
+    let project_over = project(&[
+        ("fam.project", &vec![b'\n'; LIMIT + 1]),
+        ("small.fam", small.as_bytes()),
+    ]);
+    assert_eq!(walked(project_over.path()), ["FAM0007 fam.project"]);
+    assert_eq!(
+        read_sources(project_over.path(), small),
+        [("small.fam".to_owned(), true)]
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn a_link_whose_name_ends_in_a_dot_is_skipped() {

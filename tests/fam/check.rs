@@ -54,6 +54,14 @@ fn a_source_that_isnt_in_the_one_format_prints_its_problem_and_exits_1() {
 }
 
 #[test]
+fn a_file_too_large_prints_its_problem_and_exits_1() {
+    let dir = project(&[("big.fam", &vec![b'\n'; 4_194_305])]);
+    let run = fam(dir.path(), &["check"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    insta::assert_snapshot!("check_file_too_large", run.stdout);
+}
+
+#[test]
 fn check_json_on_a_format_problem() {
     let dir = project(&[("hello.fam", UNFORMATTED.as_bytes())]);
     let run = fam(dir.path(), &["check", "--json"]);

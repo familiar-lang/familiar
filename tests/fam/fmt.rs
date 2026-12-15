@@ -107,6 +107,19 @@ fn fmt_leaves_a_file_with_a_syntax_problem_and_exits_1() {
 }
 
 #[test]
+fn fmt_leaves_a_file_too_large_and_exits_1() {
+    let big = vec![b'\n'; 4_194_305];
+    let dir = project(&[("big.fam", &big), ("hello.fam", UNFORMATTED.as_bytes())]);
+    let run = fam(dir.path(), &["fmt"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    assert!(bytes(&dir.path().join("big.fam")) == big, "big.fam changed");
+    assert_eq!(bytes(&dir.path().join("hello.fam")), FORMATTED.as_bytes());
+    let check = fam(dir.path(), &["check"]);
+    assert_eq!(codes(&check.stdout), ["FAM0007"], "{}", check.stdout);
+    assert_eq!(run.stdout, format!("wrote hello.fam\n\n{}", check.stdout));
+}
+
+#[test]
 fn fmt_with_nothing_written_prints_the_problems_alone() {
     let dir = project(&[("hello.fam", BROKEN.as_bytes())]);
     let run = fam(dir.path(), &["fmt"]);

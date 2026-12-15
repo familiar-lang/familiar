@@ -60,6 +60,7 @@ fn example(code: Code) -> Option<fn() -> TempDir> {
             let text = HELLO.replace("String\n{", "String {");
             project(&[("hello.fam", text.as_bytes())])
         }),
+        Code::TooLarge => Some(|| project(&[("big.fam", &vec![b'\n'; 4_194_305])])),
         Code::UnhandledFailure => None,
     }
 }
@@ -76,6 +77,7 @@ fn corrected(code: Code) -> Option<fn() -> TempDir> {
         Code::NotADeclaration | Code::Syntax | Code::Format => {
             Some(|| project(&[("hello.fam", HELLO.as_bytes())]))
         }
+        Code::TooLarge => Some(|| project(&[("big.fam", b"// Small.\n")])),
         Code::UnhandledFailure => None,
     }
 }
