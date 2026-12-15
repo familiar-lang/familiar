@@ -592,6 +592,25 @@ fn mode(path: &Path) -> u32 {
     std::fs::metadata(path).unwrap().permissions().mode() & 0o7777
 }
 
+#[cfg(unix)]
+#[expect(clippy::disallowed_methods, reason = "the test reads the group")]
+fn group(path: &Path) -> u32 {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata(path).unwrap().gid()
+}
+
+/// The groups the test's user is in, as `id -G` gives them.
+#[cfg(unix)]
+fn groups() -> Vec<u32> {
+    let output = std::process::Command::new("id").arg("-G").output().unwrap();
+    assert!(output.status.success(), "id failed");
+    String::from_utf8(output.stdout)
+        .unwrap()
+        .split_whitespace()
+        .map(|id| id.parse().unwrap())
+        .collect()
+}
+
 #[cfg(windows)]
 fn hide(path: &Path) {
     let hidden = std::process::Command::new("attrib")
@@ -635,6 +654,67 @@ fn a_new_file_is_its_owners_alone_until_it_has_the_sources_mode() {
     let dir = project(&[("x.fam", OLD)]);
     let (new, _file) = super::make_new(&dir.path().join("x.fam")).unwrap().unwrap();
     assert_eq!(mode(&new), 0o600);
+}
+
+#[cfg(unix)]
+#[test]
+fn write_keeps_the_sources_group() {
+    let dir = project(&[("sub/x.fam", OLD)]);
+    let file = dir.path().join("sub/x.fam");
+    let made = group(&file);
+    let Some(other) = groups().into_iter().find(|id| *id != made) else {
+        panic!(
+            "the test's user is in no group but {made}: run it as a user in a second group, such as with `--group-add` in Docker"
+        );
+    };
+    std::os::unix::fs::chown(&file, None, Some(other)).unwrap();
+    set_mode(&file, 0o750);
+    let source = source_at(dir.path(), "sub/x.fam");
+    write(dir.path(), &source, NEW).unwrap();
+    assert_eq!(bytes(&file), NEW.as_bytes());
+    assert_eq!(group(&file), other);
+    assert_eq!(mode(&file), 0o750);
+}
+
+/// The system takes the set-user-ID bit from a file that is given a group, and an empty text clears nothing, so the bit lasts only when the group came first.
+#[cfg(unix)]
+#[test]
+fn the_new_file_gets_its_group_before_its_mode() {
+    let dir = project(&[("x.fam", OLD)]);
+    let file = dir.path().join("x.fam");
+    set_mode(&file, 0o4755);
+    let source = source_at(dir.path(), "x.fam");
+    write(dir.path(), &source, "").unwrap();
+    assert_eq!(mode(&file), 0o4755);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_group_the_system_refuses_is_a_tool_error() {
+    use std::os::unix::fs::MetadataExt;
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test takes the metadata of a file in group 0"
+    )]
+    let in_group_0 = std::fs::metadata("/etc/passwd").unwrap();
+    let scratch = tempfile::tempfile().unwrap();
+    assert!(
+        std::os::unix::fs::fchown(&scratch, None, Some(in_group_0.gid())).is_err(),
+        "the tests that give a group the user isn't in can't run as root or in group 0"
+    );
+    let dir = project(&[("sub/x.fam", OLD)]);
+    let sub = dir.path().join("sub");
+    let error = super::write_new(&sub.join("x.fam"), "sub/x.fam", &in_group_0, NEW)
+        .err()
+        .map(|error| error.to_string());
+    assert_eq!(
+        error.as_deref(),
+        Some(
+            "fam: `sub/x.fam` can't keep its group, so it wasn't written. Check that you are in its group, then run `fam` again."
+        )
+    );
+    assert_eq!(bytes(&sub.join("x.fam")), OLD);
+    assert_eq!(names(&sub), ["x.fam"]);
 }
 
 #[test]

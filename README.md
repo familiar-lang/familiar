@@ -58,7 +58,7 @@ bash scripts/gate.sh
 
 The first builds `fam`. The second runs every check that runs locally. On Windows, run it in Git Bash.
 
-Some tests make a file link or take away read access to a file or a folder. So on Windows the gate needs Developer Mode or an elevated shell, and on Linux it must not run as root.
+Some tests need a certain setup. "Checks" in `dev/testing.md` says which.
 
 ## License
 
