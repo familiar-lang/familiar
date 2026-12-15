@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::common::{Run, UNFORMATTED, fam, link_file, link_folder, project};
+use crate::common::{Run, UNFORMATTED, codes, fam, link_file, link_folder, project};
 
 #[test]
 fn a_bad_project_file_prints_its_problem_and_exits_1() {
@@ -59,15 +59,6 @@ fn check_json_on_a_format_problem() {
     let run = fam(dir.path(), &["check", "--json"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
     insta::assert_snapshot!("check_format_problem_json", run.stdout);
-}
-
-/// The code of each problem `fam check` printed, in order.
-fn codes(stdout: &str) -> Vec<&str> {
-    stdout
-        .lines()
-        .filter(|line| line.starts_with("FAM"))
-        .filter_map(|line| line.split_whitespace().next())
-        .collect()
 }
 
 /// The location of each problem `fam check` printed, in order.

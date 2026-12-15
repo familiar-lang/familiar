@@ -18,12 +18,12 @@ const POSITION_ENCODING: &str = "utf-8";
 /// The width of the margin left of a problem's reason and its rows.
 const MARGIN: usize = 9;
 
-/// The bytes of a byte order mark at the start of a file.
-const BYTE_ORDER_MARK: &[u8] = b"\xEF\xBB\xBF";
+/// A byte order mark, which a file may start with.
+pub(crate) const BYTE_ORDER_MARK: &str = "\u{feff}";
 
 /// The offset where a file's text starts, after a leading byte order mark, and the text from there.
 pub(crate) fn after_byte_order_mark(bytes: &[u8]) -> (usize, &[u8]) {
-    match bytes.strip_prefix(BYTE_ORDER_MARK) {
+    match bytes.strip_prefix(BYTE_ORDER_MARK.as_bytes()) {
         Some(text) => (BYTE_ORDER_MARK.len(), text),
         None => (0, bytes),
     }
@@ -157,7 +157,7 @@ impl Location {
         }
     }
 
-    /// Column 1 of line `line` in the file at `path`.
+    /// Column 1 of line `line`, counted from 1, in the file at `path`.
     pub(crate) fn line(path: &str, line: usize) -> Self {
         Self {
             path: path.to_owned(),
@@ -313,7 +313,7 @@ impl Report {
     }
 }
 
-/// A problem's head and reason as text.
+/// A problem's head and reason as text: the location starts at column 48, or two spaces after a longer title, and the reason sits under the title.
 fn block(code: &str, title: &str, location: &Location, reason: &str) -> String {
     let head = format!("{code}  {title}");
     format!("{head:<45}  {location}\n{:MARGIN$}{reason}\n\n", "")

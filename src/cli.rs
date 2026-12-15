@@ -88,7 +88,7 @@ fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, T
     for arg in args {
         let word = unicode(arg)?;
         if !is_option(word) {
-            return Err(takes_no("check", word, "Run `fam check` alone."));
+            return Err(takes_no("check", word, ""));
         }
         let option = lookup(word, &CHECK_OPTIONS).map_err(|nearest| {
             ToolError::new(format!(
@@ -110,7 +110,7 @@ fn run_fmt(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, Too
         return Err(takes_no(
             "fmt",
             unicode(arg)?,
-            "Run `fam fmt` alone, or `fam check` to see which files it would change.",
+            ", or `fam check` to see which files it would change",
         ));
     }
     let root = find(cwd, "fmt")?;
@@ -145,15 +145,15 @@ fn is_option(word: &str) -> bool {
     word.starts_with('-')
 }
 
-/// The tool error for `word`, an option or an argument given to `command`, which takes none of that kind. `next` says what to run instead.
-fn takes_no(command: &str, word: &str, next: &str) -> ToolError {
+/// The tool error for `word`, an option or an argument given to `command`, which takes none of that kind. `more` goes after "Run `fam <command>` alone".
+fn takes_no(command: &str, word: &str, more: &str) -> ToolError {
     let what = if is_option(word) {
         "options"
     } else {
         "arguments"
     };
     ToolError::new(format!(
-        "`{command}` takes no {what}, but got `{word}`. {next}"
+        "`{command}` takes no {what}, but got `{word}`. Run `fam {command}` alone{more}."
     ))
 }
 
@@ -175,7 +175,7 @@ fn print(out: &mut dyn Write, text: &str) -> Result<(), ToolError> {
         })
 }
 
-/// Checks the project whose folder is `root`.
+/// Checks the project whose folder is `root`. `fuzz::source` runs the same steps on one source, so a step added here goes there too.
 pub(crate) fn check(root: &Path) -> Result<Report, ToolError> {
     let project = project::read(root)?;
     let mut problems = project.problems;

@@ -1,4 +1,4 @@
-use crate::problems::{Location, Problem};
+use crate::problems::{BYTE_ORDER_MARK, Location, Problem};
 use crate::syntax::{NodeKind, Parse, Step, TokenKind};
 
 #[cfg(any(test, fuzzing))]
@@ -23,12 +23,12 @@ pub(crate) fn format(parse: &Parse) -> Option<String> {
     Some(text)
 }
 
-/// The text `fam fmt` writes for the source whose text is `text`, or `None` when it has a problem or is already in the one format.
+/// The text `fam fmt` writes for the source whose text is `text` and whose parse is `parse`, or `None` when it has a problem or is already in the one format.
 pub(crate) fn rewrite(text: &str, parse: &Parse) -> Option<String> {
     format(parse).filter(|formatted| formatted != text)
 }
 
-/// The format problem at the first line `format` would change in `text`, the source at `path`, or `None` when it has none or the source has a problem.
+/// The format problem at the first line `format` would change in `text`, the source at `path` whose parse is `parse`, or `None` when it has none or the source has a problem.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "a text held in memory has fewer than `usize::MAX` lines"
@@ -46,8 +46,11 @@ pub(crate) fn check(path: &str, text: &str, parse: &Parse) -> Option<Problem> {
         .nth(same)
         .unwrap_or_default();
     let line = line.strip_suffix('\n').unwrap_or(line);
-    // Both texts start with the byte order mark or neither does, so only the line shown leaves it out.
-    let line = line.strip_prefix('\u{feff}').unwrap_or(line);
+    // Only a first line can start with the byte order mark, and both texts have it or neither does, so only the line shown leaves it out.
+    let line = match same {
+        0 => line.strip_prefix(BYTE_ORDER_MARK).unwrap_or(line),
+        _ => line,
+    };
     Some(Problem::format(Location::line(path, same + 1), line))
 }
 

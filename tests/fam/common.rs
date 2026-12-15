@@ -18,6 +18,15 @@ pub(crate) struct Run {
     pub(crate) stderr: String,
 }
 
+/// The code of each problem a report printed, in order.
+pub(crate) fn codes(stdout: &str) -> Vec<&str> {
+    stdout
+        .lines()
+        .filter(|line| line.starts_with("FAM"))
+        .filter_map(|line| line.split_whitespace().next())
+        .collect()
+}
+
 /// A temporary project folder: `fam.project` for the current language version, then each file, given as a path with `/` and its bytes.
 /// A file named `fam.project` replaces the first.
 pub(crate) fn project(files: &[(&str, &[u8])]) -> TempDir {

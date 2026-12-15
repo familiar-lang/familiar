@@ -45,6 +45,8 @@ It prints:
 no problems
 ```
 
+If your editor saved `hello.fam` with CR LF line endings or without a final line break, `fam check` reports a format problem instead. Run `fam fmt`, which writes the file in the one format, then `fam check` again.
+
 `fam` doesn't read most of the language yet, so it can report problems in code the spec allows.
 
 ## Working on Familiar

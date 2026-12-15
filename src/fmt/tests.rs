@@ -4,6 +4,7 @@ use super::format;
 use super::properties::{GAPS, SOURCES, check, is_gap, regapped, respaced, tokens};
 use crate::problems::{Code, Position, Problem};
 use crate::syntax::{NodeKind, Step, TokenKind, parse};
+use crate::tests::HELLO;
 
 /// The path every test parses its text at.
 const PATH: &str = "test.fam";
@@ -17,9 +18,6 @@ fn formatted(text: &str) -> Option<String> {
 fn problem(text: &str) -> Option<Problem> {
     super::check(PATH, text, &parse(PATH, text))
 }
-
-/// Five lines in the one format: a comment and a function that returns a string.
-const HELLO: &str = "// Says hello.\nfunction hello() -> String\n{\n    return \"a\"\n}\n";
 
 #[test]
 fn format_writes_the_one_format() {
@@ -124,7 +122,7 @@ fn a_format_problem_sits_at_the_first_line_fmt_would_change() {
         (
             HELLO.replace("    return", "  return"),
             4,
-            "    return \"a\"",
+            "    return \"Hello, world!\"",
         ),
         (
             "function f() -> String {\n    return \"a\"\n}\n".to_owned(),
