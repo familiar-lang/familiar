@@ -23,16 +23,18 @@ pub(crate) fn format(parse: &Parse) -> Option<String> {
     Some(text)
 }
 
+/// The text `fam fmt` writes for the source whose text is `text`, or `None` when it has a problem or is already in the one format.
+pub(crate) fn rewrite(text: &str, parse: &Parse) -> Option<String> {
+    format(parse).filter(|formatted| formatted != text)
+}
+
 /// The format problem at the first line `format` would change in `text`, the source at `path`, or `None` when it has none or the source has a problem.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "a text held in memory has fewer than `usize::MAX` lines"
 )]
 pub(crate) fn check(path: &str, text: &str, parse: &Parse) -> Option<Problem> {
-    let formatted = format(parse)?;
-    if formatted == text {
-        return None;
-    }
+    let formatted = rewrite(text, parse)?;
     let same = text
         .split_inclusive('\n')
         .zip(formatted.split_inclusive('\n'))

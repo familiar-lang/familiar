@@ -123,9 +123,7 @@ fn run_fmt(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, Too
     let mut wrote = false;
     for source in &sources {
         let parse = syntax::parse(source.path(), source.text());
-        if let Some(text) = fmt::format(&parse)
-            && text != source.text()
-        {
+        if let Some(text) = fmt::rewrite(source.text(), &parse) {
             project::write(&root, source, &text)?;
             print(out, &format!("wrote {}\n", escape(source.path())))?;
             wrote = true;

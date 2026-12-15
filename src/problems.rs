@@ -197,8 +197,9 @@ pub(crate) struct Problem {
     location: Location,
     /// Why this is a problem.
     reason: String,
-    /// For a format problem, the line as `fam fmt` would write it, without its line break. Empty when it would write a blank line there or none. It is project text and may hold control characters.
+    /// For a format problem, the line as `fam fmt` would write it, without its line break or byte order mark. Empty when it would write a blank line there or none. It is project text and may hold control characters.
     #[serde(skip_serializing_if = "Option::is_none")]
+    // An `Option` alone lets the schema allow null, which `fam` never writes, so the type is given: a string that isn't required.
     #[cfg_attr(test, schemars(extend("sourceText" = true, "type" = "string")))]
     formatted: Option<String>,
 }
