@@ -36,6 +36,7 @@ pub(crate) enum Code {
     LinkedSource = 3,
     NotADeclaration = 4,
     Syntax = 5,
+    Format = 6,
     #[cfg_attr(
         not(test),
         expect(
@@ -55,6 +56,7 @@ impl Code {
             Code::LinkedSource => "linked source",
             Code::NotADeclaration => "not a declaration",
             Code::Syntax => "syntax problem",
+            Code::Format => "format problem",
             Code::UnhandledFailure => "unhandled failure",
         }
     }
@@ -152,6 +154,14 @@ impl Location {
         }
     }
 
+    /// Column 1 of line `line` in the file at `path`.
+    pub(crate) fn line(path: &str, line: usize) -> Self {
+        Self {
+            path: path.to_owned(),
+            position: Some(Position { line, column: 1 }),
+        }
+    }
+
     /// The byte at `offset` in the file at `path`, whose line starts are `lines`.
     pub(crate) fn at(path: &str, lines: &LineStarts, offset: usize) -> Self {
         Self {
@@ -184,6 +194,10 @@ pub(crate) struct Problem {
     location: Location,
     /// Why this is a problem.
     reason: String,
+    /// For a format problem, the line as `fam fmt` would write it, without its line break. Empty when it would write a blank line there or none. It is project text and may hold control characters.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, schemars(extend("sourceText" = true, "type" = "string")))]
+    formatted: Option<String>,
 }
 
 impl Problem {
@@ -194,6 +208,19 @@ impl Problem {
             title: code.title(),
             location,
             reason: reason.into(),
+            formatted: None,
+        }
+    }
+
+    /// A format problem at `location`, where `formatted` is the line as `fam fmt` would write it.
+    pub(crate) fn format(location: Location, formatted: &str) -> Self {
+        Self {
+            formatted: Some(formatted.to_owned()),
+            ..Self::new(
+                Code::Format,
+                location,
+                "Run `fam fmt`, which writes every file in the one format.",
+            )
         }
     }
 }
@@ -224,18 +251,24 @@ impl Report {
         }
     }
 
-    /// Each problem's block, then a count, or `no problems` when there are none.
+    /// Each problem's block, with a row for a formatted line that isn't empty, then a count, or `no problems` when there are none.
     pub(crate) fn text(&self) -> String {
         let blocks: String = self
             .problems
             .iter()
             .map(|problem| {
-                block(
+                let block = block(
                     &problem.code.to_string(),
                     problem.title,
                     &problem.location,
                     &problem.reason,
-                )
+                );
+                match problem.formatted.as_deref() {
+                    Some(line) if !line.is_empty() => {
+                        format!("{block}{:<9}{}\n\n", "fmt", escape(line))
+                    }
+                    _ => block,
+                }
             })
             .collect();
         let count = match self.problems.len() {
@@ -279,7 +312,7 @@ impl Report {
     }
 }
 
-/// One problem as text: the location starts at column 48, or two spaces after a longer title, and the reason sits under the title.
+/// A problem's head and reason as text.
 fn block(code: &str, title: &str, location: &Location, reason: &str) -> String {
     let head = format!("{code}  {title}");
     format!("{head:<45}  {location}\n         {reason}\n\n")

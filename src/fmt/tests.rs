@@ -2,7 +2,7 @@ use strum::IntoEnumIterator;
 
 use super::format;
 use super::properties::{GAPS, SOURCES, check, is_gap, regapped, respaced, tokens};
-use crate::problems::{Code, Problem};
+use crate::problems::{Code, Position, Problem};
 use crate::syntax::{NodeKind, Step, TokenKind, parse};
 
 /// The path every test parses its text at.
@@ -12,6 +12,14 @@ const PATH: &str = "test.fam";
 fn formatted(text: &str) -> Option<String> {
     format(&parse(PATH, text))
 }
+
+/// The format problem `fmt::check` gives for `text`.
+fn problem(text: &str) -> Option<Problem> {
+    super::check(PATH, text, &parse(PATH, text))
+}
+
+/// Five lines in the one format: a comment and a function that returns a string.
+const HELLO: &str = "// Says hello.\nfunction hello() -> String\n{\n    return \"a\"\n}\n";
 
 #[test]
 fn format_writes_the_one_format() {
@@ -104,6 +112,70 @@ fn a_source_with_any_problem_has_no_format() {
         let codes: Vec<_> = parsed.problems.iter().map(Problem::code).collect();
         assert_eq!(codes, [code], "{text:?}");
         assert_eq!(format(&parsed), None, "{text:?}");
+    }
+}
+
+#[test]
+fn a_format_problem_sits_at_the_first_line_fmt_would_change() {
+    for (text, line, shown) in [
+        (HELLO.replace('\n', "\r\n"), 1, "// Says hello."),
+        (HELLO.trim_end_matches('\n').to_owned(), 5, "}"),
+        (format!("{HELLO}\n"), 6, ""),
+        (
+            HELLO.replace("    return", "  return"),
+            4,
+            "    return \"a\"",
+        ),
+        (
+            "function f() -> String {\n    return \"a\"\n}\n".to_owned(),
+            1,
+            "function f() -> String",
+        ),
+        ("// a\n\n\n// b\n".to_owned(), 3, "// b"),
+        ("// a\n  \n// b\n".to_owned(), 2, ""),
+        ("\u{feff}// a\r\n".to_owned(), 1, "// a"),
+        ("\u{feff}\n\n".to_owned(), 1, ""),
+        ("// a\u{a0} \n".to_owned(), 1, "// a\u{a0}"),
+    ] {
+        let problem = problem(&text).unwrap_or_else(|| panic!("no problem for {text:?}"));
+        assert_eq!(
+            (
+                problem.code(),
+                problem.path(),
+                problem.position(),
+                problem.formatted(),
+                problem.reason(),
+            ),
+            (
+                Code::Format,
+                PATH,
+                Some(Position::new(line, 1)),
+                Some(shown),
+                "Run `fam fmt`, which writes every file in the one format.",
+            ),
+            "{text:?}"
+        );
+    }
+}
+
+#[test]
+fn there_is_a_format_problem_exactly_when_formatting_changes_the_text() {
+    for source in SOURCES {
+        let places = tokens(&parse(PATH, source).tree)
+            .filter(|&(kind, _)| !is_gap(kind))
+            .count();
+        for place in 0..places {
+            for pick in 0..=GAPS.len() {
+                let mut choices = vec![0; place];
+                choices.push(u8::try_from(pick).unwrap());
+                let text = regapped(source, &choices);
+                let problem = problem(&text);
+                let changes = formatted(&text).is_some_and(|formatted| formatted != text);
+                assert_eq!(problem.is_some(), changes, "{text:?}");
+                let shown = problem.as_ref().and_then(Problem::formatted);
+                assert!(!shown.unwrap_or_default().contains('\u{feff}'), "{text:?}");
+            }
+        }
     }
 }
 

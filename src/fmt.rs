@@ -1,3 +1,4 @@
+use crate::problems::{Location, Problem};
 use crate::syntax::{NodeKind, Parse, Step, TokenKind};
 
 #[cfg(any(test, fuzzing))]
@@ -20,6 +21,27 @@ pub(crate) fn format(parse: &Parse) -> Option<String> {
     let mut text = layout.mark.to_owned();
     print(&layout.lines, &mut text);
     Some(text)
+}
+
+/// The format problem at the first line `format` would change in `text`, the source at `path`, or `None` when it has none or the source has a problem.
+pub(crate) fn check(path: &str, text: &str, parse: &Parse) -> Option<Problem> {
+    let formatted = format(parse)?;
+    let (number, line) = (1..)
+        .zip(lines(text).zip(lines(&formatted)))
+        .take_while(|&(_, pair)| pair != (None, None))
+        .find(|&(_, (had, wanted))| had != wanted)
+        .map(|(number, (_, wanted))| (number, wanted.unwrap_or_default()))?;
+    let line = line.strip_suffix('\n').unwrap_or(line);
+    // Both texts start with the byte order mark or neither does, so only the line shown leaves it out.
+    let line = line.strip_prefix('\u{feff}').unwrap_or(line);
+    Some(Problem::format(Location::line(path, number), line))
+}
+
+/// Each line of `text` with its line break, then no line for ever, so a text that ends sooner differs from a longer one where it ends.
+fn lines(text: &str) -> impl Iterator<Item = Option<&str>> {
+    text.split_inclusive('\n')
+        .map(Some)
+        .chain(std::iter::repeat(None))
 }
 
 /// A comment without the spaces and CRs at its end.

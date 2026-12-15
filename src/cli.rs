@@ -88,7 +88,7 @@ fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, T
     for arg in args {
         let word = unicode(arg)?;
         if !is_option(word) {
-            return Err(takes_no("check", word));
+            return Err(takes_no("check", word, "Run `fam check` alone."));
         }
         let option = lookup(word, &CHECK_OPTIONS).map_err(|nearest| {
             ToolError::new(format!(
@@ -107,7 +107,11 @@ fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, T
 
 fn run_fmt(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, ToolError> {
     if let Some(arg) = args.first() {
-        return Err(takes_no("fmt", unicode(arg)?));
+        return Err(takes_no(
+            "fmt",
+            unicode(arg)?,
+            "Run `fam fmt` alone, or `fam check` to see which files it would change.",
+        ));
     }
     let root = find(cwd, "fmt")?;
     let project::Project {
@@ -143,15 +147,15 @@ fn is_option(word: &str) -> bool {
     word.starts_with('-')
 }
 
-/// The tool error for `word`, an option or an argument given to `command`, which takes none of that kind.
-fn takes_no(command: &str, word: &str) -> ToolError {
+/// The tool error for `word`, an option or an argument given to `command`, which takes none of that kind. `next` says what to run instead.
+fn takes_no(command: &str, word: &str, next: &str) -> ToolError {
     let what = if is_option(word) {
         "options"
     } else {
         "arguments"
     };
     ToolError::new(format!(
-        "`{command}` takes no {what}, but got `{word}`. Run `fam {command}` alone."
+        "`{command}` takes no {what}, but got `{word}`. {next}"
     ))
 }
 
@@ -178,7 +182,9 @@ pub(crate) fn check(root: &Path) -> Result<Report, ToolError> {
     let project = project::read(root)?;
     let mut problems = project.problems;
     for source in &project.sources {
-        problems.extend(syntax::parse(source.path(), source.text()).problems);
+        let parse = syntax::parse(source.path(), source.text());
+        problems.extend(fmt::check(source.path(), source.text(), &parse));
+        problems.extend(parse.problems);
     }
     Ok(Report::new(problems))
 }

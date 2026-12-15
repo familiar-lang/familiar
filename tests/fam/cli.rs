@@ -203,11 +203,11 @@ fn fmt_takes_no_options_and_no_arguments() {
     for (args, message) in [
         (
             ["fmt", "-", "hello.fam"],
-            "fam: `fmt` takes no options, but got `-`. Run `fam fmt` alone.\n",
+            "fam: `fmt` takes no options, but got `-`. Run `fam fmt` alone, or `fam check` to see which files it would change.\n",
         ),
         (
             ["fmt", ".", "--check"],
-            "fam: `fmt` takes no arguments, but got `.`. Run `fam fmt` alone.\n",
+            "fam: `fmt` takes no arguments, but got `.`. Run `fam fmt` alone, or `fam check` to see which files it would change.\n",
         ),
     ] {
         let run = fam(dir.path(), &args);
@@ -225,7 +225,7 @@ fn fmt_takes_no_options_and_no_arguments() {
         (
             2,
             "",
-            "fam: `fmt` takes no options, but got `--check`. Run `fam fmt` alone.\n"
+            "fam: `fmt` takes no options, but got `--check`. Run `fam fmt` alone, or `fam check` to see which files it would change.\n"
         )
     );
 }

@@ -1,0 +1,10 @@
+---
+source: tests/fam/check.rs
+expression: run.stdout
+---
+FAM0006  format problem                        hello.fam:4
+         Run `fam fmt`, which writes every file in the one format.
+
+fmt          return "Hello, world!"
+
+1 problem

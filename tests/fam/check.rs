@@ -45,6 +45,26 @@ fn a_broken_signature_prints_its_problem_and_exits_1() {
     insta::assert_snapshot!("check_syntax_problem", run.stdout);
 }
 
+/// The source in `fam check`'s format problem golden: its body is indented two spaces, not four.
+const TWO_SPACES: &str =
+    "// Says hello.\nfunction hello() -> String\n{\n  return \"Hello, world!\"\n}\n";
+
+#[test]
+fn a_source_that_isnt_in_the_one_format_prints_its_problem_and_exits_1() {
+    let dir = project(&[("hello.fam", TWO_SPACES.as_bytes())]);
+    let run = fam(dir.path(), &["check"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    insta::assert_snapshot!("check_format_problem", run.stdout);
+}
+
+#[test]
+fn check_json_on_a_format_problem() {
+    let dir = project(&[("hello.fam", TWO_SPACES.as_bytes())]);
+    let run = fam(dir.path(), &["check", "--json"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    insta::assert_snapshot!("check_format_problem_json", run.stdout);
+}
+
 /// The location of each problem `fam check` printed, in order.
 fn locations(stdout: &str) -> Vec<&str> {
     stdout
@@ -187,6 +207,43 @@ fn check_survives_truncated_and_odd_files() {
         );
         assert_eq!(run.stderr, "", "{args:?}");
     }
+}
+
+/// The code of each problem `fam check` printed, in order.
+fn codes(stdout: &str) -> Vec<&str> {
+    stdout
+        .lines()
+        .filter(|line| line.starts_with("FAM"))
+        .filter_map(|line| line.split_whitespace().next())
+        .collect()
+}
+
+#[test]
+fn a_crlf_checkout_is_one_problem_per_file_and_fmt_fixes_it() {
+    let crlf = HELLO.replace('\n', "\r\n");
+    let dir = project(&[("a.fam", crlf.as_bytes()), ("b.fam", crlf.as_bytes())]);
+    let run = fam(dir.path(), &["check"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    assert_eq!(codes(&run.stdout), ["FAM0006", "FAM0006"]);
+    assert_eq!(locations(&run.stdout), ["a.fam:1", "b.fam:1"]);
+    assert!(run.stdout.ends_with("\n2 problems\n"), "{}", run.stdout);
+
+    assert_eq!(fam(dir.path(), &["fmt"]).code, 0);
+    let run = fam(dir.path(), &["check"]);
+    assert_eq!(
+        (run.code, run.stdout.as_str(), run.stderr.as_str()),
+        (0, "no problems\n", "")
+    );
+}
+
+#[test]
+fn a_source_with_a_syntax_problem_gets_no_format_problem() {
+    let broken = HELLO.replace("hello()", "hello(").replace('\n', "\r\n");
+    let dir = project(&[("a.fam", broken.as_bytes()), ("b.fam", b"say hello\r\n")]);
+    let run = fam(dir.path(), &["check"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    assert_eq!(codes(&run.stdout), ["FAM0005", "FAM0004"]);
+    assert_eq!(locations(&run.stdout), ["a.fam:2", "b.fam:1"]);
 }
 
 /// Runs `fam` with `args` in the project folder `root` and again in its folder `notes`, and checks that both give the same.

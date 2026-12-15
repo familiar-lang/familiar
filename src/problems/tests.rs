@@ -24,6 +24,10 @@ impl Problem {
     pub(crate) fn reason(&self) -> &str {
         &self.reason
     }
+
+    pub(crate) fn formatted(&self) -> Option<&str> {
+        self.formatted.as_deref()
+    }
 }
 
 impl Position {
@@ -119,6 +123,32 @@ fn a_long_title_pushes_the_location_two_spaces_past_it() {
 }
 
 #[test]
+fn a_formatted_line_prints_escaped_under_the_reason() {
+    let problem = Problem::format(Location::line("a.fam", 2), "\u{1b}a\u{7f}\tb");
+    assert_eq!(
+        Report::new(vec![problem]).text(),
+        format!(
+            "FAM0006  format problem{}a.fam:2\n         Run `fam fmt`, which writes every file in the one format.\n\nfmt      \\u{{1b}}a\\u{{7f}}\tb\n\n1 problem\n",
+            " ".repeat(24)
+        )
+    );
+}
+
+#[test]
+fn an_empty_formatted_line_prints_nothing() {
+    let empty = Problem::format(Location::line("a.fam", 2), "");
+    let plain = Problem::new(
+        Code::Format,
+        Location::line("a.fam", 2),
+        empty.reason().to_owned(),
+    );
+    assert_eq!(
+        Report::new(vec![empty]).text(),
+        Report::new(vec![plain]).text()
+    );
+}
+
+#[test]
 fn summary_counts_problems() {
     assert_eq!(Report::new(Vec::new()).text(), "no problems\n");
     let two = Report::new(vec![
@@ -153,6 +183,20 @@ fn json_escapes_all_of_del_and_c1_and_nothing_past_them() {
         !json.contains(['\t', '\u{7f}', '\u{80}', '\u{9f}']),
         "{json}"
     );
+}
+
+#[test]
+fn json_escapes_control_characters_in_a_formatted_line() {
+    let problem = Problem::format(Location::line("a.fam", 1), "\u{1b}a\u{7f}");
+    let json = Report::new(vec![problem]).json();
+    assert!(json.contains(r#""formatted":"\u001ba\u007f""#), "{json}");
+    assert!(!json.contains(['\u{1b}', '\u{7f}']), "{json}");
+}
+
+#[test]
+fn an_empty_formatted_line_is_an_empty_string_in_json() {
+    let json = Report::new(vec![Problem::format(Location::line("a.fam", 1), "")]).json();
+    assert!(json.contains(r#""formatted":"""#), "{json}");
 }
 
 /// The schema the report types give, pretty-printed with a final LF.
@@ -192,6 +236,7 @@ fn the_schema_fixes_the_version_the_unit_and_the_code_shape() {
         json!({"line": ["column"], "column": ["line"]})
     );
     assert_eq!(location["properties"]["path"]["sourceText"], true);
+    assert_eq!(problem["formatted"]["sourceText"], true);
     let text = schema.to_string();
     assert!(!text.contains("severity"), "{text}");
     assert!(!text.contains("additionalProperties"), "{text}");
@@ -204,7 +249,8 @@ fn json_output_matches_the_schema() {
     let clean = Report::new(Vec::new()).json();
     let positioned = Report::new(vec![problem(Code::NotUtf8, "a.fam", true)]).json();
     let whole_file = Report::new(vec![problem(Code::LinkedSource, "a.fam", false)]).json();
-    for json in [&clean, &positioned, &whole_file] {
+    let format = Report::new(vec![Problem::format(Location::line("a.fam", 1), "a")]).json();
+    for json in [&clean, &positioned, &whole_file, &format] {
         let instance = parse(json);
         let result = validator.validate(&instance);
         assert!(result.is_ok(), "{json}: {result:?}");
@@ -213,6 +259,10 @@ fn json_output_matches_the_schema() {
     let mut with_fixes = parse(&positioned);
     with_fixes["problems"][0]["fixes"] = json!([]);
     assert!(validator.is_valid(&with_fixes), "{with_fixes}");
+
+    let mut null = parse(&format);
+    null["problems"][0]["formatted"] = Value::Null;
+    assert!(!validator.is_valid(&null), "{null}");
 
     let version_2 = clean.replace(r#""formatVersion":1"#, r#""formatVersion":2"#);
     assert!(!validator.is_valid(&parse(&version_2)), "{version_2}");

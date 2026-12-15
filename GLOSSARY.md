@@ -10,6 +10,7 @@ Familiar's own words, from `dev/design.md`, which owns their full meaning. Use t
 | source | A `.fam` file below the project that `fam check` reads | |
 | syntax tree | The tree `fam` parses a source into. It keeps every character, so it prints back the source exactly | AST |
 | the one format | How every source is laid out, computed from its syntax tree. `fam fmt` writes it | style |
+| format problem | A source whose text isn't what `fam fmt` would write | |
 | declaration line | A line that starts with a declaration keyword, after `private` or `export` if either is there, and then a name or a string. It starts a new declaration, even inside a broken one | |
 | link | A symbolic link or junction. `fam` never follows one | symlink |
 | lint | A problem about legal code that is likely a mistake. It fails `check` but lets `test` and `dev` run | warning |
