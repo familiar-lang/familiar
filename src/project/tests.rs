@@ -788,13 +788,13 @@ fn stored(entries: &[(u16, u16, u32)]) -> Vec<u8> {
     list
 }
 
-/// A list that gives the user `me` an entry of its own, the group the permissions `group` and the mask `rw-`.
+/// A list that gives the user `me` an entry of its own, the group no permissions and the mask `rw-`.
 #[cfg(target_os = "linux")]
-fn list_naming(me: u32, group: u16) -> Vec<u8> {
+fn list_naming(me: u32) -> Vec<u8> {
     stored(&[
         (OWNER, 6, NO_ID),
         (NAMED_USER, 6, me),
-        (GROUP, group, NO_ID),
+        (GROUP, 0, NO_ID),
         (MASK, 6, NO_ID),
         (OTHER, 0, NO_ID),
     ])
@@ -803,22 +803,22 @@ fn list_naming(me: u32, group: u16) -> Vec<u8> {
 #[cfg(target_os = "linux")]
 const NO_LISTS: &str = "the tests that give a file an access list need a temporary folder on a file system that keeps them, such as ext4";
 
-/// Gives the file at `path` the attribute `name` holding `list`, through an open handle.
+/// Gives the file at `path` the access list `list`, through an open handle.
 #[cfg(target_os = "linux")]
 #[expect(
     clippy::disallowed_methods,
     reason = "the test opens a file to give it a list"
 )]
-fn give_list(path: &Path, name: &str, list: &[u8]) {
+fn give_list(path: &Path, list: &[u8]) {
     let file = std::fs::File::open(path).unwrap();
-    rustix::fs::fsetxattr(&file, name, list, rustix::fs::XattrFlags::empty()).expect(NO_LISTS);
+    rustix::fs::fsetxattr(&file, ACCESS, list, rustix::fs::XattrFlags::empty()).expect(NO_LISTS);
 }
 
-/// The attribute `name` of the file at `path`, or `None` when it has none.
+/// The access list of the file at `path`, or `None` when it has none.
 #[cfg(target_os = "linux")]
-fn list_of(path: &Path, name: &str) -> Option<Vec<u8>> {
+fn list_of(path: &Path) -> Option<Vec<u8>> {
     let mut list = vec![0; ATTRIBUTE_LIMIT];
-    match rustix::fs::getxattr(path, name, &mut list) {
+    match rustix::fs::getxattr(path, ACCESS, &mut list) {
         Ok(len) => {
             list.truncate(len);
             Some(list)
@@ -834,12 +834,12 @@ fn list_of(path: &Path, name: &str) -> Option<Vec<u8>> {
 fn a_rewritten_source_keeps_its_access_list() {
     let dir = project(&[("sub/x.fam", OLD)]);
     let file = dir.path().join("sub/x.fam");
-    give_list(&file, ACCESS, &list_naming(owner(dir.path()), 0));
-    let list = list_of(&file, ACCESS);
+    give_list(&file, &list_naming(owner(dir.path())));
+    let list = list_of(&file);
     let source = source_at(dir.path(), "sub/x.fam");
     write(dir.path(), &source, NEW).unwrap();
     assert_eq!(bytes(&file), NEW.as_bytes());
-    assert_eq!(list_of(&file, ACCESS), list);
+    assert_eq!(list_of(&file), list);
 }
 
 #[test]
@@ -872,6 +872,60 @@ fn a_source_with_another_hard_link_inside_the_project_isnt_written() {
     );
     assert_eq!(bytes(&file), OLD);
     assert_eq!(bytes(&other), OLD);
+}
+
+#[test]
+fn a_hard_linked_source_that_also_changed_gives_the_hard_links_message() {
+    let dir = project(&[("sub/x.fam", OLD)]);
+    let file = dir.path().join("sub/x.fam");
+    let other = dir.path().join("y.fam");
+    std::fs::hard_link(&file, &other).unwrap();
+    let source = source_at(dir.path(), "sub/x.fam");
+    let changed = b"// changed\n";
+    std::fs::write(&other, changed).unwrap();
+    assert_eq!(
+        write_error(dir.path(), &source, NEW),
+        Some(hard_link("sub/x.fam"))
+    );
+    assert_eq!(bytes(&file), changed);
+    assert_eq!(bytes(&other), changed);
+}
+
+/// Another program holds the source mapped, so Windows refuses to shorten it once the new text is in.
+#[cfg(windows)]
+#[test]
+fn a_failed_write_puts_the_old_text_back() {
+    use std::io::BufRead;
+    let old = b"// old, and longer than the new\n";
+    let dir = project(&[("sub/x.fam", old)]);
+    let file = dir.path().join("sub/x.fam");
+    let source = source_at(dir.path(), "sub/x.fam");
+    let script = "$stream = [IO.FileStream]::new($env:MAPPED, 'Open', 'Read', 'ReadWrite, Delete'); \
+        $map = [IO.MemoryMappedFiles.MemoryMappedFile]::CreateFromFile($stream, [NullString]::Value, 0, 'Read', $null, 'None', $true); \
+        $view = $map.CreateViewAccessor(0, 0, 'Read'); \
+        'mapped'; \
+        [Console]::In.ReadToEnd() | Out-Null";
+    let mut mapper = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        .env("MAPPED", &file)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut line = String::new();
+    std::io::BufReader::new(mapper.stdout.as_mut().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    assert_eq!(
+        line.trim_end(),
+        "mapped",
+        "PowerShell didn't map the source"
+    );
+    let error = write_error(dir.path(), &source, NEW);
+    drop(mapper.stdin.take());
+    assert!(mapper.wait().unwrap().success(), "PowerShell failed");
+    assert_eq!(error, Some(cant_write("sub/x.fam")));
+    assert_eq!(bytes(&file), old);
 }
 
 #[test]

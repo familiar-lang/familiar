@@ -191,11 +191,11 @@ fn fmt_under_a_size_limit(dir: &Path) -> (std::process::ExitStatus, String) {
     (output.status, String::from_utf8(output.stderr).unwrap())
 }
 
+/// Putting the old text back stops at the same limit, but only after it has written over all that the new text did.
 #[cfg(unix)]
 #[test]
 fn a_write_stopped_partway_says_the_source_may_be_part_written() {
     let old = large();
-    let new = old.replace('\r', "");
     let dir = project(&[("x.fam", old.as_bytes())]);
     let (status, stderr) = fmt_under_a_size_limit(dir.path());
     assert_eq!(
@@ -205,13 +205,8 @@ fn a_write_stopped_partway_says_the_source_may_be_part_written() {
             "fam: `x.fam` wasn't written whole and may hold part of the new text. Put its old text back, such as from version control, then run `fam` again.\n"
         )
     );
-    let text = bytes(&dir.path().join("x.fam"));
-    assert_eq!(text.len(), old.len());
-    let (old, new) = (old.as_bytes(), new.as_bytes());
-    let cut = (1..=new.len()).find(|&n| text[..n] == new[..n] && text[n..] == old[n..]);
     assert!(
-        text != old && cut.is_some(),
-        "not a start of the new text and then the old bytes: {}",
-        String::from_utf8_lossy(&text)
+        bytes(&dir.path().join("x.fam")) == old.as_bytes(),
+        "x.fam doesn't hold its old text"
     );
 }

@@ -314,9 +314,8 @@ fn read_file(path: &Path) -> io::Result<Option<Vec<u8>>> {
     read_at_most(File::open(path)?, FILE_LIMIT_MIB * 1024 * 1024)
 }
 
-/// Rewrites `source`, in the project at `root`, with `text` in place, so the file keeps its owner, group, mode, access lists and other attributes.
-/// On Unix writing can clear the set-user-ID and set-group-ID bits, by the system's rules.
-/// A check that refuses the source leaves it as it was. A failure once the rewrite starts can leave it part written.
+/// Rewrites `source`, in the project at `root`, with `text` in place.
+/// A check that refuses the source leaves it as it was. A failed write puts the old text back, and only when that fails too can the source be left part written.
 /// `source` is one that `read(root)` gave, so its path stays inside the project.
 pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), ToolError> {
     let shown = &source.path;
@@ -334,15 +333,19 @@ pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), Tool
         reason = "no target Rust builds for has a `usize` wider than 64 bits"
     )]
     let limit = u64::try_from(source.text.len()).expect("a `usize` fits in a `u64`");
-    let (file, bytes) = read_source(&path, limit, shown)?;
+    let (mut file, bytes) = read_source(&path, limit, shown)?;
     if bytes.as_deref() != Some(source.text.as_bytes()) {
         return Err(changed(shown));
     }
-    rewrite(file, text).map_err(|_| {
-        ToolError::new(format!(
-            "`{shown}` wasn't written whole and may hold part of the new text. Put its old text back, such as from version control, then run `fam` again."
-        ))
-    })
+    if rewrite(&mut file, text).is_err() {
+        return Err(match rewrite(&mut file, &source.text) {
+            Ok(()) => cant_write(shown),
+            Err(_) => ToolError::new(format!(
+                "`{shown}` wasn't written whole and may hold part of the new text. Put its old text back, such as from version control, then run `fam` again."
+            )),
+        });
+    }
+    Ok(())
 }
 
 /// The tool error for a source `fam` can't write, shown as `shown`.
@@ -421,7 +424,7 @@ fn read_at_most(reader: impl io::Read, limit: u64) -> io::Result<Option<Vec<u8>>
 
 /// Puts `text` in the open source `file` in place of its bytes, and waits until it is on disk.
 /// The length is set after the text is written, so a reader at the same moment never sees an empty file.
-fn rewrite(mut file: File, text: &str) -> io::Result<()> {
+fn rewrite(file: &mut File, text: &str) -> io::Result<()> {
     file.seek(SeekFrom::Start(0))?;
     file.write_all(text.as_bytes())?;
     let len = file.stream_position()?;

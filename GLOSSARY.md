@@ -13,6 +13,7 @@ Familiar's own words, from `dev/design.md`, which owns their full meaning. Use t
 | format problem | The problem a source has when its text isn't what `fam fmt` would write | |
 | declaration line | A line that starts with a declaration keyword, after `private` or `export` if either is there, and then a name or a string. It starts a new declaration, even inside a broken one | |
 | link | A symbolic link or junction. `fam` never follows one | symlink |
+| hard link | Another name for the same file, in any folder. It isn't a link. `fam` never writes a source that has one | |
 | lint | A problem about legal code that is likely a mistake. It fails `check` but lets `test` and `dev` run | warning |
 | habit | A form brought from another language, reported with the Familiar form and a fix | anti-pattern |
 | safe fix | A fix `fam check --fix` applies, because calling code sees no change, a full `fam test` needs nothing new and it adds no problem | auto-fix |
