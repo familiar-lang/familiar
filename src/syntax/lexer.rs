@@ -207,7 +207,7 @@ fn at_line_break(cursor: &Cursor) -> bool {
     take_line_break(&mut cursor.clone(), &mut String::new())
 }
 
-/// False at the end of the text.
+/// `cursor` is at a line break or the end of the text. False at the end of the text.
 fn declaration_line_follows(cursor: &Cursor) -> bool {
     let mut ahead = cursor.clone();
     take_line_break(&mut ahead, &mut String::new());

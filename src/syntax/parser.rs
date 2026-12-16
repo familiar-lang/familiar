@@ -303,7 +303,7 @@ impl Parser<'_> {
         value == Some(TokenKind::UnclosedString)
     }
 
-    /// Takes unread text in a body up to where a statement ends. Text that ends at once gives nothing.
+    /// Text that ends at once gives nothing.
     fn unread_statement(&mut self, parent: NodeId, form: &str) {
         self.unread(parent, form, statement_end());
     }
@@ -402,7 +402,6 @@ impl Parser<'_> {
         }
     }
 
-    /// When the next token isn't of `kind`, reports that `what` was expected.
     fn require(&mut self, kind: TokenKind, what: &str) -> Result<(), Unexpected> {
         if self.take(kind) {
             Ok(())
@@ -483,7 +482,7 @@ fn is_code(token: &Token) -> bool {
     )
 }
 
-/// Whether a token ends what a line holds: its line break, or a comment.
+/// A line break or a comment.
 fn ends_line(token: &Token) -> bool {
     matches!(token.kind, TokenKind::Newline | TokenKind::Comment)
 }
