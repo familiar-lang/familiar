@@ -2,8 +2,8 @@ use std::path::Path;
 
 use tempfile::TempDir;
 
-use super::{NEW, OLD, mode, names, source_at, write_error};
-use crate::project::{ATTRIBUTE_LIMIT, access_list, write};
+use super::{NEW, OLD, kept, mode, names, source_at, write_error, write_new_error};
+use crate::project::{ATTRIBUTE_LIMIT, Kept, access_list, names_unseen, write};
 use crate::tests::{bytes, project};
 
 #[expect(clippy::disallowed_methods, reason = "the test reads the owner")]
@@ -20,11 +20,16 @@ const DEFAULT: &str = "system.posix_acl_default";
 const OWNER: u16 = 0x01;
 const NAMED_USER: u16 = 0x02;
 const GROUP: u16 = 0x04;
+const NAMED_GROUP: u16 = 0x08;
 const MASK: u16 = 0x10;
 const OTHER: u16 = 0x20;
 
 /// The id of an entry that names no user or group.
 const NO_ID: u32 = u32::MAX;
+
+/// The ids Linux shows for an owner or group, and in a list for a named user or group, that a user namespace doesn't map.
+const UNMAPPED_ID: u32 = 65_534;
+const UNMAPPED_LIST_ID: u32 = u32::MAX;
 
 /// A list as Linux stores it, from its entries, each a tag, its permissions and an id, in order of tag and then id.
 fn stored(entries: &[(u16, u16, u32)]) -> Vec<u8> {
@@ -160,4 +165,88 @@ fn a_file_system_that_keeps_no_lists_gives_no_list() {
         "the test needs `/proc` on a file system that keeps no lists"
     );
     assert_eq!(access_list(&file).unwrap(), None);
+}
+
+/// Writes the source `sub/x.fam` through `write_new` with its `Kept` changed by `change`, and checks that it was refused for `what` `fam` can't see: its bytes stay as they were, and nothing is left beside it.
+fn assert_refused_as_unseen(change: impl FnOnce(&mut Kept), what: &str) {
+    let dir = project(&[("sub/x.fam", OLD)]);
+    let sub = dir.path().join("sub");
+    let mut kept = kept(&sub.join("x.fam"));
+    change(&mut kept);
+    assert_eq!(
+        write_new_error(&sub, &kept),
+        Some(format!(
+            "fam: `sub/x.fam` has {what} `fam` can't see from here, so it wasn't written. Run `fam` outside the user namespace, such as on the host, then run `fam` again."
+        ))
+    );
+    assert_eq!(bytes(&sub.join("x.fam")), OLD);
+    assert_eq!(names(&sub), ["x.fam"]);
+}
+
+#[test]
+fn an_owner_fam_cant_see_is_refused() {
+    assert_refused_as_unseen(|kept| kept.owner = UNMAPPED_ID, "an owner");
+}
+
+#[test]
+fn a_group_fam_cant_see_is_refused() {
+    assert_refused_as_unseen(|kept| kept.group = UNMAPPED_ID, "a group");
+}
+
+#[test]
+fn a_named_user_fam_cant_see_is_refused() {
+    let list = stored(&[
+        (OWNER, 6, NO_ID),
+        (NAMED_USER, 6, UNMAPPED_LIST_ID),
+        (GROUP, 4, NO_ID),
+        (MASK, 6, NO_ID),
+        (OTHER, 0, NO_ID),
+    ]);
+    assert_refused_as_unseen(|kept| kept.list = Some(list), "an access list entry");
+}
+
+#[test]
+fn a_named_group_fam_cant_see_is_refused() {
+    let list = stored(&[
+        (OWNER, 6, NO_ID),
+        (GROUP, 4, NO_ID),
+        (NAMED_GROUP, 6, UNMAPPED_LIST_ID),
+        (MASK, 6, NO_ID),
+        (OTHER, 0, NO_ID),
+    ]);
+    assert_refused_as_unseen(|kept| kept.list = Some(list), "an access list entry");
+}
+
+#[test]
+fn only_a_named_entry_can_be_unseen() {
+    for (entries, unseen) in [
+        (vec![], false),
+        (
+            vec![
+                (OWNER, 6, NO_ID),
+                (GROUP, 4, NO_ID),
+                (MASK, 6, NO_ID),
+                (OTHER, 0, NO_ID),
+            ],
+            false,
+        ),
+        (vec![(NAMED_USER, 6, 1000)], false),
+        (vec![(NAMED_GROUP, 6, 100)], false),
+        (vec![(NAMED_USER, 6, UNMAPPED_LIST_ID)], true),
+        (vec![(NAMED_GROUP, 6, UNMAPPED_LIST_ID)], true),
+        (
+            vec![
+                (OWNER, 6, NO_ID),
+                (NAMED_USER, 6, 1000),
+                (NAMED_USER, 6, UNMAPPED_LIST_ID),
+                (GROUP, 4, NO_ID),
+                (NAMED_GROUP, 4, 100),
+                (MASK, 6, NO_ID),
+                (OTHER, 0, NO_ID),
+            ],
+            true,
+        ),
+    ] {
+        assert_eq!(names_unseen(&stored(&entries)), unseen, "{entries:?}");
+    }
 }

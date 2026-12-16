@@ -49,6 +49,12 @@ If your editor saved `hello.fam` with CR LF line endings or without a final line
 
 `fam` doesn't read most of the language yet, so it can report problems in code the spec allows.
 
+## Limits
+
+- In a user namespace, such as a rootless container, `fam fmt` doesn't rewrite a source whose owner, group or access list it can't see, and says so.
+- On a file system that refuses a change of a file's owner, group or mode, `fam fmt` writes nothing there and says so.
+- `fam` can't tell a closed stdout from one that works. A command run with stdout closed prints nothing and exits as if it had printed. `fam fmt` still writes every file, and `fam check` keeps its exit code.
+
 ## Working on Familiar
 
 To work on Familiar, install Rust with rustup. It picks up the pinned toolchain from `rust-toolchain.toml`. Then, from the repo's root:

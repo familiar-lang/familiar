@@ -323,6 +323,7 @@ const NEW_NAMES: u32 = 10;
 /// Replaces `source`, in the project at `root`, with `text` through a new file renamed over it, or leaves it as it was.
 /// `source` is one that `read(root)` gave, so its path stays inside the project.
 /// The new file keeps the source's mode, on Unix its owner and group, and on Linux its POSIX access list, or the source stays as it was.
+/// On Linux a source `fam` can't see who has access to, such as one whose owner the user namespace doesn't map, is refused.
 /// On Windows the new file's owner is its writer and its access list is its folder's.
 pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), ToolError> {
     let shown = &source.path;
@@ -350,7 +351,14 @@ pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), Tool
 }
 
 /// Replaces the source at `path`, which `write` has checked, with `text` through a new file that has all of `kept` before any text, or leaves it as it was. `shown` names the source in a tool error.
+/// On Linux it refuses a source `fam` can't see who has access to before it makes the new file.
 fn write_new(path: &Path, shown: &str, kept: &Kept, text: &str) -> Result<(), ToolError> {
+    #[cfg(target_os = "linux")]
+    if let Some(what) = unseen(kept) {
+        return Err(ToolError::new(format!(
+            "`{shown}` has {what} `fam` can't see from here, so it wasn't written. Run `fam` outside the user namespace, such as on the host, then run `fam` again."
+        )));
+    }
     let Some((new, file)) = make_new(path).map_err(|_| cant_write(shown))? else {
         let folder = shown.rsplit_once('/').map_or("", |(folder, _)| folder);
         let first = joined(folder, &new_name(0));
@@ -466,6 +474,44 @@ fn access_list(file: &File) -> io::Result<Option<Vec<u8>>> {
         Err(rustix::io::Errno::NODATA | rustix::io::Errno::OPNOTSUPP) => Ok(None),
         Err(error) => Err(error.into()),
     }
+}
+
+/// The id Linux shows for an owner or group that the user namespace `fam` runs in doesn't map.
+#[cfg(target_os = "linux")]
+const UNMAPPED_ID: u32 = 65_534;
+
+/// The id Linux shows in an access list entry for a user or group that the user namespace `fam` runs in doesn't map.
+#[cfg(target_os = "linux")]
+const UNMAPPED_LIST_ID: u32 = u32::MAX;
+
+/// What `fam` can't see of the source `kept` was read from, if anything: its owner, its group or an access list entry, in that order.
+#[cfg(target_os = "linux")]
+fn unseen(kept: &Kept) -> Option<&'static str> {
+    if kept.owner == UNMAPPED_ID {
+        Some("an owner")
+    } else if kept.group == UNMAPPED_ID {
+        Some("a group")
+    } else if kept.list.as_deref().is_some_and(names_unseen) {
+        Some("an access list entry")
+    } else {
+        None
+    }
+}
+
+/// Whether the access list `list`, as Linux stores it, has a named user or named group entry with the id `UNMAPPED_LIST_ID`.
+#[cfg(target_os = "linux")]
+fn names_unseen(list: &[u8]) -> bool {
+    const NAMED_USER: u16 = 0x02;
+    const NAMED_GROUP: u16 = 0x08;
+    // After a 4-byte version, each entry is a tag, its permissions and an id, little-endian.
+    // The owner, group, mask and other entries always hold `UNMAPPED_LIST_ID`, so only the tag tells them apart.
+    let (entries, _) = list.get(4..).unwrap_or_default().as_chunks::<8>();
+    entries
+        .iter()
+        .any(|&[tag_0, tag_1, _, _, id_0, id_1, id_2, id_3]| {
+            matches!(u16::from_le_bytes([tag_0, tag_1]), NAMED_USER | NAMED_GROUP)
+                && u32::from_le_bytes([id_0, id_1, id_2, id_3]) == UNMAPPED_LIST_ID
+        })
 }
 
 /// The bytes `reader` gives, or `None` when there are more than `limit`. Takes at most one byte more than `limit`.
