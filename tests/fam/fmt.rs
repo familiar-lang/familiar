@@ -211,3 +211,32 @@ fn a_write_stopped_partway_says_the_source_may_be_part_written() {
         "x.fam doesn't hold its old text"
     );
 }
+
+/// A source just under the size limit whose format is just over it, so its old text goes back whole.
+#[cfg(unix)]
+#[test]
+fn a_short_source_fmt_grows_past_the_limit_keeps_its_old_text() {
+    let source = |text: &str| {
+        let functions: Vec<_> = "abcdefghijklm"
+            .chars()
+            .map(|name| text.replace("function hello", &format!("function hello{name}")))
+            .collect();
+        format!("// {}\n\n{}", "x".repeat(67), functions.join("\n"))
+    };
+    let (old, new) = (source(UNFORMATTED), source(FORMATTED));
+    assert_eq!(
+        (old.len(), new.len()),
+        (1020, 1046),
+        "the lengths around the limit"
+    );
+    let dir = project(&[("x.fam", old.as_bytes())]);
+    let (status, stderr) = fmt_under_a_size_limit(dir.path());
+    assert_eq!(
+        (status.code(), stderr.as_str()),
+        (
+            Some(2),
+            "fam: `x.fam` couldn't be written, so its old text was put back. Check that no other program has it open, then run `fam` again.\n"
+        )
+    );
+    assert_eq!(bytes(&dir.path().join("x.fam")), old.as_bytes());
+}

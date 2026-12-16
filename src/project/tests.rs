@@ -4,8 +4,8 @@ use std::path::Path;
 use tempfile::TempDir;
 
 use super::{
-    Source, check_project_file, find, is_linked_source, is_source, links, list, read, read_at_most,
-    write,
+    Source, check_project_file, find, hard_links, is_linked_source, is_source, list, read,
+    read_at_most, write,
 };
 use crate::problems::{Code, Position};
 use crate::tests::{FILE_LIMIT, bytes, language_line, link_file, link_folder, project};
@@ -623,9 +623,16 @@ fn cant_write(path: &str) -> String {
     format!("fam: can't write `{path}`. Check that you can write it, then run `fam` again.")
 }
 
+#[cfg(windows)]
+fn put_back(path: &str) -> String {
+    format!(
+        "fam: `{path}` couldn't be written, so its old text was put back. Check that no other program has it open, then run `fam` again."
+    )
+}
+
 fn hard_link(path: &str) -> String {
     format!(
-        "fam: `{path}` has another hard link, and `fam` never writes through one. Remove the other link, then run `fam` again."
+        "fam: `{path}` has another hard link, and `fam` never writes through one. Remove its other hard link, then run `fam` again."
     )
 }
 
@@ -917,7 +924,7 @@ fn a_failed_write_puts_the_old_text_back() {
     let error = write_error(dir.path(), &source, NEW);
     drop(mapper.stdin.take());
     assert!(mapper.wait().unwrap().success(), "PowerShell failed");
-    assert_eq!(error, Some(cant_write("sub/x.fam")));
+    assert_eq!(error, Some(put_back("sub/x.fam")));
     assert_eq!(bytes(&file), old);
 }
 
@@ -936,7 +943,7 @@ fn a_source_whose_name_is_gone_after_the_open_isnt_written() {
         .unwrap();
     std::fs::remove_file(&path).unwrap();
     assert_eq!(
-        links(&file, "x.fam")
+        hard_links(&file, "x.fam")
             .err()
             .map(|error| error.to_string())
             .as_deref(),

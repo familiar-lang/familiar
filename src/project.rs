@@ -328,18 +328,15 @@ pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), Tool
             )));
         }
     }
-    #[expect(
-        clippy::expect_used,
-        reason = "no target Rust builds for has a `usize` wider than 64 bits"
-    )]
-    let limit = u64::try_from(source.text.len()).expect("a `usize` fits in a `u64`");
-    let (mut file, bytes) = read_source(&path, limit, shown)?;
+    let (mut file, bytes) = read_source(&path, byte_len(&source.text), shown)?;
     if bytes.as_deref() != Some(source.text.as_bytes()) {
         return Err(changed(shown));
     }
     if rewrite(&mut file, text).is_err() {
         return Err(match rewrite(&mut file, &source.text) {
-            Ok(()) => cant_write(shown),
+            Ok(()) => ToolError::new(format!(
+                "`{shown}` couldn't be written, so its old text was put back. Check that no other program has it open, then run `fam` again."
+            )),
             Err(_) => ToolError::new(format!(
                 "`{shown}` wasn't written whole and may hold part of the new text. Put its old text back, such as from version control, then run `fam` again."
             )),
@@ -372,7 +369,7 @@ fn is_link(path: &Path) -> io::Result<bool> {
 }
 
 /// The source at `path`, open for reading and writing, and its bytes as `read_at_most` gives them. `shown` names it in a tool error.
-/// Opening it for writing makes the system say whether it may be written. Anything but a file is refused, since a fifo opened this way would never end a read, and so is a file `links` refuses.
+/// Opening it for writing makes the system say whether it may be written. Anything but a file is refused, since a fifo opened this way would never end a read, and so is a file `hard_links` refuses.
 #[expect(
     clippy::disallowed_methods,
     reason = "the one place that opens a source for writing, after each name on its path was asked about"
@@ -386,14 +383,14 @@ fn read_source(path: &Path, limit: u64, shown: &str) -> Result<(File, Option<Vec
     if !file.metadata().map_err(|_| cant_write(shown))?.is_file() {
         return Err(cant_write(shown));
     }
-    links(&file, shown)?;
+    hard_links(&file, shown)?;
     let bytes = read_at_most(&file, limit).map_err(|_| cant_write(shown))?;
     Ok((file, bytes))
 }
 
-/// Refuses the open source `file` unless its own name is its one link, so a write changes no other file. `shown` names it in a tool error.
+/// Refuses the open source `file` when it has another hard link, so a write changes no other file. `shown` names it in a tool error.
 /// A count of 0 means its name was removed or replaced after the open.
-fn links(file: &File, shown: &str) -> Result<(), ToolError> {
+fn hard_links(file: &File, shown: &str) -> Result<(), ToolError> {
     #[cfg(unix)]
     #[expect(
         clippy::disallowed_methods,
@@ -409,7 +406,7 @@ fn links(file: &File, shown: &str) -> Result<(), ToolError> {
         1 => Ok(()),
         0 => Err(changed(shown)),
         _ => Err(ToolError::new(format!(
-            "`{shown}` has another hard link, and `fam` never writes through one. Remove the other link, then run `fam` again."
+            "`{shown}` has another hard link, and `fam` never writes through one. Remove its other hard link, then run `fam` again."
         ))),
     }
 }
@@ -424,10 +421,19 @@ fn read_at_most(reader: impl io::Read, limit: u64) -> io::Result<Option<Vec<u8>>
 
 /// Puts `text` in the open source `file` in place of its bytes, and waits until it is on disk.
 /// The length is set after the text is written, so a reader at the same moment never sees an empty file.
+/// On Unix writing can clear the set-user-ID and set-group-ID bits, by the system's rules.
 fn rewrite(file: &mut File, text: &str) -> io::Result<()> {
     file.seek(SeekFrom::Start(0))?;
     file.write_all(text.as_bytes())?;
-    let len = file.stream_position()?;
-    file.set_len(len)?;
+    file.set_len(byte_len(text))?;
     file.sync_all()
+}
+
+/// The length of `text` in bytes.
+#[expect(
+    clippy::expect_used,
+    reason = "no target Rust builds for has a `usize` wider than 64 bits"
+)]
+fn byte_len(text: &str) -> u64 {
+    u64::try_from(text.len()).expect("a `usize` fits in a `u64`")
 }
