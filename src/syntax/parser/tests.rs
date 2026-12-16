@@ -1292,7 +1292,7 @@ fn a_declaration_with_export_is_unread() {
 }
 
 #[test]
-fn an_unread_declaration_runs_to_the_next_strong_start() {
+fn an_unread_declaration_runs_to_the_next_declaration_line() {
     assert_parses(
         "type A = Int\nfoo\ntype\nfunction (\n\n// Says b.\nfunction b() {}\n",
         &[

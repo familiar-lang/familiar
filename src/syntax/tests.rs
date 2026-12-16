@@ -41,20 +41,20 @@ fn declaration_start_reads_a_keyword_then_a_name_or_string() {
     ] {
         assert_eq!(
             declaration_start(&format!("{keyword} x")),
-            Start::Strong,
+            Start::DeclarationLine,
             "{keyword:?}"
         );
     }
     for (line, start) in [
-        ("function f()", Start::Strong),
-        ("  private function f", Start::Strong),
-        ("test \"a name\"", Start::Strong),
-        ("function \"open", Start::Strong),
-        ("export function f", Start::Strong),
-        ("export private function f", Start::Strong),
-        ("private export function f", Start::Strong),
-        ("\t export\tfunction \tf", Start::Strong),
-        ("function\"a\"", Start::Strong),
+        ("function f()", Start::DeclarationLine),
+        ("  private function f", Start::DeclarationLine),
+        ("test \"a name\"", Start::DeclarationLine),
+        ("function \"open", Start::DeclarationLine),
+        ("export function f", Start::DeclarationLine),
+        ("export private function f", Start::DeclarationLine),
+        ("private export function f", Start::DeclarationLine),
+        ("\t export\tfunction \tf", Start::DeclarationLine),
+        ("function\"a\"", Start::DeclarationLine),
         ("function (", Start::Keyword),
         ("type", Start::Keyword),
         ("function 'a'", Start::Keyword),

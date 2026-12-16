@@ -61,15 +61,15 @@ pub(crate) fn check(text: &str) -> bool {
         return false;
     };
     let program = program(&parsed.tree);
-    assert_holds(&formatted, &program, &formatted);
+    assert_program_and_format(&formatted, &program, &formatted);
     for respaced in respaced(&parsed.tree) {
-        assert_holds(&respaced, &program, &formatted);
+        assert_program_and_format(&respaced, &program, &formatted);
     }
     true
 }
 
-/// Asserts that `text` has no problem, and that its program is `expected` and its formatted text `formatted`.
-fn assert_holds(text: &str, expected: &[Step], formatted: &str) {
+/// Also asserts that `text` has no problem.
+fn assert_program_and_format(text: &str, expected: &[Step], formatted: &str) {
     let parsed = parse(PATH, text);
     assert_eq!(program(&parsed.tree), expected, "the program of {text:?}");
     assert_eq!(
@@ -83,7 +83,7 @@ fn assert_holds(text: &str, expected: &[Step], formatted: &str) {
 fn program(tree: &Tree) -> Vec<Step<'_>> {
     tree.walk()
         .filter_map(|step| match step {
-            Step::Token(kind, _) if is_gap(kind) => None,
+            Step::Token(kind, _) if is_space_or_newline(kind) => None,
             Step::Token(TokenKind::Comment, text) => {
                 Some(Step::Token(TokenKind::Comment, trim_comment(text)))
             }
@@ -92,8 +92,7 @@ fn program(tree: &Tree) -> Vec<Step<'_>> {
         .collect()
 }
 
-/// A space or a line break.
-pub(super) fn is_gap(kind: TokenKind) -> bool {
+pub(super) fn is_space_or_newline(kind: TokenKind) -> bool {
     matches!(kind, TokenKind::Space | TokenKind::Newline)
 }
 
@@ -113,7 +112,7 @@ pub(super) fn respaced(tree: &Tree) -> [String; 2] {
         if let Some(before) = before
             && !matches!(before, (TokenKind::Comment, _))
         {
-            let apart = stay_apart(before, token);
+            let apart = still_two_when_joined(before, token);
             for (text, space) in texts.iter_mut().zip(["", " \t"]) {
                 text.push_str(if apart { space } else { " " });
             }
@@ -126,8 +125,7 @@ pub(super) fn respaced(tree: &Tree) -> [String; 2] {
     texts
 }
 
-/// Whether two tokens side by side still read as those two.
-fn stay_apart(first: (TokenKind, &str), second: (TokenKind, &str)) -> bool {
+fn still_two_when_joined(first: (TokenKind, &str), second: (TokenKind, &str)) -> bool {
     let parsed = parse(PATH, &[first.1, second.1].concat());
     tokens(&parsed.tree).eq([first, second])
 }
@@ -140,7 +138,7 @@ pub(crate) fn regapped(text: &str, choices: &[u8]) -> String {
     let mut regapped = String::new();
     let mut keeps = true;
     for (kind, token) in tokens(&parsed.tree) {
-        if is_gap(kind) {
+        if is_space_or_newline(kind) {
             if keeps {
                 regapped.push_str(token);
             }

@@ -4,8 +4,8 @@ use std::path::Path;
 use tempfile::TempDir;
 
 use super::{
-    Source, check_project_file, find, hard_links, is_linked_source, is_source, list, read,
-    read_at_most, write,
+    Source, check_project_file, find, is_linked_source, is_source, list, read, read_at_most,
+    refuse_hard_links, write,
 };
 use crate::problems::{Code, Position};
 use crate::tests::{FILE_LIMIT, bytes, language_line, link_file, link_folder, project};
@@ -946,7 +946,7 @@ fn a_source_whose_name_is_gone_after_the_open_isnt_written() {
         .unwrap();
     std::fs::remove_file(&path).unwrap();
     assert_eq!(
-        hard_links(&file, "x.fam")
+        refuse_hard_links(&file, "x.fam")
             .err()
             .map(|error| error.to_string())
             .as_deref(),

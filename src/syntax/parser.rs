@@ -381,7 +381,7 @@ impl Parser<'_> {
         self.at += 1;
         if line_break
             && self.place == Place::Function
-            && matches!(self.line().kind, LineKind::Code(Start::Strong))
+            && matches!(self.line().kind, LineKind::Code(Start::DeclarationLine))
         {
             self.at = self.find(self.at, |token| token.kind != TokenKind::Space);
             self.place = Place::CutOff;
@@ -450,8 +450,10 @@ impl Parser<'_> {
     fn report(&mut self, index: usize, code: Code, reason: String) {
         let tokens = &self.tree.tokens;
         let offset = match tokens.get(index) {
-            Some(token) => token.start,
-            None => tokens.last().map_or(0, |last| last.start + last.text.len()),
+            Some(token) => token.byte_offset,
+            None => tokens
+                .last()
+                .map_or(0, |last| last.byte_offset + last.text.len()),
         };
         let location = Location::at(self.path, self.lines, offset);
         self.problems.push(Problem::new(code, location, reason));
@@ -463,7 +465,7 @@ fn stays_in(kind: NodeKind, start: Start) -> bool {
     if kind == NodeKind::Skipped {
         start == Start::None
     } else {
-        start != Start::Strong
+        start != Start::DeclarationLine
     }
 }
 

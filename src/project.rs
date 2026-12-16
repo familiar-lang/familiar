@@ -321,7 +321,7 @@ pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), Tool
     }
     let (mut file, bytes) = read_source(&path, byte_len(&source.text), shown)?;
     if bytes.as_deref() != Some(source.text.as_bytes()) {
-        return Err(changed(shown));
+        return Err(changed_since_read(shown));
     }
     if rewrite(&mut file, text).is_err() {
         return Err(match rewrite(&mut file, &source.text) {
@@ -342,8 +342,7 @@ fn cant_write(shown: &str) -> ToolError {
     ))
 }
 
-/// The tool error for a source that changed after `fam` read it, shown as `shown`.
-fn changed(shown: &str) -> ToolError {
+fn changed_since_read(shown: &str) -> ToolError {
     ToolError::new(format!(
         "`{shown}` changed while `fam` ran, so it wasn't written. Run `fam` again."
     ))
@@ -359,7 +358,7 @@ fn is_link(path: &Path) -> io::Result<bool> {
 }
 
 /// The file is open for reading and writing, and its bytes are as `read_at_most` gives them. `shown` names it in a tool error.
-/// Opening it for writing makes the system say whether it may be written. Anything but a file is refused, since a fifo opened this way would never end a read, and so is a file `hard_links` refuses.
+/// Opening it for writing makes the system say whether it may be written. Anything but a file is refused, since a fifo opened this way would never end a read, and so is a file with another hard link.
 #[expect(
     clippy::disallowed_methods,
     reason = "the one place that opens a source for writing, after each name on its path was asked about"
@@ -373,14 +372,14 @@ fn read_source(path: &Path, limit: u64, shown: &str) -> Result<(File, Option<Vec
     if !file.metadata().map_err(|_| cant_write(shown))?.is_file() {
         return Err(cant_write(shown));
     }
-    hard_links(&file, shown)?;
+    refuse_hard_links(&file, shown)?;
     let bytes = read_at_most(&file, limit).map_err(|_| cant_write(shown))?;
     Ok((file, bytes))
 }
 
-/// Refuses the open source `file` when it has another hard link. `shown` names it in a tool error.
+/// `shown` names the file in a tool error.
 /// A count of 0 means its name was removed or replaced after the open.
-fn hard_links(file: &File, shown: &str) -> Result<(), ToolError> {
+fn refuse_hard_links(file: &File, shown: &str) -> Result<(), ToolError> {
     #[cfg(unix)]
     #[expect(
         clippy::disallowed_methods,
@@ -394,7 +393,7 @@ fn hard_links(file: &File, shown: &str) -> Result<(), ToolError> {
         winapi_util::file::information(file).map(|information| information.number_of_links());
     match count.map_err(|_| cant_write(shown))? {
         1 => Ok(()),
-        0 => Err(changed(shown)),
+        0 => Err(changed_since_read(shown)),
         _ => Err(ToolError::new(format!(
             "`{shown}` has another hard link, and `fam` never writes through one. Remove its other hard link, then run `fam` again."
         ))),

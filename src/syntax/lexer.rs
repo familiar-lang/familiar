@@ -1,7 +1,7 @@
 use std::iter::Peekable;
 use std::str::CharIndices;
 
-use super::{Start, continues_name, declaration_start, is_space, starts_name};
+use super::{Start, continues_name, declaration_start, is_space_or_tab, starts_name};
 use crate::problems::after_byte_order_mark;
 
 #[cfg(test)]
@@ -31,8 +31,7 @@ pub(crate) enum TokenKind {
 
 pub(super) struct Token {
     pub(super) kind: TokenKind,
-    /// A byte offset in the source.
-    pub(super) start: usize,
+    pub(super) byte_offset: usize,
     pub(super) text: String,
 }
 
@@ -72,7 +71,7 @@ impl<'a> Lexer<'a> {
         {
             tokens.push(Token {
                 kind: TokenKind::ByteOrderMark,
-                start,
+                byte_offset: start,
                 text: mark.to_string(),
             });
         }
@@ -85,7 +84,11 @@ impl<'a> Lexer<'a> {
                 text.push(first);
                 self.rest(first, &mut text)
             };
-            tokens.push(Token { kind, start, text });
+            tokens.push(Token {
+                kind,
+                byte_offset: start,
+                text,
+            });
         }
         tokens
     }
@@ -94,8 +97,8 @@ impl<'a> Lexer<'a> {
     fn rest(&mut self, first: char, text: &mut String) -> TokenKind {
         let chars = &mut self.chars;
         match first {
-            c if is_space(c) => {
-                take_while(chars, text, is_space);
+            c if is_space_or_tab(c) => {
+                take_while(chars, text, is_space_or_tab);
                 TokenKind::Space
             }
             '"' => {
@@ -135,7 +138,7 @@ impl<'a> Lexer<'a> {
     /// Starts after the `/*`, and ends at the first `*/`.
     /// An unclosed one ends before the line break above the next declaration line, or at the end of the text.
     fn block_comment(&mut self, text: &mut String) {
-        if self.close(text) {
+        if self.close_block_comment(text) {
             return;
         }
         loop {
@@ -146,8 +149,8 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    /// Takes the rest of a block comment up to its `*/` into `text` when the text holds one, and returns whether it did.
-    fn close(&mut self, text: &mut String) -> bool {
+    /// Takes the rest up to the first `*/` into `text` when the text holds one, and returns whether it did.
+    fn close_block_comment(&mut self, text: &mut String) -> bool {
         if self.unclosed {
             return false;
         }
@@ -213,7 +216,7 @@ fn declaration_line_follows(cursor: &Cursor) -> bool {
     take_line_break(&mut ahead, &mut String::new());
     let mut line = String::new();
     take_line(&mut ahead, &mut line);
-    declaration_start(&line) == Start::Strong
+    declaration_start(&line) == Start::DeclarationLine
 }
 
 /// Leaves the line break that ends the line.

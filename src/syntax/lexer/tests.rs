@@ -28,7 +28,7 @@ fn lexing_keeps_every_character() {
         let tokens = lex(text);
         let mut joined = String::new();
         for token in &tokens {
-            assert_eq!(token.start, joined.len(), "{text:?}");
+            assert_eq!(token.byte_offset, joined.len(), "{text:?}");
             joined.push_str(&token.text);
         }
         assert_eq!(joined, text);
