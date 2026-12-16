@@ -3365,6 +3365,7 @@ Not promised:
 - mounts the operator places inside a folder
 - that two paths that differ in bytes don't name one file
 - that a replacing write never loses another writer's update
+- that a program changing a project while `fam` rewrites a source, or a file system that doesn't report a file's hard links, can't make `fam` write a file outside it, though `fam` writes only a file that held the source's text
 - that no other server serves a folder's files
 - disk space
 - that a neutralized CSV cell stays neutralized after a spreadsheet saves the file and it is opened again, as OWASP warns

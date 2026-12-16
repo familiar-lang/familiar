@@ -821,8 +821,11 @@ fn give_list(path: &Path, list: &[u8]) {
 #[cfg(target_os = "linux")]
 fn list_of(path: &Path) -> Vec<u8> {
     let mut list = vec![0; ATTRIBUTE_LIMIT];
-    let len = rustix::fs::getxattr(path, ACCESS, &mut list)
-        .unwrap_or_else(|error| panic!("{NO_LISTS}: {error}"));
+    let len = match rustix::fs::getxattr(path, ACCESS, &mut list) {
+        Ok(len) => len,
+        Err(rustix::io::Errno::NODATA) => panic!("the file has no access list"),
+        Err(error) => panic!("{NO_LISTS}: {error}"),
+    };
     list.truncate(len);
     list
 }
