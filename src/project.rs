@@ -8,12 +8,10 @@ use crate::problems::{Code, LineStarts, Location, Problem, ToolError, after_byte
 #[cfg(test)]
 mod tests;
 
-/// The language version this `fam` reads, the one `fam.project` names.
 pub(crate) const LANGUAGE_VERSION: &str = "0.1";
 
 const PROJECT_FILE: &str = "fam.project";
 
-/// The size of the largest file `fam` reads, in MiB.
 const FILE_LIMIT_MIB: u64 = 4;
 
 /// The nearest folder at or above `start`, the folder `fam` runs in, that holds `fam.project`, or `None` up to the root.
@@ -30,13 +28,13 @@ pub(crate) fn find(start: &Path) -> Result<Option<PathBuf>, ToolError> {
         .map(Path::to_path_buf))
 }
 
-/// What reading a project found: each source that is UTF-8 and at most `FILE_LIMIT_MIB` MiB, in walk order, and the problems.
 pub(crate) struct Project {
+    /// In walk order. Each is UTF-8 and at most `FILE_LIMIT_MIB` MiB.
     pub(crate) sources: Vec<Source>,
     pub(crate) problems: Vec<Problem>,
 }
 
-/// A source's path, relative to the project folder with `/` and no `.` or `..` part, and its text as read.
+/// Its path is relative to the project folder, with `/` and no `.` or `..` part, and its text is as read.
 /// Only `read` builds one, so `write` can trust both.
 pub(crate) struct Source {
     path: String,
@@ -44,18 +42,15 @@ pub(crate) struct Source {
 }
 
 impl Source {
-    /// The source's path.
     pub(crate) fn path(&self) -> &str {
         &self.path
     }
 
-    /// The source's text.
     pub(crate) fn text(&self) -> &str {
         &self.text
     }
 }
 
-/// Reads `fam.project` in `root`, the project folder, then every source below it.
 /// Fails at the first folder or file that can't be listed or read, or name that isn't valid Unicode, in walk order.
 pub(crate) fn read(root: &Path) -> Result<Project, ToolError> {
     let entries = list(root).map_err(|_| cant("list", "the project folder"))?;
@@ -81,9 +76,9 @@ pub(crate) fn read(root: &Path) -> Result<Project, ToolError> {
     Ok(project)
 }
 
-/// A folder the walk takes: where it is, and its path relative to the project with `/`, empty for the project folder.
 struct Folder {
     path: PathBuf,
+    /// Relative to the project, with `/`, and empty for the project folder.
     relative: String,
 }
 
@@ -106,7 +101,7 @@ impl Folder {
     }
 }
 
-/// Adds every source below `root`, whose entries are `entries`, and their problems to `project`.
+/// `entries` is the listing of `root`.
 /// Each folder's files and links come before its subfolders, and each subfolder is walked whole before the next.
 /// The stack is explicit, so a deep tree can't overflow the native one.
 fn walk(root: &Path, entries: Entries, project: &mut Project) -> Result<(), ToolError> {
@@ -127,8 +122,7 @@ fn walk(root: &Path, entries: Entries, project: &mut Project) -> Result<(), Tool
     Ok(())
 }
 
-/// Takes each entry of `folder` in name order: adds each linked source's problem, and each source or its problem, to `project`,
-/// and pushes the subfolders onto `folders`, the walk's stack, so that they pop in name order.
+/// Takes the entries of `folder` in name order, and pushes its subfolders onto `folders`, the walk's stack, so that they pop in name order.
 /// A skipped entry's name is never checked.
 fn take(
     folder: &Folder,
@@ -174,7 +168,7 @@ fn take(
     Ok(())
 }
 
-/// A file named `name` is a source when its extension, as `Path::extension` gives it, is exactly `fam`.
+/// The extension, as `Path::extension` gives it, is exactly `fam`.
 fn is_source(name: &OsStr) -> bool {
     Path::new(name).extension() == Some(OsStr::new("fam"))
 }
@@ -201,7 +195,7 @@ fn too_large(path: &str) -> Problem {
     )
 }
 
-/// The text of the file at `path`, or the problem at its first byte that isn't valid UTF-8.
+/// The error is the problem at the first byte that isn't valid UTF-8.
 pub(crate) fn decode<'a>(path: &str, bytes: &'a [u8]) -> Result<&'a str, Problem> {
     std::str::from_utf8(bytes).map_err(|error| {
         Problem::new(
@@ -252,7 +246,7 @@ fn check_project_file(bytes: &[u8]) -> Vec<Problem> {
         .collect()
 }
 
-/// The pieces of `bytes` between the bytes `is_break` matches, each with its offset in the file, where `bytes` starts at `start`.
+/// Each piece comes with its offset in the file, where `bytes` starts at `start`.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "offsets in a file held in memory stay below `usize::MAX`"
@@ -269,7 +263,6 @@ fn split(
     })
 }
 
-/// Whether a folder whose entries are `entries` holds `fam.project`.
 fn holds_project_file(entries: &Entries) -> bool {
     entries
         .iter()
@@ -281,10 +274,9 @@ fn is_project_file(name: &OsStr, kind: FileType) -> bool {
     name == PROJECT_FILE && (kind.is_file() || kind.is_symlink())
 }
 
-/// A folder's entries, each a name and its kind.
 type Entries = Vec<(OsString, FileType)>;
 
-/// Each entry's name and kind, read without following links.
+/// The kinds are read without following links.
 #[expect(
     clippy::disallowed_methods,
     reason = "the one place that lists a folder, and it never follows a link"
@@ -298,14 +290,14 @@ fn list(dir: &Path) -> io::Result<Entries> {
         .collect()
 }
 
-/// The tool error for a folder or file `fam` can't list or read. `what` names it as the message shows it.
+/// `what` names the folder or file as the message shows it.
 fn cant(verb: &str, what: &str) -> ToolError {
     ToolError::new(format!(
         "can't {verb} {what}. Check that you can read it, then run `fam` again."
     ))
 }
 
-/// The bytes of the file at `path`, or `None` when it is over `FILE_LIMIT_MIB` MiB, found by reading and never by asking its size.
+/// `None` when the file is over `FILE_LIMIT_MIB` MiB, found by reading and never by asking its size.
 #[expect(
     clippy::disallowed_methods,
     reason = "the one place that reads a file the listing found"
@@ -314,8 +306,7 @@ fn read_file(path: &Path) -> io::Result<Option<Vec<u8>>> {
     read_at_most(File::open(path)?, FILE_LIMIT_MIB * 1024 * 1024)
 }
 
-/// Rewrites `source`, in the project at `root`, with `text` in place.
-/// A check that refuses the source leaves it as it was. A failed write puts the old text back, and only when that fails too can the source be left part written.
+/// A check that refuses the source leaves it as it was.
 /// `source` is one that `read(root)` gave, so its path stays inside the project.
 pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), ToolError> {
     let shown = &source.path;
@@ -345,7 +336,6 @@ pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), Tool
     Ok(())
 }
 
-/// The tool error for a source `fam` can't write, shown as `shown`.
 fn cant_write(shown: &str) -> ToolError {
     ToolError::new(format!(
         "can't write `{shown}`. Check that you can write it, then run `fam` again."
@@ -359,7 +349,7 @@ fn changed(shown: &str) -> ToolError {
     ))
 }
 
-/// Whether `path` is a link, asked without following it.
+/// Asks without following a link.
 #[expect(
     clippy::disallowed_methods,
     reason = "a write asks again about each name on its path, and follows no link"
@@ -368,7 +358,7 @@ fn is_link(path: &Path) -> io::Result<bool> {
     Ok(std::fs::symlink_metadata(path)?.file_type().is_symlink())
 }
 
-/// The source at `path`, open for reading and writing, and its bytes as `read_at_most` gives them. `shown` names it in a tool error.
+/// The file is open for reading and writing, and its bytes are as `read_at_most` gives them. `shown` names it in a tool error.
 /// Opening it for writing makes the system say whether it may be written. Anything but a file is refused, since a fifo opened this way would never end a read, and so is a file `hard_links` refuses.
 #[expect(
     clippy::disallowed_methods,
@@ -388,7 +378,7 @@ fn read_source(path: &Path, limit: u64, shown: &str) -> Result<(File, Option<Vec
     Ok((file, bytes))
 }
 
-/// Refuses the open source `file` when it has another hard link, so a write changes no other file. `shown` names it in a tool error.
+/// Refuses the open source `file` when it has another hard link. `shown` names it in a tool error.
 /// A count of 0 means its name was removed or replaced after the open.
 fn hard_links(file: &File, shown: &str) -> Result<(), ToolError> {
     #[cfg(unix)]
@@ -411,7 +401,7 @@ fn hard_links(file: &File, shown: &str) -> Result<(), ToolError> {
     }
 }
 
-/// The bytes `reader` gives, or `None` when there are more than `limit`. Takes at most one byte more than `limit`.
+/// `None` when `reader` gives more than `limit` bytes. Takes at most one byte more than `limit`.
 fn read_at_most(reader: impl io::Read, limit: u64) -> io::Result<Option<Vec<u8>>> {
     let mut reader = reader.take(limit.saturating_add(1));
     let mut bytes = Vec::new();
@@ -419,9 +409,8 @@ fn read_at_most(reader: impl io::Read, limit: u64) -> io::Result<Option<Vec<u8>>
     Ok((reader.limit() > 0).then_some(bytes))
 }
 
-/// Puts `text` in the open source `file` in place of its bytes, and waits until it is on disk.
+/// Waits until the text is on disk.
 /// The length is set after the text is written, so a reader at the same moment never sees an empty file.
-/// On Unix writing can clear the set-user-ID and set-group-ID bits, by the system's rules.
 fn rewrite(file: &mut File, text: &str) -> io::Result<()> {
     file.seek(SeekFrom::Start(0))?;
     file.write_all(text.as_bytes())?;
@@ -429,7 +418,6 @@ fn rewrite(file: &mut File, text: &str) -> io::Result<()> {
     file.sync_all()
 }
 
-/// The length of `text` in bytes.
 #[expect(
     clippy::expect_used,
     reason = "no target Rust builds for has a `usize` wider than 64 bits"

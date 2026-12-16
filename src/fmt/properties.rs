@@ -1,7 +1,6 @@
 use super::{format, trim_comment};
 use crate::syntax::{Step, TokenKind, Tree, parse};
 
-/// The path each text is parsed at.
 const PATH: &str = "source.fam";
 
 /// Sources in the one format that between them hold every form `fam` reads and every place a comment can stand.
@@ -42,7 +41,6 @@ function p( // one
     "\u{feff}// marked\nfunction m()\n{}\n",
 ];
 
-/// What `regapped` may put between two tokens.
 pub(crate) const GAPS: [&str; 10] = [
     "",
     " ",
@@ -56,12 +54,7 @@ pub(crate) const GAPS: [&str; 10] = [
     "\n\n// c\r\r\n\n",
 ];
 
-/// Whether `text` has no problem from parsing. When it has none, asserts the four properties of the one format:
-///
-/// - Formatting gives a text with no problem and the same program.
-/// - Formatting that text again changes nothing.
-/// - With other spaces between its tokens, `text` has the same program.
-/// - With other spaces between its tokens, `text` has the same formatted text.
+/// Whether `text` has no problem from parsing. When it has none, asserts the formatter's properties in Verification in `dev/design.md`, and that the formatted text has no problem.
 pub(crate) fn check(text: &str) -> bool {
     let parsed = parse(PATH, text);
     let Some(formatted) = format(&parsed) else {
@@ -99,12 +92,11 @@ fn program(tree: &Tree) -> Vec<Step<'_>> {
         .collect()
 }
 
-/// Whether a token is a space or a line break, which the gaps between tokens are made of.
+/// A space or a line break.
 pub(super) fn is_gap(kind: TokenKind) -> bool {
     matches!(kind, TokenKind::Space | TokenKind::Newline)
 }
 
-/// The tree's tokens, each as its kind and its text.
 pub(super) fn tokens(tree: &Tree) -> impl Iterator<Item = (TokenKind, &str)> {
     tree.walk().filter_map(|step| match step {
         Step::Token(kind, text) => Some((kind, text)),
@@ -140,7 +132,7 @@ fn stay_apart(first: (TokenKind, &str), second: (TokenKind, &str)) -> bool {
     tokens(&parsed.tree).eq([first, second])
 }
 
-/// `text` with other gaps between its tokens. Each byte of `choices` is for what follows one token that isn't a space or a line break, in order.
+/// Each byte of `choices` is for what follows one token that isn't a space or a line break, in order.
 /// The byte's remainder by one more than the length of `GAPS` picks: 0 keeps the gap, and `n` puts the `n`th of `GAPS` in its place. After a comment any pick but 0 puts one LF. With no byte left, every gap is kept.
 pub(crate) fn regapped(text: &str, choices: &[u8]) -> String {
     let parsed = parse(PATH, text);
@@ -168,7 +160,7 @@ pub(crate) fn regapped(text: &str, choices: &[u8]) -> String {
     regapped
 }
 
-/// The gap that `choice` picks, or `None` to keep the one the text has.
+/// `None` keeps the gap the text has.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "the divisor is one more than the length of `GAPS`, so it is never 0"

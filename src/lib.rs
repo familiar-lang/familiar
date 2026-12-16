@@ -16,7 +16,7 @@ use std::process::ExitCode;
 
 use problems::ToolError;
 
-/// The `fam` command: reads the arguments and the current folder, and returns the exit code.
+/// The `fam` command: reads the arguments and the current folder.
 pub fn run() -> ExitCode {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     let mut err = io::stderr().lock();

@@ -27,7 +27,7 @@ pub fn source(bytes: &[u8]) {
     report.json();
 }
 
-/// Checks the formatter's properties on the one of `SOURCES` the first byte picks, counting round, with the gaps the other bytes pick. No bytes checks nothing. A text with a problem has no format, so nothing is checked on it.
+/// Checks the formatter's properties on the one of `SOURCES` the first byte picks, counting round, with the gaps the other bytes pick. No bytes checks nothing.
 ///
 /// # Panics
 ///

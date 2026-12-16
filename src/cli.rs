@@ -14,7 +14,7 @@ enum Command {
     Fmt,
 }
 
-/// Every command, in the order messages name them.
+/// Messages name the commands in this order.
 const COMMANDS: [(&str, Command); 2] = [("check", Command::Check), ("fmt", Command::Fmt)];
 
 #[derive(Clone, Copy)]
@@ -22,10 +22,9 @@ enum CheckOption {
     Json,
 }
 
-/// Every option of `check`.
 const CHECK_OPTIONS: [(&str, CheckOption); 1] = [("--json", CheckOption::Json)];
 
-/// Runs the command in `args`, the arguments after the program name, from the folder `cwd`, and returns the exit code.
+/// `args` are the arguments after the program name. Returns the exit code.
 pub(crate) fn run(args: &[OsString], cwd: &Path, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
     match dispatch(args, cwd, out) {
         Ok(code) => code,
@@ -33,7 +32,7 @@ pub(crate) fn run(args: &[OsString], cwd: &Path, out: &mut dyn Write, err: &mut 
     }
 }
 
-/// The candidate nearest to `word` by optimal string alignment distance, the earliest among equals.
+/// Nearness is optimal string alignment distance, and the earliest candidate wins a tie.
 #[expect(
     clippy::expect_used,
     reason = "callers pass a table of commands or options, which is never empty"
@@ -46,7 +45,7 @@ fn nearest<'a>(word: &str, candidates: &[&'a str]) -> &'a str {
         .expect("callers pass at least one candidate")
 }
 
-/// The value `word` names in `table`, matched exactly, or else the nearest name in it.
+/// Matches `word` exactly. The error is the nearest name in `table`.
 fn lookup<T: Copy>(word: &str, table: &[(&'static str, T)]) -> Result<T, &'static str> {
     table
         .iter()
@@ -140,12 +139,12 @@ fn run_fmt(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, Too
     Ok(report.exit_code())
 }
 
-/// Whether `word` is an option: a word that starts with `-`, `-` alone included.
+/// Any word that starts with `-`, `-` alone included.
 fn is_option(word: &str) -> bool {
     word.starts_with('-')
 }
 
-/// The tool error for `word`, an option or an argument given to `command`, which takes none of that kind. `more` goes after "Run `fam <command>` alone".
+/// `word` is an option or an argument, and `command` takes none of that kind. `more` goes after "Run `fam <command>` alone".
 fn takes_no(command: &str, word: &str, more: &str) -> ToolError {
     let what = if is_option(word) {
         "options"
@@ -166,7 +165,7 @@ fn find(cwd: &Path, command: &str) -> Result<PathBuf, ToolError> {
     })
 }
 
-/// Writes `text` to stdout, `out`, and flushes it.
+/// Flushes `out`, which is stdout.
 fn print(out: &mut dyn Write, text: &str) -> Result<(), ToolError> {
     out.write_all(text.as_bytes())
         .and_then(|()| out.flush())
@@ -175,7 +174,7 @@ fn print(out: &mut dyn Write, text: &str) -> Result<(), ToolError> {
         })
 }
 
-/// Checks the project whose folder is `root`. `fuzz::source` runs the same steps on one source, so a step added here goes there too.
+/// `fuzz::source` runs the same steps on one source, so a step added here goes there too.
 pub(crate) fn check(root: &Path) -> Result<Report, ToolError> {
     let project = project::read(root)?;
     let mut problems = project.problems;
