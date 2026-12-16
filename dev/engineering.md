@@ -5,6 +5,12 @@ How Familiar's own code is written. The first code sets the pattern for all code
 ## The smallest thing that works
 
 - Write the smallest thing that meets the issue's criteria, on the normal path of Rust and the crates in use. Add complexity only when a need is proven, and write the reason down.
+- Handle the cases a real user reaches. A real user is an agent or a person running `fam` as the spec intends, or a hostile repository. A hostile repository reaches a case through what it holds, such as files, names, links and bytes, and through any of its code that `fam` runs.
+- A case only an unusual setup reaches gets no code. Where the spec promises it anyway, making it a known limit is the maintainer's call. Hostile input, however odd, is always a real case.
+- The default way to do a thing is how two or three established tools that do the same job do it, read in their source or docs. "The same job" is the test: writing a formatted source follows formatters such as rustfmt and gofmt, not an app's atomic file write.
+- Leaving the default takes a reason of Familiar's own: a promise in the spec the default breaks, a measured problem, or a failure of the default a real user reaches. "Safer" alone isn't one. The issue names the way it leaves and what leaving costs in later code. A call that is costly to reverse is also recorded, as `AGENTS.md` says.
+- A change from the default is the smallest that keeps the promise. Rewriting a source is the pattern: it writes in place and puts the old text back when the write fails, as gofmt does, and it refuses a source with another hard link, since the spec's guarantee 8 promises what gofmt doesn't.
+- These rules are for how `fam` is built. What the language is stays the spec's call.
 - A good revision often takes something out.
 - No new trait or generic with one implementation, and no layer with one caller, unless a test substitutes it.
 - No placeholder code, and no fields, options or shapes for a stage or a surface that doesn't exist yet. The one exception is a shape the issue asks for, so a later stage doesn't have to undo the code.
