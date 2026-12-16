@@ -35,16 +35,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - if: runner.os == 'Linux'
-        run: |
-          id; uname -r
-          sysctl kernel.apparmor_restrict_unprivileged_userns kernel.unprivileged_userns_clone user.max_user_namespaces || true
-          cat /proc/sys/kernel/overflowuid /proc/sys/kernel/overflowgid /proc/self/uid_map
-          command -v unshare newuidmap newgidmap || true
-          grep "^$(id -un):" /etc/subuid /etc/subgid || echo "no subordinate ids"
-          unshare --user --map-root-user sh -c 'id; cat /proc/self/uid_map /proc/self/gid_map' || echo "unshare -Ur failed: $?"
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
-          unshare --user --map-root-user sh -c 'id; cat /proc/self/uid_map /proc/self/gid_map' || echo "unshare -Ur after sysctl failed: $?"
       - run: rustup toolchain install
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
