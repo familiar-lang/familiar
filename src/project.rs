@@ -90,22 +90,19 @@ struct Folder {
 impl Folder {
     /// The relative path of the entry `name` in this folder. Fails when `name` isn't valid Unicode.
     fn child(&self, name: &OsStr) -> Result<String, ToolError> {
-        let join = |name: &str| joined(&self.relative, name);
+        let join = |name: &str| {
+            if self.relative.is_empty() {
+                name.to_owned()
+            } else {
+                format!("{}/{name}", self.relative)
+            }
+        };
         name.to_str().map(join).ok_or_else(|| {
             ToolError::new(format!(
                 "the name `{}` isn't valid Unicode. Rename it, then run `fam` again.",
                 join(&name.to_string_lossy())
             ))
         })
-    }
-}
-
-/// The path of `name` in the folder at `relative`, a path from the project folder that is empty for the project folder itself.
-fn joined(relative: &str, name: &str) -> String {
-    if relative.is_empty() {
-        name.to_owned()
-    } else {
-        format!("{relative}/{name}")
     }
 }
 
@@ -317,9 +314,10 @@ fn read_file(path: &Path) -> io::Result<Option<Vec<u8>>> {
     read_at_most(File::open(path)?, FILE_LIMIT_MIB * 1024 * 1024)
 }
 
-/// Rewrites `source`, in the project at `root`, with `text` in the same file, or leaves it as it was when a check refuses it.
+/// Rewrites `source`, in the project at `root`, with `text` in place, so the file keeps its owner, group, mode, access lists and other attributes.
+/// On Unix writing can clear the set-user-ID and set-group-ID bits, by the system's rules.
+/// A check that refuses the source leaves it as it was. A failure once the rewrite starts can leave it part written.
 /// `source` is one that `read(root)` gave, so its path stays inside the project.
-/// The file stays the same file, so it keeps its owner, group, mode, access lists and other attributes.
 pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), ToolError> {
     let shown = &source.path;
     let mut path = root.to_path_buf();
@@ -371,7 +369,7 @@ fn is_link(path: &Path) -> io::Result<bool> {
 }
 
 /// The source at `path`, open for reading and writing, and its bytes as `read_at_most` gives them. `shown` names it in a tool error.
-/// Opening it for writing makes the system say whether it may be written. Anything but a file is refused, since a fifo opened this way would never end a read.
+/// Opening it for writing makes the system say whether it may be written. Anything but a file is refused, since a fifo opened this way would never end a read, and so is a file `links` refuses.
 #[expect(
     clippy::disallowed_methods,
     reason = "the one place that opens a source for writing, after each name on its path was asked about"
@@ -398,13 +396,13 @@ fn links(file: &File, shown: &str) -> Result<(), ToolError> {
         clippy::disallowed_methods,
         reason = "the count is asked of the open source"
     )]
-    let count =
-        std::os::unix::fs::MetadataExt::nlink(&file.metadata().map_err(|_| cant_write(shown))?);
+    let count = file
+        .metadata()
+        .map(|metadata| std::os::unix::fs::MetadataExt::nlink(&metadata));
     #[cfg(windows)]
-    let count = winapi_util::file::information(file)
-        .map_err(|_| cant_write(shown))?
-        .number_of_links();
-    match count {
+    let count =
+        winapi_util::file::information(file).map(|information| information.number_of_links());
+    match count.map_err(|_| cant_write(shown))? {
         1 => Ok(()),
         0 => Err(changed(shown)),
         _ => Err(ToolError::new(format!(
@@ -421,9 +419,8 @@ fn read_at_most(reader: impl io::Read, limit: u64) -> io::Result<Option<Vec<u8>>
     Ok((reader.limit() > 0).then_some(bytes))
 }
 
-/// Writes `text` over the open source `file` from its start, then cuts the file to the text's length, and waits until it is on disk.
-/// The length comes after the text, so a reader at the same moment never sees an empty file.
-/// On Unix writing the text or setting the length can clear the set-user-ID and set-group-ID bits, by the system's rules, so they may not carry over.
+/// Puts `text` in the open source `file` in place of its bytes, and waits until it is on disk.
+/// The length is set after the text is written, so a reader at the same moment never sees an empty file.
 fn rewrite(mut file: File, text: &str) -> io::Result<()> {
     file.seek(SeekFrom::Start(0))?;
     file.write_all(text.as_bytes())?;

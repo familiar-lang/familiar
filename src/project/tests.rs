@@ -788,7 +788,7 @@ fn stored(entries: &[(u16, u16, u32)]) -> Vec<u8> {
     list
 }
 
-/// A list that gives the user `me` an entry of its own, the group the permissions `group` and the mask `rw-`, so its mode's group bits aren't its group's.
+/// A list that gives the user `me` an entry of its own, the group the permissions `group` and the mask `rw-`.
 #[cfg(target_os = "linux")]
 fn list_naming(me: u32, group: u16) -> Vec<u8> {
     stored(&[
@@ -803,18 +803,18 @@ fn list_naming(me: u32, group: u16) -> Vec<u8> {
 #[cfg(target_os = "linux")]
 const NO_LISTS: &str = "the tests that give a file an access list need a temporary folder on a file system that keeps them, such as ext4";
 
-/// Gives the file or folder at `path` the attribute `name` holding `list`, through an open handle.
+/// Gives the file at `path` the attribute `name` holding `list`, through an open handle.
 #[cfg(target_os = "linux")]
 #[expect(
     clippy::disallowed_methods,
-    reason = "the test opens a file or folder to give it a list"
+    reason = "the test opens a file to give it a list"
 )]
 fn give_list(path: &Path, name: &str, list: &[u8]) {
     let file = std::fs::File::open(path).unwrap();
     rustix::fs::fsetxattr(&file, name, list, rustix::fs::XattrFlags::empty()).expect(NO_LISTS);
 }
 
-/// The attribute `name` of the file or folder at `path`, or `None` when it has none.
+/// The attribute `name` of the file at `path`, or `None` when it has none.
 #[cfg(target_os = "linux")]
 fn list_of(path: &Path, name: &str) -> Option<Vec<u8>> {
     let mut list = vec![0; ATTRIBUTE_LIMIT];
