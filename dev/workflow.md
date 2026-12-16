@@ -74,10 +74,12 @@ Each review is read-only, quotes the lines it read, rates each finding critical,
 - tests that stay green when the rule they name breaks
 - a rule, number or list that lives in two places
 - acceptance criteria with no failing test behind them
-- anything that breaks `dev/engineering.md`, above all code a stage doesn't need yet, machinery with no reason, a fix that patches around a cause, and any workaround that isn't in one wrapper for a bug outside the repo
+- anything that breaks `dev/engineering.md`, above all code a stage doesn't need yet, code for a case no real user reaches, machinery with no reason, a fix that patches around a cause, any workaround that isn't in one wrapper for a bug outside the repo, and a way of doing something that differs from how established tools that do the same job do it, with no reason of Familiar's own
 - code that is hard to read, badly organized, or unlike the patterns already in the tree with no reason given
 
 The main session adjudicates a round's reviews together and checks every cited line before ruling: ACCEPT, ACCEPT-MOD, REJECT with evidence, DEBT with a trigger, or OWNER for the maintainer. The reviewer's rating stands. For a finding about behavior, the main session runs a failing test, a mutation or a command that shows it before ruling. A failing test that shows it is kept as the fix's red test. A run that doesn't show it is evidence for a REJECT. A finding no run here can show is judged on its cited lines.
+
+A finding that asks for code or a test for a case names how a real user reaches that case, when that isn't plain. A main session that sees such a path itself may rule on it with that path. With no such path the finding needs no run and is REJECT, with that reason, even when a run shows the behavior. It doesn't widen the issue, and it becomes no DEBT and no follow-up issue. When the spec promises the case anyway, the ruling is OWNER, so the maintainer can make it a known limit. None of this covers a finding that input makes `fam` panic.
 
 The writer, the fresh reviewer and the main session may all be one model. So on an important or critical finding, or any finding on a change the main session made, a REJECT, a DEBT, or an ACCEPT-MOD that drops part of it isn't final. The lead reviewer gets the finding as its reviewer wrote it, with the ruling and the reason, and rules on it. When the work has a last read, it rules right after that read. A finding it upholds is fixed like any other.
 
