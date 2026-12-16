@@ -370,7 +370,7 @@ fn write_new(path: &Path, shown: &str, kept: &Kept, text: &str) -> Result<(), To
     written
 }
 
-/// Gives the empty `file` all of `kept`, or the tool error of the first step that fails. `shown` names the source in a tool error.
+/// Makes the empty `file` match `kept`, or gives the tool error of the first step that fails. `shown` names the source in a tool error.
 fn keep(file: &File, kept: &Kept, shown: &str) -> Result<(), ToolError> {
     // The owner and the group come before the mode, so the file stays its owner's alone until it has them: a handle opened in between would keep its access.
     #[cfg(unix)]
@@ -419,7 +419,7 @@ fn is_link(path: &Path) -> io::Result<bool> {
 /// Anything but a file is an error, since a fifo opened this way would never end a read.
 #[expect(
     clippy::disallowed_methods,
-    reason = "the one place that opens a source for writing, to check it and take its metadata, after each name on its path was asked about"
+    reason = "the one place that opens a source for writing, to check it and take what its new file keeps, after each name on its path was asked about"
 )]
 fn read_source(path: &Path, limit: u64) -> io::Result<(Kept, Option<Vec<u8>>)> {
     let file = File::options().read(true).write(true).open(path)?;

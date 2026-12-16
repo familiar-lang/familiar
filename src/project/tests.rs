@@ -958,7 +958,7 @@ fn a_file_system_that_keeps_no_lists_gives_no_list() {
     )]
     let file = std::fs::File::open("/proc/self/status").unwrap();
     assert_eq!(
-        rustix::fs::fgetxattr(&file, "system.posix_acl_access", &mut [0_u8; 0]).err(),
+        rustix::fs::fgetxattr(&file, ACCESS, &mut [0_u8; 0]).err(),
         Some(rustix::io::Errno::OPNOTSUPP),
         "the test needs `/proc` on a file system that keeps no lists"
     );
