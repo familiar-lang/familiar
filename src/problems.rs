@@ -113,7 +113,7 @@ impl LineStarts {
         }
     }
 
-    /// An `offset` at the file's length is the file's end.
+    /// `offset` may be the file's length, which gives the file's end.
     /// An offset inside a byte order mark is line 1, column 1.
     #[expect(
         clippy::arithmetic_side_effects,

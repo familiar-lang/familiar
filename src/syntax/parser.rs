@@ -56,8 +56,8 @@ enum Place {
 /// A problem that says what was expected is reported at the next token, and the text from there can't be read.
 struct Unexpected;
 
-/// `end` is the index of its line break, or the number of tokens.
 struct Line {
+    /// The index of its line break, or the number of tokens.
     end: usize,
     kind: LineKind,
 }
@@ -331,6 +331,7 @@ impl Parser<'_> {
         }
     }
 
+    /// The node holds the next token alone.
     fn leaf(&mut self, parent: NodeId, kind: NodeKind) {
         let node = self.tree.add(parent, kind, self.at);
         self.advance();

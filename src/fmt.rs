@@ -27,7 +27,7 @@ pub(crate) fn rewrite(text: &str, parse: &Parse) -> Option<String> {
     format(parse).filter(|formatted| formatted != text)
 }
 
-/// The format problem at the first line `format` would change, or `None` when there is none or the source has a problem.
+/// `None` when the source has a problem or is already in the one format.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "a text held in memory has fewer than `usize::MAX` lines"

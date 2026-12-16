@@ -28,8 +28,8 @@ pub(crate) fn find(start: &Path) -> Result<Option<PathBuf>, ToolError> {
         .map(Path::to_path_buf))
 }
 
-/// The sources are those that are UTF-8 and at most `FILE_LIMIT_MIB` MiB, in walk order.
 pub(crate) struct Project {
+    /// Each is UTF-8 and at most `FILE_LIMIT_MIB` MiB, in walk order.
     pub(crate) sources: Vec<Source>,
     pub(crate) problems: Vec<Problem>,
 }
@@ -76,9 +76,9 @@ pub(crate) fn read(root: &Path) -> Result<Project, ToolError> {
     Ok(project)
 }
 
-/// `relative` is its path relative to the project, with `/`, and empty for the project folder.
 struct Folder {
     path: PathBuf,
+    /// Relative to the project, with `/`, and empty for the project folder.
     relative: String,
 }
 
@@ -378,7 +378,7 @@ fn read_source(path: &Path, limit: u64, shown: &str) -> Result<(File, Option<Vec
     Ok((file, bytes))
 }
 
-/// Refuses the open source `file` when it has another hard link, so a write changes no other file. `shown` names it in a tool error.
+/// Refuses the open source `file` when it has another hard link. `shown` names it in a tool error.
 /// A count of 0 means its name was removed or replaced after the open.
 fn hard_links(file: &File, shown: &str) -> Result<(), ToolError> {
     #[cfg(unix)]

@@ -29,9 +29,9 @@ pub(crate) enum TokenKind {
     Unknown,
 }
 
-/// `start` is a byte offset in the source.
 pub(super) struct Token {
     pub(super) kind: TokenKind,
+    /// A byte offset in the source.
     pub(super) start: usize,
     pub(super) text: String,
 }

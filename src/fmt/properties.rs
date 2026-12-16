@@ -3,7 +3,8 @@ use crate::syntax::{Step, TokenKind, Tree, parse};
 
 const PATH: &str = "source.fam";
 
-/// See "The one format" in `dev/testing.md`.
+/// Sources in the one format that between them hold every form `fam` reads and every place a comment can stand.
+/// The gap test's time grows with the square of a source's length, so a new form goes in a new, small source.
 pub(crate) const SOURCES: [&str; 3] = [
     "\
 // The file.
@@ -53,12 +54,7 @@ pub(crate) const GAPS: [&str; 10] = [
     "\n\n// c\r\r\n\n",
 ];
 
-/// Whether `text` has no problem from parsing. When it has none, asserts the four properties of the one format:
-///
-/// - Formatting gives a text with no problem and the same program.
-/// - Formatting that text again changes nothing.
-/// - With other spaces between its tokens, `text` has the same program.
-/// - With other spaces between its tokens, `text` has the same formatted text.
+/// Whether `text` has no problem from parsing. When it has none, asserts the formatter's properties in Verification in `dev/design.md`, and that the formatted text has no problem.
 pub(crate) fn check(text: &str) -> bool {
     let parsed = parse(PATH, text);
     let Some(formatted) = format(&parsed) else {
