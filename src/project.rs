@@ -29,7 +29,7 @@ pub(crate) fn find(start: &Path) -> Result<Option<PathBuf>, ToolError> {
 }
 
 pub(crate) struct Project {
-    /// Each is UTF-8 and at most `FILE_LIMIT_MIB` MiB, in walk order.
+    /// In walk order. Each is UTF-8 and at most `FILE_LIMIT_MIB` MiB.
     pub(crate) sources: Vec<Source>,
     pub(crate) problems: Vec<Problem>,
 }
