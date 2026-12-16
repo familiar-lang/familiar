@@ -173,7 +173,7 @@ impl Tree {
     pub(crate) fn walk(&self) -> Walk<'_> {
         Walk {
             tree: self,
-            next_token: 0,
+            next_token_index: 0,
             ahead: vec![Ahead::Enter(self.root())],
         }
     }
@@ -264,7 +264,7 @@ pub(crate) enum Step<'a> {
 /// Gives the steps in the order of the text.
 pub(crate) struct Walk<'a> {
     tree: &'a Tree,
-    next_token: usize,
+    next_token_index: usize,
     /// The starts and ends of nodes still to give, the next one last.
     ahead: Vec<Ahead>,
 }
@@ -279,7 +279,7 @@ impl<'a> Iterator for Walk<'a> {
 
     #[expect(
         clippy::arithmetic_side_effects,
-        reason = "a token is at `next_token`, so one more is at most the length of the token list"
+        reason = "a token is at `next_token_index`, so one more is at most the length of the token list"
     )]
     #[expect(
         clippy::expect_used,
@@ -291,12 +291,12 @@ impl<'a> Iterator for Walk<'a> {
             Ahead::Enter(id) => tree.node(id).tokens.start,
             Ahead::Leave(id) => tree.node(id).tokens.end,
         };
-        if self.next_token < until {
+        if self.next_token_index < until {
             let token = tree
                 .tokens
-                .get(self.next_token)
+                .get(self.next_token_index)
                 .expect("a node's tokens lie inside the tree's token list");
-            self.next_token += 1;
+            self.next_token_index += 1;
             return Some(Step::Token(token.kind, &token.text));
         }
         match self.ahead.pop()? {
