@@ -6,11 +6,9 @@ use serde::Serialize;
 #[cfg(test)]
 mod tests;
 
-/// The exit code of a tool error.
-const EXIT_CODE: u8 = 2;
+const TOOL_ERROR_EXIT_CODE: u8 = 2;
 
-/// The version of the `--json` report format.
-const FORMAT_VERSION: u32 = 1;
+const JSON_FORMAT_VERSION: u32 = 1;
 
 const POSITION_ENCODING: &str = "utf-8";
 
@@ -246,7 +244,7 @@ impl Problem {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Report {
     /// The version of this format.
-    #[cfg_attr(test, schemars(extend("const" = FORMAT_VERSION)))]
+    #[cfg_attr(test, schemars(extend("const" = JSON_FORMAT_VERSION)))]
     format_version: u32,
     /// The unit a column counts, by LSP's name for it.
     #[cfg_attr(test, schemars(extend("const" = POSITION_ENCODING)))]
@@ -260,7 +258,7 @@ impl Report {
     pub(crate) fn new(mut problems: Vec<Problem>) -> Self {
         problems.sort_by(|a, b| (&a.location, a.code).cmp(&(&b.location, b.code)));
         Self {
-            format_version: FORMAT_VERSION,
+            format_version: JSON_FORMAT_VERSION,
             position_encoding: POSITION_ENCODING,
             problems,
         }
@@ -331,7 +329,7 @@ impl ToolError {
     pub(crate) fn print(&self, err: &mut dyn Write) -> u8 {
         // Nowhere is left to report a failed write to stderr, and the exit code still says it failed.
         let _ = writeln!(err, "{self}");
-        EXIT_CODE
+        TOOL_ERROR_EXIT_CODE
     }
 }
 

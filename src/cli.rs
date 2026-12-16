@@ -98,7 +98,7 @@ fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, T
             CheckOption::Json => json = true,
         }
     }
-    let root = find(cwd, "check")?;
+    let root = find_project(cwd, "check")?;
     let report = check(&root)?;
     print(out, &if json { report.json() } else { report.text() })?;
     Ok(report.exit_code())
@@ -112,7 +112,7 @@ fn run_fmt(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, Too
             ", or `fam check` to see which files it would change",
         ));
     }
-    let root = find(cwd, "fmt")?;
+    let root = find_project(cwd, "fmt")?;
     let project::Project {
         mut sources,
         mut problems,
@@ -156,8 +156,8 @@ fn takes_no(command: &str, word: &str, more: &str) -> ToolError {
     ))
 }
 
-/// The project folder at or above `cwd`. `command` is the command the message says to run inside one.
-fn find(cwd: &Path, command: &str) -> Result<PathBuf, ToolError> {
+/// The nearest at or above `cwd`. `command` is the command the message says to run inside one.
+fn find_project(cwd: &Path, command: &str) -> Result<PathBuf, ToolError> {
     project::find(cwd)?.ok_or_else(|| {
         ToolError::new(format!(
             "no `fam.project` in this folder or any above it. A project is the folder that holds `fam.project`. Run `fam {command}` inside one."
@@ -165,10 +165,11 @@ fn find(cwd: &Path, command: &str) -> Result<PathBuf, ToolError> {
     })
 }
 
-/// Flushes `out`, which is stdout.
-fn print(out: &mut dyn Write, text: &str) -> Result<(), ToolError> {
-    out.write_all(text.as_bytes())
-        .and_then(|()| out.flush())
+/// Flushes `stdout`.
+fn print(stdout: &mut dyn Write, text: &str) -> Result<(), ToolError> {
+    stdout
+        .write_all(text.as_bytes())
+        .and_then(|()| stdout.flush())
         .map_err(|_| {
             ToolError::new("can't write to stdout. Check that it is open, then run `fam` again.")
         })

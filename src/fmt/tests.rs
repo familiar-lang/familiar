@@ -1,7 +1,7 @@
 use strum::IntoEnumIterator;
 
 use super::format;
-use super::properties::{GAPS, SOURCES, check, is_gap, regapped, respaced, tokens};
+use super::properties::{GAPS, SOURCES, check, is_space_or_newline, regapped, respaced, tokens};
 use crate::problems::{Code, Position, Problem};
 use crate::syntax::{NodeKind, Step, TokenKind, parse};
 use crate::tests::HELLO;
@@ -160,7 +160,7 @@ fn a_format_problem_sits_at_the_first_line_fmt_would_change() {
 fn there_is_a_format_problem_exactly_when_formatting_changes_the_text() {
     for source in SOURCES {
         let places = tokens(&parse(PATH, source).tree)
-            .filter(|&(kind, _)| !is_gap(kind))
+            .filter(|&(kind, _)| !is_space_or_newline(kind))
             .count();
         for place in 0..places {
             for pick in 0..=GAPS.len() {
@@ -203,7 +203,7 @@ fn other_gaps_between_tokens_keep_the_properties() {
         let tree = parse(PATH, source).tree;
         let kinds: Vec<_> = tokens(&tree)
             .map(|(kind, _)| kind)
-            .filter(|&kind| !is_gap(kind))
+            .filter(|&kind| !is_space_or_newline(kind))
             .collect();
         // The picks that gave a text with no problem somewhere that isn't right after a comment.
         let mut held_anywhere = Vec::new();

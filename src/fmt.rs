@@ -17,7 +17,7 @@ pub(crate) fn format(parse: &Parse) -> Option<String> {
     for step in parse.tree.walk() {
         layout.step(step);
     }
-    let mut text = layout.mark.to_owned();
+    let mut text = layout.byte_order_mark.to_owned();
     print(&layout.lines, &mut text);
     Some(text)
 }
@@ -60,18 +60,18 @@ pub(crate) fn trim_comment(text: &str) -> &str {
 struct Line<'a> {
     depth: usize,
     blank_above: bool,
-    /// The pieces that belong together, each a token's text or one space.
-    group: Vec<&'a str>,
+    /// Each is a token's text or one space.
+    pieces: Vec<&'a str>,
 }
 
 /// Only for the walk of a source with no problem, whose brackets match.
 #[derive(Default)]
 struct Layout<'a> {
-    /// The byte order mark, or nothing. It is in no line.
-    mark: &'a str,
+    /// Empty when the source has none. It is in no line.
+    byte_order_mark: &'a str,
     lines: Vec<Line<'a>>,
-    /// The nodes that haven't ended, the innermost last.
-    nodes: Vec<NodeKind>,
+    /// The innermost last.
+    open_nodes: Vec<NodeKind>,
     /// How many `{` and `(` are open.
     depth: usize,
     /// Never a space, a line break or the byte order mark.
@@ -93,27 +93,29 @@ impl<'a> Layout<'a> {
                 if self.holds_items() {
                     self.starts_item = true;
                 }
-                self.nodes.push(kind);
+                self.open_nodes.push(kind);
             }
             Step::Leave => {
-                self.nodes.pop();
+                self.open_nodes.pop();
             }
-            Step::Token(TokenKind::ByteOrderMark, text) => self.mark = text,
+            Step::Token(TokenKind::ByteOrderMark, text) => self.byte_order_mark = text,
             Step::Token(TokenKind::Space, _) => {}
             Step::Token(TokenKind::Newline, _) => self.breaks += 1,
             Step::Token(TokenKind::Comment, text) => {
-                self.token(TokenKind::Comment, trim_comment(text));
+                self.place_token(TokenKind::Comment, trim_comment(text));
             }
-            Step::Token(kind, text) => self.token(kind, text),
+            Step::Token(kind, text) => self.place_token(kind, text),
         }
     }
 
     /// Whether the innermost node holds declarations or statements.
     fn holds_items(&self) -> bool {
-        matches!(self.nodes.last(), Some(NodeKind::File | NodeKind::Body))
+        matches!(
+            self.open_nodes.last(),
+            Some(NodeKind::File | NodeKind::Body)
+        )
     }
 
-    /// Puts a token on a new line or at the end of the last one.
     #[expect(
         clippy::arithmetic_side_effects,
         reason = "the depth is at most the number of tokens"
@@ -122,7 +124,7 @@ impl<'a> Layout<'a> {
         clippy::expect_used,
         reason = "a source with no problem closes only what it opened"
     )]
-    fn token(&mut self, kind: TokenKind, text: &'a str) {
+    fn place_token(&mut self, kind: TokenKind, text: &'a str) {
         if matches!(kind, TokenKind::CloseParen | TokenKind::CloseBrace) {
             self.depth = self
                 .depth
@@ -133,14 +135,14 @@ impl<'a> Layout<'a> {
         match (self.last, self.lines.last_mut()) {
             (Some(last), Some(line)) if !starts_line => {
                 if spaced(last, kind) {
-                    line.group.push(" ");
+                    line.pieces.push(" ");
                 }
-                line.group.push(text);
+                line.pieces.push(text);
             }
             _ => self.lines.push(Line {
                 depth: self.depth,
                 blank_above: self.keeps_blank(kind),
-                group: vec![text],
+                pieces: vec![text],
             }),
         }
         if matches!(kind, TokenKind::OpenParen | TokenKind::OpenBrace) {
@@ -163,10 +165,10 @@ impl<'a> Layout<'a> {
         }
     }
 
-    /// `kind` is the kind of the next token, which starts a line.
-    fn keeps_blank(&self, kind: TokenKind) -> bool {
+    /// `next` starts a line.
+    fn keeps_blank(&self, next: TokenKind) -> bool {
         self.breaks > 1
-            && !matches!(kind, TokenKind::OpenBrace | TokenKind::CloseBrace)
+            && !matches!(next, TokenKind::OpenBrace | TokenKind::CloseBrace)
             && (self.starts_item || self.holds_items())
             && self
                 .lines
@@ -192,7 +194,7 @@ fn print(lines: &[Line], text: &mut String) {
         for _ in 0..line.depth {
             text.push_str(INDENT);
         }
-        text.extend(line.group.iter().copied());
+        text.extend(line.pieces.iter().copied());
         text.push('\n');
     }
 }

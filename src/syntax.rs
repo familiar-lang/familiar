@@ -13,19 +13,19 @@ pub(crate) const DECLARATION_KEYWORDS: [&str; 9] = [
     "type", "data", "enum", "const", "external", "provide", "function", "api", "test",
 ];
 
-/// How a line starts a declaration: not at all, with a keyword, or with a keyword and then a name or a string.
+/// How a line starts a declaration: not at all, with a keyword and no name or string after it, or as a declaration line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Start {
     None,
     Keyword,
-    Strong,
+    DeclarationLine,
 }
 
 /// `line` is a line's text without its line break.
 /// Spaces and tabs may lead the line, `export` and `private` may come in either order, and spaces or tabs follow each.
-/// A string that isn't closed still gives `Start::Strong`, a declaration line.
+/// A string that isn't closed still gives `Start::DeclarationLine`.
 pub(crate) fn declaration_start(line: &str) -> Start {
-    let mut rest = line.trim_start_matches(is_space);
+    let mut rest = line.trim_start_matches(is_space_or_tab);
     for (first, second) in [("export", "private"), ("private", "export")] {
         if let Some(after) = after_prefix(rest, first) {
             rest = after_prefix(after, second).unwrap_or(after);
@@ -38,9 +38,9 @@ pub(crate) fn declaration_start(line: &str) -> Start {
     else {
         return Start::None;
     };
-    let next = after.trim_start_matches(is_space);
+    let next = after.trim_start_matches(is_space_or_tab);
     if next.starts_with(starts_name) || next.starts_with('"') {
-        Start::Strong
+        Start::DeclarationLine
     } else {
         Start::Keyword
     }
@@ -49,7 +49,7 @@ pub(crate) fn declaration_start(line: &str) -> Start {
 /// Like `after_word`, but past the spaces and tabs after `word` too.
 /// The word's end is what separates it from the next word: a keyword is all letters, so none can follow without a space or a tab.
 fn after_prefix<'a>(text: &'a str, word: &str) -> Option<&'a str> {
-    after_word(text, word).map(|after| after.trim_start_matches(is_space))
+    after_word(text, word).map(|after| after.trim_start_matches(is_space_or_tab))
 }
 
 /// `None` unless `text` starts with `word` and the word ends there, as a name would.
@@ -58,8 +58,7 @@ fn after_word<'a>(text: &'a str, word: &str) -> Option<&'a str> {
         .filter(|after| !after.starts_with(continues_name))
 }
 
-/// A space or a tab.
-fn is_space(c: char) -> bool {
+fn is_space_or_tab(c: char) -> bool {
     c == ' ' || c == '\t'
 }
 
@@ -174,7 +173,7 @@ impl Tree {
     pub(crate) fn walk(&self) -> Walk<'_> {
         Walk {
             tree: self,
-            at: 0,
+            next_token_index: 0,
             ahead: vec![Ahead::Enter(self.root())],
         }
     }
@@ -265,8 +264,7 @@ pub(crate) enum Step<'a> {
 /// Gives the steps in the order of the text.
 pub(crate) struct Walk<'a> {
     tree: &'a Tree,
-    /// The index of the next token.
-    at: usize,
+    next_token_index: usize,
     /// The starts and ends of nodes still to give, the next one last.
     ahead: Vec<Ahead>,
 }
@@ -281,7 +279,7 @@ impl<'a> Iterator for Walk<'a> {
 
     #[expect(
         clippy::arithmetic_side_effects,
-        reason = "a token is at `at`, so one more is at most the length of the token list"
+        reason = "a token is at `next_token_index`, so one more is at most the length of the token list"
     )]
     #[expect(
         clippy::expect_used,
@@ -293,12 +291,12 @@ impl<'a> Iterator for Walk<'a> {
             Ahead::Enter(id) => tree.node(id).tokens.start,
             Ahead::Leave(id) => tree.node(id).tokens.end,
         };
-        if self.at < until {
+        if self.next_token_index < until {
             let token = tree
                 .tokens
-                .get(self.at)
+                .get(self.next_token_index)
                 .expect("a node's tokens lie inside the tree's token list");
-            self.at += 1;
+            self.next_token_index += 1;
             return Some(Step::Token(token.kind, &token.text));
         }
         match self.ahead.pop()? {
