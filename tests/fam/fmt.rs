@@ -6,28 +6,6 @@ use crate::common::{FILE_LIMIT, FORMATTED, UNFORMATTED, bytes, codes, fam, link_
 const BROKEN: &str =
     "// Says hello.\nfunction hello( -> String\n{\n    return \"Hello, world!\"\n}\n";
 
-/// The names in the folder `dir`, sorted.
-#[cfg(unix)]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test checks what `fam` left in the folder"
-)]
-fn names(dir: &Path) -> Vec<String> {
-    let mut names: Vec<_> = std::fs::read_dir(dir)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .collect();
-    names.sort();
-    names
-}
-
-#[cfg(unix)]
-#[expect(clippy::disallowed_methods, reason = "the test reads the mode")]
-fn mode(path: &Path) -> u32 {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::metadata(path).unwrap().permissions().mode() & 0o7777
-}
-
 #[expect(
     clippy::disallowed_methods,
     reason = "the test reads the permissions to change them"
@@ -174,7 +152,7 @@ fn a_write_that_fails_stops_fmt_and_names_the_files_before_it() {
         (
             2,
             "wrote a/x.fam\n",
-            "fam: can't write `b.fam`. Check that you can write it and its folder, then run `fam` again.\n"
+            "fam: can't write `b.fam`. Check that you can write it, then run `fam` again.\n"
         )
     );
     assert_eq!(bytes(&dir.path().join("a/x.fam")), FORMATTED.as_bytes());
@@ -191,94 +169,74 @@ fn fmt_escapes_control_characters_in_a_path() {
     );
 }
 
-/// Linux's number for SIGXFSZ, the signal that ends a process when it writes past its file size limit.
-#[cfg(unix)]
-const SIGXFSZ: i32 = 25;
-
 /// A source of over 5 KB, far past the size limit, that isn't in the one format, since its lines end in CR LF.
 #[cfg(unix)]
 fn large() -> String {
     "// Says hello.\r\n".repeat(400)
 }
 
-/// Runs `fam fmt` in `dir` with a file size limit of one 1024-byte block, so the write passes the limit.
-/// With `ignore_the_signal` the signal is ignored and the write fails, so `fam` goes on; without it the signal ends the run.
-/// It gives how the run ended and its stderr, and checks that stdout is empty, since the one write fails or is cut off.
-/// A run that a signal ends has no exit code, so the runner in `common` can't report it.
+/// Runs `fam fmt` in `dir` with a file size limit of one 1024-byte block and the signal for passing it ignored, so a write past the limit fails and `fam` goes on.
+/// It gives how the run ended and its stderr, and checks that stdout is empty, since the one write fails.
 #[cfg(unix)]
-fn fmt_under_a_size_limit(
-    dir: &Path,
-    ignore_the_signal: bool,
-) -> (std::process::ExitStatus, String) {
-    let trap = if ignore_the_signal {
-        r#"trap "" XFSZ; "#
-    } else {
-        ""
-    };
-    let script = format!(r#"{trap}ulimit -c 0; ulimit -f 1; exec "$0" fmt"#);
-    let mut command = std::process::Command::new("bash");
-    command.args(["-c", &script, env!("CARGO_BIN_EXE_fam")]);
-    if ignore_the_signal {
-        // A build for coverage can't write its profile past the limit either, and says so on stderr. A killed run writes none.
-        command.env("LLVM_PROFILE_FILE", "/dev/null");
-    }
-    let output = command.current_dir(dir).output().unwrap();
+fn fmt_under_a_size_limit(dir: &Path) -> (std::process::ExitStatus, String) {
+    let script = r#"trap "" XFSZ; ulimit -f 1; exec "$0" fmt"#;
+    let output = std::process::Command::new("bash")
+        .args(["-c", script, env!("CARGO_BIN_EXE_fam")])
+        // A build for coverage can't write its profile past the limit either, and says so on stderr.
+        .env("LLVM_PROFILE_FILE", "/dev/null")
+        .current_dir(dir)
+        .output()
+        .unwrap();
     assert_eq!(String::from_utf8(output.stdout).unwrap(), "", "stdout");
     (output.status, String::from_utf8(output.stderr).unwrap())
 }
 
+/// Putting the old text back stops at the same limit, but only after it has written over all that the new text did.
+/// It also holds that the length is set after the text: a write that cut the length first would have to grow the file past the limit to put the old text back.
 #[cfg(unix)]
 #[test]
-fn a_killed_fmt_leaves_the_old_file_whole() {
-    use std::os::unix::fs::PermissionsExt;
-    use std::os::unix::process::ExitStatusExt;
-
-    let old = large();
-    let new = old.replace('\r', "");
-    let dir = project(&[("x.fam", old.as_bytes())]);
-    let file = dir.path().join("x.fam");
-    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o640)).unwrap();
-    let (status, stderr) = fmt_under_a_size_limit(dir.path(), false);
-    // A system that hands cores to a program reports one whatever `ulimit -c` says, so only the signal is asserted.
-    assert_eq!(status.signal(), Some(SIGXFSZ), "{status:?}");
-    assert_eq!(stderr, "", "stderr");
-    assert_eq!(bytes(&file), old.as_bytes());
-    let left: Vec<_> = names(dir.path())
-        .into_iter()
-        .filter(|name| name != "fam.project" && name != "x.fam")
-        .collect();
-    let [leftover] = left.as_slice() else {
-        panic!("not one new file: {left:?}");
-    };
-    let leftover = dir.path().join(leftover);
-    let text = bytes(&leftover);
-    assert!(
-        !text.is_empty() && new.as_bytes().starts_with(&text),
-        "{text:?}"
-    );
-    assert_eq!(mode(&leftover), 0o640);
-
-    let run = fam(dir.path(), &["fmt"]);
-    assert_eq!(
-        (run.code, run.stdout.as_str(), run.stderr.as_str()),
-        (0, "wrote x.fam\n", "")
-    );
-    assert_eq!(bytes(&file), new.as_bytes());
-}
-
-#[cfg(unix)]
-#[test]
-fn a_failed_write_leaves_no_temporary_file() {
+fn a_write_stopped_partway_says_the_source_may_be_part_written() {
     let old = large();
     let dir = project(&[("x.fam", old.as_bytes())]);
-    let (status, stderr) = fmt_under_a_size_limit(dir.path(), true);
+    let (status, stderr) = fmt_under_a_size_limit(dir.path());
     assert_eq!(
         (status.code(), stderr.as_str()),
         (
             Some(2),
-            "fam: can't write `x.fam`. Check that you can write it and its folder, then run `fam` again.\n"
+            "fam: `x.fam` wasn't written whole and may hold part of the new text. Put its old text back, such as from version control, then run `fam` again.\n"
         )
     );
-    assert_eq!(names(dir.path()), ["fam.project", "x.fam"]);
+    assert!(
+        bytes(&dir.path().join("x.fam")) == old.as_bytes(),
+        "x.fam doesn't hold its old text"
+    );
+}
+
+/// A source just under the size limit whose format is just over it, so its old text goes back whole.
+#[cfg(unix)]
+#[test]
+fn a_short_source_fmt_grows_past_the_limit_keeps_its_old_text() {
+    let source = |text: &str| {
+        let functions: Vec<_> = "abcdefghijklm"
+            .chars()
+            .map(|name| text.replace("function hello", &format!("function hello{name}")))
+            .collect();
+        format!("// {}\n\n{}", "x".repeat(67), functions.join("\n"))
+    };
+    let (old, new) = (source(UNFORMATTED), source(FORMATTED));
+    assert_eq!(
+        (old.len(), new.len()),
+        (1020, 1046),
+        "the lengths around the limit"
+    );
+    let dir = project(&[("x.fam", old.as_bytes())]);
+    let (status, stderr) = fmt_under_a_size_limit(dir.path());
+    assert_eq!(
+        (status.code(), stderr.as_str()),
+        (
+            Some(2),
+            "fam: `x.fam` couldn't be written, so its old text was put back. Check that no other program has it open, then run `fam` again.\n"
+        )
+    );
     assert_eq!(bytes(&dir.path().join("x.fam")), old.as_bytes());
 }

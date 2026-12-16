@@ -1,6 +1,6 @@
 use std::ffi::{OsStr, OsString};
-use std::fs::{File, FileType, Permissions};
-use std::io::{self, Read, Write};
+use std::fs::{File, FileType};
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 use crate::problems::{Code, LineStarts, Location, Problem, ToolError, after_byte_order_mark};
@@ -90,22 +90,19 @@ struct Folder {
 impl Folder {
     /// The relative path of the entry `name` in this folder. Fails when `name` isn't valid Unicode.
     fn child(&self, name: &OsStr) -> Result<String, ToolError> {
-        let join = |name: &str| joined(&self.relative, name);
+        let join = |name: &str| {
+            if self.relative.is_empty() {
+                name.to_owned()
+            } else {
+                format!("{}/{name}", self.relative)
+            }
+        };
         name.to_str().map(join).ok_or_else(|| {
             ToolError::new(format!(
                 "the name `{}` isn't valid Unicode. Rename it, then run `fam` again.",
                 join(&name.to_string_lossy())
             ))
         })
-    }
-}
-
-/// The path of `name` in the folder at `relative`, a path from the project folder that is empty for the project folder itself.
-fn joined(relative: &str, name: &str) -> String {
-    if relative.is_empty() {
-        name.to_owned()
-    } else {
-        format!("{relative}/{name}")
     }
 }
 
@@ -317,13 +314,9 @@ fn read_file(path: &Path) -> io::Result<Option<Vec<u8>>> {
     read_at_most(File::open(path)?, FILE_LIMIT_MIB * 1024 * 1024)
 }
 
-/// How many names `write` tries for its new file.
-const NEW_NAMES: u32 = 10;
-
-/// Replaces `source`, in the project at `root`, with `text` through a new file renamed over it, or leaves it as it was.
+/// Rewrites `source`, in the project at `root`, with `text` in place.
+/// A check that refuses the source leaves it as it was. A failed write puts the old text back, and only when that fails too can the source be left part written.
 /// `source` is one that `read(root)` gave, so its path stays inside the project.
-/// The new file keeps the source's mode, on Unix its owner and group, and on Linux its POSIX access list, or the source stays as it was.
-/// On Windows the new file's owner is its writer and its access list is its folder's.
 pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), ToolError> {
     let shown = &source.path;
     let mut path = root.to_path_buf();
@@ -335,66 +328,19 @@ pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), Tool
             )));
         }
     }
-    #[expect(
-        clippy::expect_used,
-        reason = "no target Rust builds for has a `usize` wider than 64 bits"
-    )]
-    let limit = u64::try_from(source.text.len()).expect("a `usize` fits in a `u64`");
-    let (kept, bytes) = read_source(&path, limit).map_err(|_| cant_write(shown))?;
+    let (mut file, bytes) = read_source(&path, byte_len(&source.text), shown)?;
     if bytes.as_deref() != Some(source.text.as_bytes()) {
-        return Err(ToolError::new(format!(
-            "`{shown}` changed while `fam` ran, so it wasn't written. Run `fam` again."
-        )));
+        return Err(changed(shown));
     }
-    write_new(&path, shown, &kept, text)
-}
-
-/// Replaces the source at `path`, which `write` has checked, with `text` through a new file that has all of `kept` before any text, or leaves it as it was. `shown` names the source in a tool error.
-fn write_new(path: &Path, shown: &str, kept: &Kept, text: &str) -> Result<(), ToolError> {
-    let Some((new, file)) = make_new(path).map_err(|_| cant_write(shown))? else {
-        let folder = shown.rsplit_once('/').map_or("", |(folder, _)| folder);
-        let first = joined(folder, &new_name(0));
-        return Err(ToolError::new(format!(
-            "`{first}` and files named like it are in the way of writing `{shown}`. Check that no other `fam` runs here, delete them, then run `fam` again."
-        )));
-    };
-    let written = keep(&file, kept, shown).and_then(|()| {
-        fill(file, text)
-            .and_then(|()| replace(&new, path))
-            .map_err(|_| cant_write(shown))
-    });
-    if written.is_err() {
-        // The source is whole either way, and the tool error already says the write failed.
-        let _ = std::fs::remove_file(&new);
-    }
-    written
-}
-
-/// Makes the empty `file` match `kept`, or gives the tool error of the first step that fails. `shown` names the source in a tool error.
-fn keep(file: &File, kept: &Kept, shown: &str) -> Result<(), ToolError> {
-    // The owner and the group come before the mode, so the file stays its owner's alone until it has them: a handle opened in between would keep its access.
-    #[cfg(unix)]
-    {
-        std::os::unix::fs::fchown(file, Some(kept.owner), None).map_err(|_| {
-            ToolError::new(format!(
-                "`{shown}` can't keep its owner, so it wasn't written. Check that you own it, then run `fam` again."
-            ))
-        })?;
-        std::os::unix::fs::fchown(file, None, Some(kept.group)).map_err(|_| {
-            ToolError::new(format!(
-                "`{shown}` can't keep its group, so it wasn't written. Check that you are in its group, then run `fam` again."
-            ))
-        })?;
-    }
-    // The mode comes before any text, so a leftover never shows a private source.
-    file.set_permissions(kept.permissions.clone())
-        .map_err(|_| cant_write(shown))?;
-    // A list's mask follows the mode, so the lists compare only once the new file has the source's mode.
-    #[cfg(target_os = "linux")]
-    if access_list(file).map_err(|_| cant_write(shown))? != kept.list {
-        return Err(ToolError::new(format!(
-            "`{shown}` would get a different access list, so it wasn't written. Give it the list its folder gives new files, then run `fam` again."
-        )));
+    if rewrite(&mut file, text).is_err() {
+        return Err(match rewrite(&mut file, &source.text) {
+            Ok(()) => ToolError::new(format!(
+                "`{shown}` couldn't be written, so its old text was put back. Check that no other program has it open, then run `fam` again."
+            )),
+            Err(_) => ToolError::new(format!(
+                "`{shown}` wasn't written whole and may hold part of the new text. Put its old text back, such as from version control, then run `fam` again."
+            )),
+        });
     }
     Ok(())
 }
@@ -402,7 +348,14 @@ fn keep(file: &File, kept: &Kept, shown: &str) -> Result<(), ToolError> {
 /// The tool error for a source `fam` can't write, shown as `shown`.
 fn cant_write(shown: &str) -> ToolError {
     ToolError::new(format!(
-        "can't write `{shown}`. Check that you can write it and its folder, then run `fam` again."
+        "can't write `{shown}`. Check that you can write it, then run `fam` again."
+    ))
+}
+
+/// The tool error for a source that changed after `fam` read it, shown as `shown`.
+fn changed(shown: &str) -> ToolError {
+    ToolError::new(format!(
+        "`{shown}` changed while `fam` ran, so it wasn't written. Run `fam` again."
     ))
 }
 
@@ -415,56 +368,46 @@ fn is_link(path: &Path) -> io::Result<bool> {
     Ok(std::fs::symlink_metadata(path)?.file_type().is_symlink())
 }
 
-/// What a new file keeps of the source at `path`, and the source's bytes as `read_at_most` gives them. It opens the source for reading and writing, so the system says whether it may be written, and closes it on return.
-/// Anything but a file is an error, since a fifo opened this way would never end a read.
+/// The source at `path`, open for reading and writing, and its bytes as `read_at_most` gives them. `shown` names it in a tool error.
+/// Opening it for writing makes the system say whether it may be written. Anything but a file is refused, since a fifo opened this way would never end a read, and so is a file `hard_links` refuses.
 #[expect(
     clippy::disallowed_methods,
-    reason = "the one place that opens a source for writing, to check it and take what its new file keeps, after each name on its path was asked about"
+    reason = "the one place that opens a source for writing, after each name on its path was asked about"
 )]
-fn read_source(path: &Path, limit: u64) -> io::Result<(Kept, Option<Vec<u8>>)> {
-    let file = File::options().read(true).write(true).open(path)?;
-    let metadata = file.metadata()?;
-    if !metadata.is_file() {
-        return Err(io::Error::other("not a file"));
+fn read_source(path: &Path, limit: u64, shown: &str) -> Result<(File, Option<Vec<u8>>), ToolError> {
+    let file = File::options()
+        .read(true)
+        .write(true)
+        .open(path)
+        .map_err(|_| cant_write(shown))?;
+    if !file.metadata().map_err(|_| cant_write(shown))?.is_file() {
+        return Err(cant_write(shown));
     }
-    let kept = Kept {
-        permissions: metadata.permissions(),
-        #[cfg(unix)]
-        owner: std::os::unix::fs::MetadataExt::uid(&metadata),
-        #[cfg(unix)]
-        group: std::os::unix::fs::MetadataExt::gid(&metadata),
-        #[cfg(target_os = "linux")]
-        list: access_list(&file)?,
-    };
-    Ok((kept, read_at_most(file, limit)?))
+    hard_links(&file, shown)?;
+    let bytes = read_at_most(&file, limit).map_err(|_| cant_write(shown))?;
+    Ok((file, bytes))
 }
 
-/// What a source's new file keeps of it.
-struct Kept {
-    permissions: Permissions,
+/// Refuses the open source `file` when it has another hard link, so a write changes no other file. `shown` names it in a tool error.
+/// A count of 0 means its name was removed or replaced after the open.
+fn hard_links(file: &File, shown: &str) -> Result<(), ToolError> {
     #[cfg(unix)]
-    owner: u32,
-    #[cfg(unix)]
-    group: u32,
-    #[cfg(target_os = "linux")]
-    list: Option<Vec<u8>>,
-}
-
-/// The size of the largest extended attribute Linux stores, in bytes.
-#[cfg(target_os = "linux")]
-const ATTRIBUTE_LIMIT: usize = 65_536;
-
-/// The POSIX access list of `file`, as the system stores it, or `None` when it has none or its file system keeps none.
-#[cfg(target_os = "linux")]
-fn access_list(file: &File) -> io::Result<Option<Vec<u8>>> {
-    let mut list = vec![0; ATTRIBUTE_LIMIT];
-    match rustix::fs::fgetxattr(file, "system.posix_acl_access", &mut list) {
-        Ok(len) => {
-            list.truncate(len);
-            Ok(Some(list))
-        }
-        Err(rustix::io::Errno::NODATA | rustix::io::Errno::OPNOTSUPP) => Ok(None),
-        Err(error) => Err(error.into()),
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the count is asked of the open source"
+    )]
+    let count = file
+        .metadata()
+        .map(|metadata| std::os::unix::fs::MetadataExt::nlink(&metadata));
+    #[cfg(windows)]
+    let count =
+        winapi_util::file::information(file).map(|information| information.number_of_links());
+    match count.map_err(|_| cant_write(shown))? {
+        1 => Ok(()),
+        0 => Err(changed(shown)),
+        _ => Err(ToolError::new(format!(
+            "`{shown}` has another hard link, and `fam` never writes through one. Remove its other hard link, then run `fam` again."
+        ))),
     }
 }
 
@@ -476,44 +419,21 @@ fn read_at_most(reader: impl io::Read, limit: u64) -> io::Result<Option<Vec<u8>>
     Ok((reader.limit() > 0).then_some(bytes))
 }
 
-/// The `n`th name `write` tries for its new file. It starts with a dot, so the walk skips a leftover.
-fn new_name(n: u32) -> String {
-    format!(".fam-{}-{n}", std::process::id())
-}
-
-/// A new, empty file beside `source` at the first name that is free, or `None` when all are taken.
-/// On Unix only its owner may open it.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the one place that makes a file, and only where nothing is"
-)]
-fn make_new(source: &Path) -> io::Result<Option<(PathBuf, File)>> {
-    let mut options = File::options();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    for n in 0..NEW_NAMES {
-        let path = source.with_file_name(new_name(n));
-        match options.open(&path) {
-            Ok(file) => return Ok(Some((path, file))),
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
-            Err(error) => return Err(error),
-        }
-    }
-    Ok(None)
-}
-
-/// Writes `text` to the empty `file`, and waits until it is on disk.
-/// On Unix writing the text can clear the set-user-ID and set-group-ID bits, by the system's rules, so they may not carry over. An empty text clears neither.
-fn fill(mut file: File, text: &str) -> io::Result<()> {
+/// Puts `text` in the open source `file` in place of its bytes, and waits until it is on disk.
+/// The length is set after the text is written, so a reader at the same moment never sees an empty file.
+/// On Unix writing can clear the set-user-ID and set-group-ID bits, by the system's rules.
+fn rewrite(file: &mut File, text: &str) -> io::Result<()> {
+    file.seek(SeekFrom::Start(0))?;
     file.write_all(text.as_bytes())?;
+    file.set_len(byte_len(text))?;
     file.sync_all()
 }
 
+/// The length of `text` in bytes.
 #[expect(
-    clippy::disallowed_methods,
-    reason = "the one place that renames a file"
+    clippy::expect_used,
+    reason = "no target Rust builds for has a `usize` wider than 64 bits"
 )]
-fn replace(new: &Path, source: &Path) -> io::Result<()> {
-    std::fs::rename(new, source)
+fn byte_len(text: &str) -> u64 {
+    u64::try_from(text.len()).expect("a `usize` fits in a `u64`")
 }
