@@ -638,6 +638,13 @@ fn group(path: &Path) -> u32 {
     std::fs::metadata(path).unwrap().gid()
 }
 
+#[cfg(target_os = "linux")]
+#[expect(clippy::disallowed_methods, reason = "the test reads the owner")]
+fn owner(path: &Path) -> u32 {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata(path).unwrap().uid()
+}
+
 /// The groups the test's user is in, as `id -G` gives them.
 #[cfg(unix)]
 fn groups() -> Vec<u32> {
@@ -715,10 +722,10 @@ fn write_keeps_the_sources_group() {
     assert_eq!(mode(&file), 0o750);
 }
 
-/// The system takes the set-user-ID bit from a file that is given a group, and an empty text clears nothing, so the bit lasts only when the group came first.
+/// The system takes the set-user-ID bit from a file that is given an owner or a group, and an empty text clears nothing, so the bit lasts only when both came first.
 #[cfg(unix)]
 #[test]
-fn the_new_file_gets_its_group_before_its_mode() {
+fn the_new_file_gets_its_owner_and_group_before_its_mode() {
     let dir = project(&[("x.fam", OLD)]);
     let file = dir.path().join("x.fam");
     set_mode(&file, 0o4755);
@@ -727,25 +734,57 @@ fn the_new_file_gets_its_group_before_its_mode() {
     assert_eq!(mode(&file), 0o4755);
 }
 
+/// What the new file of the source at `path` keeps of it, as `write` reads it.
+#[cfg(unix)]
+fn kept(path: &Path) -> super::Kept {
+    super::read_source(path, u64::MAX).unwrap().0
+}
+
+/// The tool error `write_new` gives for the source `sub/x.fam` in the folder `sub`, made like `kept`.
+#[cfg(unix)]
+fn write_new_error(sub: &Path, kept: &super::Kept) -> Option<String> {
+    super::write_new(&sub.join("x.fam"), "sub/x.fam", kept, NEW)
+        .err()
+        .map(|error| error.to_string())
+}
+
+/// The group is one the system refuses too, so the owner's message shows that the owner is given first.
+#[cfg(unix)]
+#[test]
+fn an_owner_the_system_refuses_is_a_tool_error() {
+    let scratch = tempfile::tempfile().unwrap();
+    assert!(
+        std::os::unix::fs::fchown(&scratch, Some(0), None).is_err(),
+        "the tests that give an owner that isn't the user can't run as root"
+    );
+    let dir = project(&[("sub/x.fam", OLD)]);
+    let sub = dir.path().join("sub");
+    let mut kept = kept(&sub.join("x.fam"));
+    kept.owner = 0;
+    kept.group = 0;
+    assert_eq!(
+        write_new_error(&sub, &kept).as_deref(),
+        Some(
+            "fam: `sub/x.fam` can't keep its owner, so it wasn't written. Check that you own it, then run `fam` again."
+        )
+    );
+    assert_eq!(bytes(&sub.join("x.fam")), OLD);
+    assert_eq!(names(&sub), ["x.fam"]);
+}
+
 #[cfg(unix)]
 #[test]
 fn a_group_the_system_refuses_is_a_tool_error() {
-    use std::os::unix::fs::MetadataExt;
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test takes the metadata of a file in group 0"
-    )]
-    let in_group_0 = std::fs::metadata("/etc/passwd").unwrap();
     let scratch = tempfile::tempfile().unwrap();
     assert!(
-        std::os::unix::fs::fchown(&scratch, None, Some(in_group_0.gid())).is_err(),
+        std::os::unix::fs::fchown(&scratch, None, Some(0)).is_err(),
         "the tests that give a group the user isn't in can't run as root or in group 0"
     );
     let dir = project(&[("sub/x.fam", OLD)]);
     let sub = dir.path().join("sub");
-    let error = super::write_new(&sub.join("x.fam"), "sub/x.fam", &in_group_0, NEW)
-        .err()
-        .map(|error| error.to_string());
+    let mut kept = kept(&sub.join("x.fam"));
+    kept.group = 0;
+    let error = write_new_error(&sub, &kept);
     assert_eq!(
         error.as_deref(),
         Some(
@@ -754,6 +793,176 @@ fn a_group_the_system_refuses_is_a_tool_error() {
     );
     assert_eq!(bytes(&sub.join("x.fam")), OLD);
     assert_eq!(names(&sub), ["x.fam"]);
+}
+
+/// The attributes that hold a file's POSIX access list and a folder's default list for new files.
+#[cfg(target_os = "linux")]
+const ACCESS: &str = "system.posix_acl_access";
+#[cfg(target_os = "linux")]
+const DEFAULT: &str = "system.posix_acl_default";
+
+/// The tags of a list's entries, as Linux stores them.
+#[cfg(target_os = "linux")]
+const OWNER: u16 = 0x01;
+#[cfg(target_os = "linux")]
+const NAMED_USER: u16 = 0x02;
+#[cfg(target_os = "linux")]
+const GROUP: u16 = 0x04;
+#[cfg(target_os = "linux")]
+const MASK: u16 = 0x10;
+#[cfg(target_os = "linux")]
+const OTHER: u16 = 0x20;
+
+/// The id of an entry that names no user or group.
+#[cfg(target_os = "linux")]
+const NO_ID: u32 = u32::MAX;
+
+/// A list as Linux stores it, from its entries, each a tag, its permissions and an id, in order of tag and then id.
+#[cfg(target_os = "linux")]
+fn stored(entries: &[(u16, u16, u32)]) -> Vec<u8> {
+    let mut list = 2_u32.to_le_bytes().to_vec();
+    for (tag, permissions, id) in entries {
+        list.extend(tag.to_le_bytes());
+        list.extend(permissions.to_le_bytes());
+        list.extend(id.to_le_bytes());
+    }
+    list
+}
+
+/// A list that gives the user `me` an entry of its own, the group the permissions `group` and the mask `rw-`, so its mode's group bits aren't its group's.
+#[cfg(target_os = "linux")]
+fn list_naming(me: u32, group: u16) -> Vec<u8> {
+    stored(&[
+        (OWNER, 6, NO_ID),
+        (NAMED_USER, 6, me),
+        (GROUP, group, NO_ID),
+        (MASK, 6, NO_ID),
+        (OTHER, 0, NO_ID),
+    ])
+}
+
+#[cfg(target_os = "linux")]
+const NO_LISTS: &str = "the tests that give a file an access list need a temporary folder on a file system that keeps them, such as ext4";
+
+/// Gives the file or folder at `path` the attribute `name` holding `list`, through an open handle.
+#[cfg(target_os = "linux")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test opens a file or folder to give it a list"
+)]
+fn give_list(path: &Path, name: &str, list: &[u8]) {
+    let file = std::fs::File::open(path).unwrap();
+    rustix::fs::fsetxattr(&file, name, list, rustix::fs::XattrFlags::empty()).expect(NO_LISTS);
+}
+
+/// The attribute `name` of the file or folder at `path`, or `None` when it has none.
+#[cfg(target_os = "linux")]
+fn list_of(path: &Path, name: &str) -> Option<Vec<u8>> {
+    let mut list = vec![0; super::ATTRIBUTE_LIMIT];
+    match rustix::fs::getxattr(path, name, &mut list) {
+        Ok(len) => {
+            list.truncate(len);
+            Some(list)
+        }
+        Err(rustix::io::Errno::NODATA) => None,
+        Err(error) => panic!("{NO_LISTS}: {error}"),
+    }
+}
+
+/// Writes the source `sub/x.fam` of the project `dir` and checks that it was refused for its list: its bytes and list stay as they were, and nothing is left beside it.
+#[cfg(target_os = "linux")]
+fn assert_refused_for_its_list(dir: &TempDir) {
+    let sub = dir.path().join("sub");
+    let file = sub.join("x.fam");
+    let list = list_of(&file, ACCESS);
+    let source = source_at(dir.path(), "sub/x.fam");
+    assert_eq!(
+        write_error(dir.path(), &source, NEW).as_deref(),
+        Some(
+            "fam: `sub/x.fam` would get a different access list, so it wasn't written. Give it the list its folder gives new files, then run `fam` again."
+        )
+    );
+    assert_eq!(bytes(&file), OLD);
+    assert_eq!(list_of(&file, ACCESS), list);
+    assert_eq!(names(&sub), ["x.fam"]);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_source_with_a_list_its_folder_doesnt_give_is_refused() {
+    let dir = project(&[("sub/x.fam", OLD)]);
+    let file = dir.path().join("sub/x.fam");
+    give_list(&file, ACCESS, &list_naming(owner(dir.path()), 0));
+    assert_refused_for_its_list(&dir);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_source_made_in_a_folder_with_a_default_list_is_written_with_it() {
+    let dir = project(&[]);
+    let sub = dir.path().join("sub");
+    std::fs::create_dir(&sub).unwrap();
+    give_list(&sub, DEFAULT, &list_naming(owner(dir.path()), 4));
+    let file = sub.join("x.fam");
+    std::fs::write(&file, OLD).unwrap();
+    let (list, made) = (list_of(&file, ACCESS), mode(&file));
+    assert!(list.is_some(), "the source has no list from its folder");
+    let source = source_at(dir.path(), "sub/x.fam");
+    write(dir.path(), &source, NEW).unwrap();
+    assert_eq!(bytes(&file), NEW.as_bytes());
+    assert_eq!(list_of(&file, ACCESS), list);
+    assert_eq!(mode(&file), made);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_source_with_no_list_in_a_folder_with_a_default_list_is_refused() {
+    let dir = project(&[("sub/x.fam", OLD)]);
+    give_list(
+        &dir.path().join("sub"),
+        DEFAULT,
+        &list_naming(owner(dir.path()), 4),
+    );
+    assert_refused_for_its_list(&dir);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_source_with_another_list_than_its_folders_default_is_refused() {
+    let dir = project(&[("sub/x.fam", OLD)]);
+    let me = owner(dir.path());
+    give_list(&dir.path().join("sub/x.fam"), ACCESS, &list_naming(me, 0));
+    give_list(&dir.path().join("sub"), DEFAULT, &list_naming(me, 4));
+    assert_refused_for_its_list(&dir);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_source_with_no_list_in_a_folder_with_none_is_written() {
+    let dir = project(&[("sub/x.fam", OLD)]);
+    let file = dir.path().join("sub/x.fam");
+    assert_eq!(list_of(&dir.path().join("sub"), DEFAULT), None);
+    assert_eq!(list_of(&file, ACCESS), None);
+    let source = source_at(dir.path(), "sub/x.fam");
+    write(dir.path(), &source, NEW).unwrap();
+    assert_eq!(bytes(&file), NEW.as_bytes());
+    assert_eq!(list_of(&file, ACCESS), None);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_file_system_that_keeps_no_lists_gives_no_list() {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test opens a file on a file system that keeps no lists"
+    )]
+    let file = std::fs::File::open("/proc/self/status").unwrap();
+    assert_eq!(
+        rustix::fs::fgetxattr(&file, ACCESS, &mut [0_u8; 0]).err(),
+        Some(rustix::io::Errno::OPNOTSUPP),
+        "the test needs `/proc` on a file system that keeps no lists"
+    );
+    assert_eq!(super::access_list(&file).unwrap(), None);
 }
 
 #[test]

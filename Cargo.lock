@@ -142,6 +142,7 @@ version = "0.0.0"
 dependencies = [
  "insta",
  "jsonschema",
+ "rustix",
  "schemars",
  "serde",
  "serde_json",

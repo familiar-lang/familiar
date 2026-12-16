@@ -31,6 +31,7 @@ Familiar's own words, from `dev/design.md`, which owns their full meaning. Use t
 | stand-in | The local version of a service or a way in that `fam dev` uses | mock, stub |
 | way in | What proves who is calling and gives the route an `Identity` | auth scheme, authenticator |
 | access | The `access` line that opens an `api` block: `public`, `authenticated` or `authorized` | auth level |
+| access list | The list a file system keeps of who may open a file, beyond its mode | ACL |
 | caller function | The function a block's `caller` line names, which turns an `Identity` into the app's record of the caller | middleware |
 | scope | What a route needs from a way in that gives scopes, as in `scope BookingsWrite` | permission |
 | trailing words | Words after a route's expression or an operation's failures, such as `status 201` | modifiers |
