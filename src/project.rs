@@ -122,8 +122,7 @@ fn walk(root: &Path, entries: Entries, project: &mut Project) -> Result<(), Tool
     Ok(())
 }
 
-/// Takes each entry of `folder` in name order: adds each linked source's problem, and each source or its problem, to `project`,
-/// and pushes the subfolders onto `folders`, the walk's stack, so that they pop in name order.
+/// Takes the entries of `folder` in name order, and pushes its subfolders onto `folders`, the walk's stack, so that they pop in name order.
 /// A skipped entry's name is never checked.
 fn take(
     folder: &Folder,

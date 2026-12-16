@@ -257,7 +257,7 @@ pub(crate) struct Report {
 }
 
 impl Report {
-    /// Orders the problems by path, then by position with a whole file first, then by code.
+    /// Sorts the problems into the report's order.
     pub(crate) fn new(mut problems: Vec<Problem>) -> Self {
         problems.sort_by(|a, b| (&a.location, a.code).cmp(&(&b.location, b.code)));
         Self {
@@ -304,7 +304,6 @@ impl Report {
         self.problems.is_empty()
     }
 
-    /// 0 when there are no problems, and 1 when there are any.
     pub(crate) fn exit_code(&self) -> u8 {
         u8::from(!self.is_empty())
     }

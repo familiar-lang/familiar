@@ -46,13 +46,13 @@ pub(crate) fn declaration_start(line: &str) -> Start {
     }
 }
 
-/// Also takes the spaces and tabs after `word`.
+/// Like `after_word`, but past the spaces and tabs after `word` too.
 /// The word's end is what separates it from the next word: a keyword is all letters, so none can follow without a space or a tab.
 fn after_prefix<'a>(text: &'a str, word: &str) -> Option<&'a str> {
     after_word(text, word).map(|after| after.trim_start_matches(is_space))
 }
 
-/// Only when the word ends there, as a name would.
+/// `None` unless `text` starts with `word` and the word ends there, as a name would.
 fn after_word<'a>(text: &'a str, word: &str) -> Option<&'a str> {
     text.strip_prefix(word)
         .filter(|after| !after.starts_with(continues_name))
@@ -219,8 +219,7 @@ impl Tree {
             .expect("a `NodeId` is made only by the tree that holds its node")
     }
 
-    /// Asserts that the root covers every token, that each node's children lie inside it, in order, without overlap,
-    /// and that every node is reached exactly once from the root.
+    /// Asserts that the root covers every token, that each node's children lie inside it, in order, without overlap, and that every node is reached exactly once from the root.
     #[cfg(any(test, fuzzing))]
     pub(crate) fn check_ranges(&self) {
         let root = self.root();

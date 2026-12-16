@@ -65,7 +65,7 @@ struct Line<'a> {
     group: Vec<&'a str>,
 }
 
-/// The source has no problem, so its brackets match.
+/// Only for the walk of a source with no problem, whose brackets match.
 #[derive(Default)]
 struct Layout<'a> {
     /// The byte order mark, or nothing. It is in no line.
