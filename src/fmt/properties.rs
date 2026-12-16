@@ -112,7 +112,7 @@ pub(super) fn respaced(tree: &Tree) -> [String; 2] {
         if let Some(before) = before
             && !matches!(before, (TokenKind::Comment, _))
         {
-            let apart = still_two_when_joined(before, token);
+            let apart = same_tokens_when_joined(before, token);
             for (text, space) in texts.iter_mut().zip(["", " \t"]) {
                 text.push_str(if apart { space } else { " " });
             }
@@ -125,7 +125,7 @@ pub(super) fn respaced(tree: &Tree) -> [String; 2] {
     texts
 }
 
-fn still_two_when_joined(first: (TokenKind, &str), second: (TokenKind, &str)) -> bool {
+fn same_tokens_when_joined(first: (TokenKind, &str), second: (TokenKind, &str)) -> bool {
     let parsed = parse(PATH, &[first.1, second.1].concat());
     tokens(&parsed.tree).eq([first, second])
 }

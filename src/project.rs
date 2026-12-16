@@ -378,7 +378,7 @@ fn read_source(path: &Path, limit: u64, shown: &str) -> Result<(File, Option<Vec
 }
 
 /// `shown` names the file in a tool error.
-/// A count of 0 means its name was removed or replaced after the open.
+/// A link count of 0 means its name was removed or replaced after the open.
 fn refuse_hard_links(file: &File, shown: &str) -> Result<(), ToolError> {
     #[cfg(unix)]
     #[expect(
