@@ -36,7 +36,7 @@ pub(super) struct Token {
     pub(super) text: String,
 }
 
-/// Their texts join to `text`.
+/// The tokens' texts join to `text`.
 pub(super) fn lex(text: &str) -> Vec<Token> {
     Lexer::new(text).tokens()
 }
@@ -90,7 +90,7 @@ impl<'a> Lexer<'a> {
         tokens
     }
 
-    /// Takes the rest of the token that starts with `first` into `text`, and returns its kind.
+    /// `first` is already taken and in `text`.
     fn rest(&mut self, first: char, text: &mut String) -> TokenKind {
         let chars = &mut self.chars;
         match first {
@@ -132,7 +132,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    /// Takes a block comment after its `/*`, up to the first `*/`.
+    /// Starts after the `/*`, and ends at the first `*/`.
     /// An unclosed one ends before the line break above the next declaration line, or at the end of the text.
     fn block_comment(&mut self, text: &mut String) {
         if self.close(text) {
@@ -179,7 +179,7 @@ impl<'a> Lexer<'a> {
     }
 }
 
-/// Takes `s` into `text` when the text at `cursor` starts with it, all of it or nothing, and returns whether it did.
+/// Takes all of `s`, or leaves `cursor` and `text` unchanged.
 fn take(cursor: &mut Cursor, text: &mut String, s: &str) -> bool {
     let mut ahead = cursor.clone();
     let found = s
@@ -198,7 +198,7 @@ fn take_while(cursor: &mut Cursor, text: &mut String, keep: fn(char) -> bool) {
     }
 }
 
-/// Takes the line break, LF or CR LF, that comes next at `cursor` into `text`, and returns whether one did.
+/// LF or CR LF, never a lone CR.
 fn take_line_break(cursor: &mut Cursor, text: &mut String) -> bool {
     take(cursor, text, "\n") || take(cursor, text, "\r\n")
 }
@@ -207,7 +207,7 @@ fn at_line_break(cursor: &Cursor) -> bool {
     take_line_break(&mut cursor.clone(), &mut String::new())
 }
 
-/// Whether the line after the line break that comes next at `cursor` is a declaration line. False at the end of the text.
+/// False at the end of the text.
 fn declaration_line_follows(cursor: &Cursor) -> bool {
     let mut ahead = cursor.clone();
     take_line_break(&mut ahead, &mut String::new());
@@ -225,7 +225,7 @@ fn take_line(cursor: &mut Cursor, text: &mut String) {
     }
 }
 
-/// Takes a quoted text after its opening `quote`, up to its closing one or the end of its line, and returns whether it closed.
+/// Starts after the opening `quote`, and ends at the closing one or the end of the line. Returns whether it closed.
 /// A backslash takes the next character unless that starts a line break.
 fn quoted(cursor: &mut Cursor, text: &mut String, quote: char) -> bool {
     while !at_line_break(cursor)

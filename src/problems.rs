@@ -12,7 +12,6 @@ const EXIT_CODE: u8 = 2;
 /// The version of the `--json` report format.
 const FORMAT_VERSION: u32 = 1;
 
-/// The unit a column counts, by LSP's name for it.
 const POSITION_ENCODING: &str = "utf-8";
 
 /// The width of the margin left of a problem's reason and its rows.
@@ -226,7 +225,7 @@ impl Problem {
         }
     }
 
-    /// The problem as text: its head and reason, then a row for a formatted line that isn't empty.
+    /// Adds the `fmt` row only for a formatted line that isn't empty.
     fn text(&self) -> String {
         let text = block(
             &self.code.to_string(),
@@ -278,7 +277,7 @@ impl Report {
         format!("{blocks}{count}\n")
     }
 
-    /// The report as one line of JSON, with every control character escaped.
+    /// One line, with every control character escaped.
     #[expect(
         clippy::expect_used,
         reason = "no `Serialize` impl here fails, and every key is a field name"
@@ -309,7 +308,7 @@ impl Report {
     }
 }
 
-/// A problem's head and reason as text: the location starts at column 48, or two spaces after a longer title, and the reason sits under the title.
+/// The location starts at column 48, or two spaces after a longer title, and the reason sits under the title.
 fn block(code: &str, title: &str, location: &Location, reason: &str) -> String {
     let head = format!("{code}  {title}");
     format!("{head:<45}  {location}\n{:MARGIN$}{reason}\n\n", "")

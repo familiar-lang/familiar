@@ -53,7 +53,6 @@ pub(crate) fn check(path: &str, text: &str, parse: &Parse) -> Option<Problem> {
     Some(Problem::format(Location::line(path, same + 1), line))
 }
 
-/// Trims the spaces and CRs at the end.
 pub(crate) fn trim_comment(text: &str) -> &str {
     text.trim_end_matches([' ', '\r'])
 }
@@ -75,9 +74,9 @@ struct Layout<'a> {
     nodes: Vec<NodeKind>,
     /// How many `{` and `(` are open.
     depth: usize,
-    /// The last token that isn't a space, a line break or the byte order mark.
+    /// Never a space, a line break or the byte order mark.
     last: Option<TokenKind>,
-    /// How many line breaks the source has after `last`.
+    /// Counted since `last`.
     breaks: usize,
     /// Whether a declaration or a statement started after `last`.
     starts_item: bool,
@@ -152,8 +151,8 @@ impl<'a> Layout<'a> {
         self.starts_item = false;
     }
 
-    /// The first arm that matches decides, so the exceptions come first.
     fn starts_line(&self, kind: TokenKind) -> bool {
+        // The arms overlap, so the exceptions come first.
         match (self.last, kind) {
             (None, _) => true,
             (_, TokenKind::Comment) => self.breaks > 0,

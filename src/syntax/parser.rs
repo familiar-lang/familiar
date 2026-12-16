@@ -121,19 +121,19 @@ impl Parser<'_> {
         Line { end, kind }
     }
 
-    /// The index of the first line break at or after the token at `from`, or the number of tokens.
+    /// Starts at the token at `from`, and gives the number of tokens when there is no line break.
     fn line_end(&self, from: usize) -> usize {
         self.find(from, |token| token.kind == TokenKind::Newline)
     }
 
-    /// The index of the first token at or after the one at `from` that is `wanted`, or the number of tokens.
+    /// Starts at the token at `from`, and gives the number of tokens when none is `wanted`.
     fn find(&self, from: usize, wanted: impl Fn(&Token) -> bool) -> usize {
         let mut rest = self.tree.tokens.iter().enumerate().skip(from);
         rest.find(|(_, token)| wanted(token))
             .map_or(self.tree.tokens.len(), |(index, _)| index)
     }
 
-    /// Reads the declaration whose first word is the next token, into a node that starts at the token `start`.
+    /// The next token is the declaration's first word, and its node starts at the token `start`.
     /// Returns the node of a declaration `fam` doesn't read yet, since the lines below may stay in it.
     fn declaration(&mut self, start: usize) -> Option<NodeId> {
         if self.next_name() == Some("private") {
@@ -159,7 +159,7 @@ impl Parser<'_> {
         )
     }
 
-    /// Reads a function from its keyword, the next token, to the end of its last line with code, and leaves the parser there.
+    /// The next token is the keyword. Leaves the parser at the end of the function's last line with code.
     fn function(&mut self, start: usize) {
         let node = self.tree.add(self.tree.root(), NodeKind::Function, start);
         self.place = Place::Function;
@@ -230,7 +230,7 @@ impl Parser<'_> {
         closed
     }
 
-    /// Reads a return type from its `->`, the next token.
+    /// The next token is the `->`.
     fn return_type(&mut self, function: NodeId) -> Result<(), Unexpected> {
         let node = self.tree.add(function, NodeKind::ReturnType, self.at);
         self.advance();
@@ -245,7 +245,7 @@ impl Parser<'_> {
         named
     }
 
-    /// Reads a body from its `{`, the next token, to its `}`. A body with no `}` runs to the end of the text to read.
+    /// The next token is the `{`. A body with no `}` runs to the end of the text to read.
     fn body(&mut self, function: NodeId) {
         let open = self.at;
         let node = self.tree.add(function, NodeKind::Body, open);
@@ -270,7 +270,7 @@ impl Parser<'_> {
         self.end(node);
     }
 
-    /// Reads a statement from its first token, the next one, to where it ends. Returns whether it is a `return` with an unclosed string.
+    /// Returns whether the statement is a `return` with an unclosed string.
     fn statement(&mut self, body: NodeId) -> Result<bool, Unexpected> {
         let unclosed = match self.next_name() {
             Some("return") => self.return_statement(body),
@@ -284,7 +284,7 @@ impl Parser<'_> {
         Ok(unclosed)
     }
 
-    /// Reads a `return`, the next token, and what it returns. Returns whether that is an unclosed string.
+    /// The next token is the `return`. Returns whether what it returns is an unclosed string.
     fn return_statement(&mut self, body: NodeId) -> bool {
         let node = self.tree.add(body, NodeKind::Return, self.at);
         self.advance();
@@ -308,7 +308,7 @@ impl Parser<'_> {
         self.unread(parent, form, statement_end());
     }
 
-    /// Takes text of a `form` that `fam` doesn't read yet into an `Unread` node, up to the first token that `ends` it, and reports it. Text that ends at once gives nothing.
+    /// The text goes into an `Unread` node and is reported. Text that ends at once gives nothing.
     /// The caller has taken any spaces, line breaks and comments before the text, so the node starts with code.
     fn unread(&mut self, parent: NodeId, form: &str, ends: impl FnMut(&Token) -> bool) {
         let start = self.at;
@@ -320,7 +320,7 @@ impl Parser<'_> {
         }
     }
 
-    /// Takes text that can't be read into a `Skipped` node, from its first code to the first token that `ends` it. Text with no code in it gets no node.
+    /// The `Skipped` node starts at the text's first code. Text with no code in it gets no node.
     fn skip(&mut self, parent: NodeId, ends: impl FnMut(&Token) -> bool) {
         let from = self.at;
         self.take_until(ends);
@@ -331,14 +331,13 @@ impl Parser<'_> {
         }
     }
 
-    /// Takes the next token as a node of its own.
     fn leaf(&mut self, parent: NodeId, kind: NodeKind) {
         let node = self.tree.add(parent, kind, self.at);
         self.advance();
         self.end(node);
     }
 
-    /// Ends a node inside a function with the last token taken that isn't a space, a line break or a comment.
+    /// Only inside a function. The node ends at `code_end`.
     fn end(&mut self, node: NodeId) {
         self.tree.end(node, self.code_end());
     }
@@ -422,13 +421,12 @@ impl Parser<'_> {
         }
     }
 
-    /// Reports that `what` was expected at the next token.
     fn expected(&mut self, what: &str) -> Unexpected {
         self.expected_at(self.at, what, self.peek());
         Unexpected
     }
 
-    /// Reports at the token at `index` that `what` was expected and a token of `kind`, or the end of the text to read, was found.
+    /// A `kind` of `None` means the end of the text to read.
     fn expected_at(&mut self, index: usize, what: &str, kind: Option<TokenKind>) {
         let found = match kind {
             Some(kind) => kind_name(kind),
@@ -439,7 +437,6 @@ impl Parser<'_> {
         self.report(index, Code::Syntax, reason);
     }
 
-    /// Reports the token at `index` as the start of a form that `fam` doesn't read yet.
     fn report_unread(&mut self, index: usize, form: &str) {
         let reason = format!("`fam` doesn't read {form} yet.");
         self.report(index, Code::Syntax, reason);
@@ -461,7 +458,6 @@ impl Parser<'_> {
     }
 }
 
-/// Whether a code line that starts a declaration as `start` stays in the last node, of kind `kind`.
 /// A run of lines that aren't declarations ends at any line that starts one, and a declaration at the next declaration line.
 fn stays_in(kind: NodeKind, start: Start) -> bool {
     if kind == NodeKind::Skipped {
@@ -479,7 +475,7 @@ fn not_a_declaration_reason() -> String {
     )
 }
 
-/// Whether a token is more than a space, a line break or a comment.
+/// Anything but a space, a line break or a comment.
 fn is_code(token: &Token) -> bool {
     !matches!(
         token.kind,

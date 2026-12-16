@@ -96,7 +96,7 @@ fn program(tree: &Tree) -> Vec<Step<'_>> {
         .collect()
 }
 
-/// Whether a token is a space or a line break, which the gaps between tokens are made of.
+/// A space or a line break.
 pub(super) fn is_gap(kind: TokenKind) -> bool {
     matches!(kind, TokenKind::Space | TokenKind::Newline)
 }
@@ -136,7 +136,7 @@ fn stay_apart(first: (TokenKind, &str), second: (TokenKind, &str)) -> bool {
     tokens(&parsed.tree).eq([first, second])
 }
 
-/// `text` with other gaps between its tokens. Each byte of `choices` is for what follows one token that isn't a space or a line break, in order.
+/// Each byte of `choices` is for what follows one token that isn't a space or a line break, in order.
 /// The byte's remainder by one more than the length of `GAPS` picks: 0 keeps the gap, and `n` puts the `n`th of `GAPS` in its place. After a comment any pick but 0 puts one LF. With no byte left, every gap is kept.
 pub(crate) fn regapped(text: &str, choices: &[u8]) -> String {
     let parsed = parse(PATH, text);
