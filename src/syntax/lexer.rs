@@ -7,7 +7,6 @@ use crate::problems::after_byte_order_mark;
 #[cfg(test)]
 mod tests;
 
-/// What a token is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(test, derive(strum::EnumIter))]
 pub(crate) enum TokenKind {
@@ -30,23 +29,21 @@ pub(crate) enum TokenKind {
     Unknown,
 }
 
-/// A token: its kind, where it starts as a byte offset in the source, and its own text.
+/// `start` is a byte offset in the source.
 pub(super) struct Token {
     pub(super) kind: TokenKind,
     pub(super) start: usize,
     pub(super) text: String,
 }
 
-/// The tokens of `text`, whose texts join to `text`.
+/// Their texts join to `text`.
 pub(super) fn lex(text: &str) -> Vec<Token> {
     Lexer::new(text).tokens()
 }
 
-/// A place in a text and the characters after it.
 /// Helpers that read only characters take a cursor, so they also run on a copy that looks ahead.
 type Cursor<'a> = Peekable<CharIndices<'a>>;
 
-/// One pass over a text, front to back.
 struct Lexer<'a> {
     text: &'a str,
     chars: Cursor<'a>,
@@ -219,7 +216,7 @@ fn declaration_line_follows(cursor: &Cursor) -> bool {
     declaration_start(&line) == Start::Strong
 }
 
-/// Takes characters at `cursor` into `text` up to the next line break or the end of the text.
+/// Leaves the line break that ends the line.
 fn take_line(cursor: &mut Cursor, text: &mut String) {
     while !at_line_break(cursor)
         && let Some((_, c)) = cursor.next()

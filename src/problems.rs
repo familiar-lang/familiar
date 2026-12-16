@@ -18,7 +18,6 @@ const POSITION_ENCODING: &str = "utf-8";
 /// The width of the margin left of a problem's reason and its rows.
 const MARGIN: usize = 9;
 
-/// A byte order mark, which a file may start with.
 pub(crate) const BYTE_ORDER_MARK: &str = "\u{feff}";
 
 /// The offset where a file's text starts, after a leading byte order mark, and the text from there.
@@ -29,7 +28,7 @@ pub(crate) fn after_byte_order_mark(bytes: &[u8]) -> (usize, &[u8]) {
     }
 }
 
-/// A problem code, the one table of them. The discriminant is the code's number, and a number is never reused.
+/// The one table of problem codes. The discriminant is the code's number, and a number is never reused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[cfg_attr(test, derive(strum::EnumIter))]
 #[repr(u16)]
@@ -81,7 +80,6 @@ impl Serialize for Code {
     }
 }
 
-/// A line and a column, each counted from 1. A column counts UTF-8 code units from the line's start.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub(crate) struct Position {
@@ -93,7 +91,7 @@ pub(crate) struct Position {
     column: usize,
 }
 
-/// Where each line of a file starts, found once, so that each position is a binary search.
+/// Found once, so that each position is a binary search.
 pub(crate) struct LineStarts {
     starts: Vec<usize>,
 }
@@ -116,7 +114,7 @@ impl LineStarts {
         }
     }
 
-    /// The position of the byte at `offset`, or of the file's end when `offset` is its length.
+    /// An `offset` at the file's length is the file's end.
     /// An offset inside a byte order mark is line 1, column 1.
     #[expect(
         clippy::arithmetic_side_effects,
@@ -151,7 +149,6 @@ pub(crate) struct Location {
 }
 
 impl Location {
-    /// The whole file at `path`.
     pub(crate) fn file(path: &str) -> Self {
         Self {
             path: path.to_owned(),
@@ -159,7 +156,7 @@ impl Location {
         }
     }
 
-    /// Column 1 of line `line`, counted from 1, in the file at `path`.
+    /// Column 1 of `line`, which counts from 1.
     pub(crate) fn line(path: &str, line: usize) -> Self {
         Self {
             path: path.to_owned(),
@@ -167,7 +164,6 @@ impl Location {
         }
     }
 
-    /// The byte at `offset` in the file at `path`, whose line starts are `lines`.
     pub(crate) fn at(path: &str, lines: &LineStarts, offset: usize) -> Self {
         Self {
             path: path.to_owned(),
@@ -218,7 +214,7 @@ impl Problem {
         }
     }
 
-    /// A format problem at `location`, where `formatted` is the line as `fam fmt` would write it, without its line break or byte order mark.
+    /// `formatted` is the line as `fam fmt` would write it, without its line break or byte order mark.
     pub(crate) fn format(location: Location, formatted: &str) -> Self {
         Self {
             formatted: Some(formatted.to_owned()),
@@ -304,7 +300,6 @@ impl Report {
         escaped
     }
 
-    /// Whether there are no problems.
     pub(crate) fn is_empty(&self) -> bool {
         self.problems.is_empty()
     }
@@ -321,7 +316,7 @@ fn block(code: &str, title: &str, location: &Location, reason: &str) -> String {
     format!("{head:<45}  {location}\n{:MARGIN$}{reason}\n\n", "")
 }
 
-/// `fam` couldn't do what was asked. The message says what to do next.
+/// The message says what to do next.
 #[derive(Debug)]
 pub(crate) struct ToolError {
     message: String,
@@ -334,7 +329,7 @@ impl ToolError {
         }
     }
 
-    /// Writes the error to `err` as one line, and returns the exit code even when the write fails.
+    /// Writes one line, and returns the exit code even when the write fails.
     pub(crate) fn print(&self, err: &mut dyn Write) -> u8 {
         // Nowhere is left to report a failed write to stderr, and the exit code still says it failed.
         let _ = writeln!(err, "{self}");

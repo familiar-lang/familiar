@@ -5,7 +5,6 @@ use crate::problems::{Code, LineStarts, Location, Problem};
 #[cfg(test)]
 mod tests;
 
-/// The words that start a function's header lines.
 const HEADER_WORDS: [&str; 4] = ["uses", "fails", "requires", "ensures"];
 
 /// The tokens after which a statement that `fam` doesn't read goes on over the end of its line.
@@ -15,7 +14,7 @@ const GOES_ON_AFTER: [&str; 14] = [
     ",", "+", "-", "*", "/", "%", "=", "<", ">", "&", "|", "!", "?", ":",
 ];
 
-/// The tree of `tokens`, the tokens of the source at `path` whose line starts are `lines`, and its problems in the order found.
+/// The problems are in the order found.
 pub(super) fn parse_file(path: &str, lines: &LineStarts, tokens: Vec<Token>) -> Parse {
     let mut parser = Parser {
         path,
@@ -32,7 +31,7 @@ pub(super) fn parse_file(path: &str, lines: &LineStarts, tokens: Vec<Token>) -> 
     }
 }
 
-/// Walks a source's tokens front to back. It steps back only when a function ends, to the end of that function's last line with code.
+/// Steps back only when a function ends, to the end of that function's last line with code.
 struct Parser<'a> {
     path: &'a str,
     lines: &'a LineStarts,
@@ -43,12 +42,12 @@ struct Parser<'a> {
     place: Place,
 }
 
-/// Where the parser is, which says what a declaration line does there.
+/// Says what a declaration line does where the parser is.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Place {
-    /// At the top level, where `file` asks about each line itself.
+    /// `file` asks about each line itself.
     TopLevel,
-    /// In a function, which the next declaration line ends.
+    /// The next declaration line ends the function.
     Function,
     /// At the first word of the declaration line that ended the function. The text to read ends there, as it does at the end of the file.
     CutOff,
@@ -57,7 +56,7 @@ enum Place {
 /// A problem that says what was expected is reported at the next token, and the text from there can't be read.
 struct Unexpected;
 
-/// A line: the index of its line break, or the number of tokens, and what it holds.
+/// `end` is the index of its line break, or the number of tokens.
 struct Line {
     end: usize,
     kind: LineKind,
@@ -187,7 +186,7 @@ impl Parser<'_> {
         self.tree.end(node, self.at);
     }
 
-    /// Reads a function's name, parentheses, return type and header lines, up to the `{` of its body.
+    /// Reads from the function's name up to the `{` of its body.
     fn signature(&mut self, function: NodeId) -> Result<(), Unexpected> {
         self.take(TokenKind::Space);
         self.require(TokenKind::Name, "the function's name")?;
@@ -354,18 +353,17 @@ impl Parser<'_> {
         taken.rposition(is_code).map_or(0, |last| last + 1)
     }
 
-    /// The next token, or `None` at the end of the text to read.
+    /// `None` at the end of the text to read.
     fn next_token(&self) -> Option<&Token> {
         let token = self.tree.tokens.get(self.at);
         token.filter(|_| self.place != Place::CutOff)
     }
 
-    /// The kind of the next token, or `None` at the end of the text to read.
+    /// `None` at the end of the text to read.
     fn peek(&self) -> Option<TokenKind> {
         self.next_token().map(|token| token.kind)
     }
 
-    /// The text of the next token when it is a name.
     fn next_name(&self) -> Option<&str> {
         self.next_token()
             .filter(|token| token.kind == TokenKind::Name)
@@ -390,7 +388,6 @@ impl Parser<'_> {
         }
     }
 
-    /// Takes the next token when it is of `kind`, and returns whether it was.
     fn take(&mut self, kind: TokenKind) -> bool {
         let found = self.peek() == Some(kind);
         if found {
@@ -399,14 +396,14 @@ impl Parser<'_> {
         found
     }
 
-    /// Takes tokens up to the first one that `ends` them or the end of the text to read. It asks `ends` once for each token, in order, so `ends` may count.
+    /// Asks `ends` once for each token, in order, so `ends` may count.
     fn take_until(&mut self, mut ends: impl FnMut(&Token) -> bool) {
         while self.next_token().is_some_and(|token| !ends(token)) {
             self.advance();
         }
     }
 
-    /// Takes the next token when it is of `kind`, which a reason calls `what`, or reports that it was expected.
+    /// When the next token isn't of `kind`, reports that `what` was expected.
     fn require(&mut self, kind: TokenKind, what: &str) -> Result<(), Unexpected> {
         if self.take(kind) {
             Ok(())
@@ -448,7 +445,7 @@ impl Parser<'_> {
         self.report(index, Code::Syntax, reason);
     }
 
-    /// Reports a problem at the token at `index`, or at the end of the file when no token is there.
+    /// With no token at `index`, the problem is at the end of the file.
     #[expect(
         clippy::arithmetic_side_effects,
         reason = "an offset in a source held in memory is below `usize::MAX`"
@@ -474,7 +471,6 @@ fn stays_in(kind: NodeKind, start: Start) -> bool {
     }
 }
 
-/// The reason of a top-level line that isn't a declaration, which names every declaration keyword.
 fn not_a_declaration_reason() -> String {
     let [rest @ .., last] = DECLARATION_KEYWORDS.map(|keyword| format!("`{keyword}`"));
     format!(

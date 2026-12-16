@@ -6,10 +6,9 @@ pub(crate) mod properties;
 #[cfg(test)]
 mod tests;
 
-/// One level of indentation.
 const INDENT: &str = "    ";
 
-/// The text of the source in the one format, or `None` when the source has any problem.
+/// `None` when the source has any problem.
 pub(crate) fn format(parse: &Parse) -> Option<String> {
     if !parse.problems.is_empty() {
         return None;
@@ -23,12 +22,12 @@ pub(crate) fn format(parse: &Parse) -> Option<String> {
     Some(text)
 }
 
-/// The text `fam fmt` writes for the source whose text is `text` and whose parse is `parse`, or `None` when it has a problem or is already in the one format.
+/// The text `fam fmt` writes, or `None` when the source has a problem or is already in the one format.
 pub(crate) fn rewrite(text: &str, parse: &Parse) -> Option<String> {
     format(parse).filter(|formatted| formatted != text)
 }
 
-/// The format problem at the first line `format` would change in `text`, the source at `path` whose parse is `parse`, or `None` when it has none or the source has a problem.
+/// The format problem at the first line `format` would change, or `None` when there is none or the source has a problem.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "a text held in memory has fewer than `usize::MAX` lines"
@@ -54,22 +53,19 @@ pub(crate) fn check(path: &str, text: &str, parse: &Parse) -> Option<Problem> {
     Some(Problem::format(Location::line(path, same + 1), line))
 }
 
-/// A comment without the spaces and CRs at its end.
+/// Trims the spaces and CRs at the end.
 pub(crate) fn trim_comment(text: &str) -> &str {
     text.trim_end_matches([' ', '\r'])
 }
 
-/// A line of the format.
 struct Line<'a> {
-    /// How many levels it is indented.
     depth: usize,
-    /// Whether a blank line comes above it.
     blank_above: bool,
     /// The pieces that belong together, each a token's text or one space.
     group: Vec<&'a str>,
 }
 
-/// Turns the steps of a walk into lines. The source has no problem, so its brackets match.
+/// The source has no problem, so its brackets match.
 #[derive(Default)]
 struct Layout<'a> {
     /// The byte order mark, or nothing. It is in no line.
@@ -156,7 +152,7 @@ impl<'a> Layout<'a> {
         self.starts_item = false;
     }
 
-    /// Whether the next token, of `kind`, starts a line. The first arm that matches decides, so the exceptions come first.
+    /// The first arm that matches decides, so the exceptions come first.
     fn starts_line(&self, kind: TokenKind) -> bool {
         match (self.last, kind) {
             (None, _) => true,
@@ -168,7 +164,7 @@ impl<'a> Layout<'a> {
         }
     }
 
-    /// Whether a blank line stays above the next token, of `kind`, which starts a line.
+    /// `kind` is the kind of the next token, which starts a line.
     fn keeps_blank(&self, kind: TokenKind) -> bool {
         self.breaks > 1
             && !matches!(kind, TokenKind::OpenBrace | TokenKind::CloseBrace)
@@ -180,7 +176,6 @@ impl<'a> Layout<'a> {
     }
 }
 
-/// Whether a space comes before a token of kind `next` on a line, right after one of kind `last`.
 fn spaced(last: TokenKind, next: TokenKind) -> bool {
     match (last, next) {
         (_, TokenKind::Comment) => true,
@@ -190,7 +185,6 @@ fn spaced(last: TokenKind, next: TokenKind) -> bool {
     }
 }
 
-/// Writes `lines` to `text`: each with its blank line, its indentation, its group on one line and an LF.
 fn print(lines: &[Line], text: &mut String) {
     for line in lines {
         if line.blank_above {

@@ -1,7 +1,6 @@
 use super::{format, trim_comment};
 use crate::syntax::{Step, TokenKind, Tree, parse};
 
-/// The path each text is parsed at.
 const PATH: &str = "source.fam";
 
 /// Sources in the one format that between them hold every form `fam` reads and every place a comment can stand.
@@ -42,7 +41,6 @@ function p( // one
     "\u{feff}// marked\nfunction m()\n{}\n",
 ];
 
-/// What `regapped` may put between two tokens.
 pub(crate) const GAPS: [&str; 10] = [
     "",
     " ",
@@ -104,7 +102,6 @@ pub(super) fn is_gap(kind: TokenKind) -> bool {
     matches!(kind, TokenKind::Space | TokenKind::Newline)
 }
 
-/// The tree's tokens, each as its kind and its text.
 pub(super) fn tokens(tree: &Tree) -> impl Iterator<Item = (TokenKind, &str)> {
     tree.walk().filter_map(|step| match step {
         Step::Token(kind, text) => Some((kind, text)),
@@ -168,7 +165,7 @@ pub(crate) fn regapped(text: &str, choices: &[u8]) -> String {
     regapped
 }
 
-/// The gap that `choice` picks, or `None` to keep the one the text has.
+/// `None` keeps the gap the text has.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "the divisor is one more than the length of `GAPS`, so it is never 0"

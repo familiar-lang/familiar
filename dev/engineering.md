@@ -47,7 +47,12 @@ How Familiar's own code is written. The first code sets the pattern for all code
 ## Names, comments and errors
 
 - Plain names, in `GLOSSARY.md`'s words. No prefixes such as `Fam`; module paths already say where a name lives.
-- Comments carry only the non-obvious why. Public items get a one-line contract. No issue numbers from this repo, stage numbers or narration.
+- A comment says what the code can't: a non-obvious why, an invariant, or a caller's contract. When a better name would say it, the name says it.
+- The crate roots and each `pub` item get a one-line contract, with any section clippy asks for, such as `# Panics`. Any other item, a field or a variant included, gets a doc comment only when its name and signature would leave a caller guessing.
+- A doc comment never restates its item's name or signature, and a `//` comment never restates the code beside it. Neither restates a rule `dev/design.md` already holds: it keeps only what the design doesn't say. Each sentence is held to this on its own.
+- A doc comment that is also a description in `schemas/check.schema.json` stays, since the schema's readers can't see the code.
+- A test's doc comment, when it has one, is one line.
+- No issue numbers from this repo, stage numbers or narration.
 - A tool error says what to do next. A problem's reason and fixes follow the spec.
 
 ## Scope

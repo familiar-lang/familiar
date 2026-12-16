@@ -191,8 +191,7 @@ fn fmt_under_a_size_limit(dir: &Path) -> (std::process::ExitStatus, String) {
     (output.status, String::from_utf8(output.stderr).unwrap())
 }
 
-/// Putting the old text back stops at the same limit, but only after it has written over all that the new text did.
-/// It also holds that the length is set after the text: a write that cut the length first would have to grow the file past the limit to put the old text back.
+/// Putting the old text back stops at the same limit after it has written over all the new text did, which holds only because the length is set after the text.
 #[cfg(unix)]
 #[test]
 fn a_write_stopped_partway_says_the_source_may_be_part_written() {
