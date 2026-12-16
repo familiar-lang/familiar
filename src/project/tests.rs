@@ -623,10 +623,6 @@ fn cant_write(path: &str) -> String {
     format!("fam: can't write `{path}`. Check that you can write it, then run `fam` again.")
 }
 
-fn changed(path: &str) -> String {
-    format!("fam: `{path}` changed while `fam` ran, so it wasn't written. Run `fam` again.")
-}
-
 fn hard_link(path: &str) -> String {
     format!(
         "fam: `{path}` has another hard link, and `fam` never writes through one. Remove the other link, then run `fam` again."
@@ -814,18 +810,14 @@ fn give_list(path: &Path, list: &[u8]) {
     rustix::fs::fsetxattr(&file, ACCESS, list, rustix::fs::XattrFlags::empty()).expect(NO_LISTS);
 }
 
-/// The access list of the file at `path`, or `None` when it has none.
+/// The access list of the file at `path`, which must have one.
 #[cfg(target_os = "linux")]
-fn list_of(path: &Path) -> Option<Vec<u8>> {
+fn list_of(path: &Path) -> Vec<u8> {
     let mut list = vec![0; ATTRIBUTE_LIMIT];
-    match rustix::fs::getxattr(path, ACCESS, &mut list) {
-        Ok(len) => {
-            list.truncate(len);
-            Some(list)
-        }
-        Err(rustix::io::Errno::NODATA) => None,
-        Err(error) => panic!("{NO_LISTS}: {error}"),
-    }
+    let len = rustix::fs::getxattr(path, ACCESS, &mut list)
+        .unwrap_or_else(|error| panic!("{NO_LISTS}: {error}"));
+    list.truncate(len);
+    list
 }
 
 /// A list its folder doesn't give, so a new file in the folder wouldn't have it.
@@ -900,7 +892,8 @@ fn a_failed_write_puts_the_old_text_back() {
     let dir = project(&[("sub/x.fam", old)]);
     let file = dir.path().join("sub/x.fam");
     let source = source_at(dir.path(), "sub/x.fam");
-    let script = "$stream = [IO.FileStream]::new($env:MAPPED, 'Open', 'Read', 'ReadWrite, Delete'); \
+    let script = "$ErrorActionPreference = 'Stop'; \
+        $stream = [IO.FileStream]::new($env:MAPPED, 'Open', 'Read', 'ReadWrite, Delete'); \
         $map = [IO.MemoryMappedFiles.MemoryMappedFile]::CreateFromFile($stream, [NullString]::Value, 0, 'Read', $null, 'None', $true); \
         $view = $map.CreateViewAccessor(0, 0, 'Read'); \
         'mapped'; \
@@ -943,8 +936,11 @@ fn a_source_whose_name_is_gone_after_the_open_isnt_written() {
         .unwrap();
     std::fs::remove_file(&path).unwrap();
     assert_eq!(
-        links(&file, "x.fam").err().map(|error| error.to_string()),
-        Some(changed("x.fam"))
+        links(&file, "x.fam")
+            .err()
+            .map(|error| error.to_string())
+            .as_deref(),
+        Some("fam: `x.fam` changed while `fam` ran, so it wasn't written. Run `fam` again.")
     );
 }
 
