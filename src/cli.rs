@@ -14,13 +14,12 @@ enum Command {
     Fmt,
 }
 
-/// A name, what it stands for and its help line.
+/// A name, what it stands for and its help line. Help and messages list a table's rows in its order.
 type Row<T> = (&'static str, T, &'static str);
 
 const CHECK_ABOUT: &str = "Reports every problem";
 const FMT_ABOUT: &str = "Writes every file in the one format";
 
-/// Messages name the commands in this order.
 const COMMANDS: [Row<Command>; 2] = [
     ("check", Command::Check, CHECK_ABOUT),
     ("fmt", Command::Fmt, FMT_ABOUT),
@@ -86,11 +85,6 @@ fn nearest<'a>(word: &str, candidates: &[&'a str]) -> Option<&'a str> {
     best
 }
 
-/// The one place `-h` is read as `--help`.
-fn long(word: &str) -> &str {
-    if word == "-h" { HELP } else { word }
-}
-
 /// Matches `word` exactly. Otherwise the error is `unknown`, then the nearest name in `table`, or `advice` and every name when none is near.
 fn lookup<T: Copy>(
     word: &str,
@@ -115,7 +109,7 @@ fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
             name_list(&COMMANDS)
         )));
     };
-    let word = long(unicode(first)?);
+    let word = read_word(first)?;
     if is_option(word) {
         let option = lookup(
             word,
@@ -145,9 +139,9 @@ fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
 fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, ToolError> {
     let mut json = false;
     for arg in args {
-        let word = long(unicode(arg)?);
+        let word = read_word(arg)?;
         if !is_option(word) {
-            return Err(takes_no("check", word, ""));
+            return Err(takes_no_arguments("check", word, ""));
         }
         let option = lookup(
             word,
@@ -171,9 +165,9 @@ fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, T
 
 fn run_fmt(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, ToolError> {
     if let Some(arg) = args.first() {
-        let word = long(unicode(arg)?);
+        let word = read_word(arg)?;
         if !is_option(word) {
-            return Err(takes_no(
+            return Err(takes_no_arguments(
                 "fmt",
                 word,
                 ", or `fam check` to see which files it would change",
@@ -220,8 +214,8 @@ fn is_option(word: &str) -> bool {
     word.starts_with('-')
 }
 
-/// `command` takes no arguments. `more` goes after "Run `fam <command>` alone".
-fn takes_no(command: &str, word: &str, more: &str) -> ToolError {
+/// `more` goes after "Run `fam <command>` alone".
+fn takes_no_arguments(command: &str, word: &str, more: &str) -> ToolError {
     ToolError::new(format!(
         "`{command}` takes no arguments, but got `{word}`. Run `fam {command}` alone{more}."
     ))
@@ -242,19 +236,18 @@ fn command_help<T>(command: &str, about: &str, options: &[Row<T>]) -> String {
     )
 }
 
-/// Pads the names to the longest, plus two spaces. `--help` shows with its `-h`.
+/// `--help` shows with its `-h`.
 fn help_block<T>(title: &str, rows: &[Row<T>]) -> String {
     let shown = |name: &'static str| if name == HELP { "-h, --help" } else { name };
     let width = rows
         .iter()
         .map(|&(name, ..)| shown(name).len())
         .max()
-        .unwrap_or(0)
-        .saturating_add(2);
+        .unwrap_or(0);
     let mut lines = vec![format!("{title}:")];
     lines.extend(
         rows.iter()
-            .map(|&(name, _, about)| format!("  {:<width$}{about}", shown(name))),
+            .map(|&(name, _, about)| format!("  {:<width$}  {about}", shown(name))),
     );
     lines.join("\n")
 }
@@ -290,10 +283,12 @@ pub(crate) fn check(root: &Path) -> Result<Report, ToolError> {
     Ok(Report::new(problems))
 }
 
-fn unicode(arg: &OsStr) -> Result<&str, ToolError> {
-    arg.to_str().ok_or_else(|| {
+/// The one place `-h` is read as `--help`.
+fn read_word(arg: &OsStr) -> Result<&str, ToolError> {
+    let word = arg.to_str().ok_or_else(|| {
         ToolError::new("an argument isn't valid Unicode. Pass each argument as Unicode text.")
-    })
+    })?;
+    Ok(if word == "-h" { HELP } else { word })
 }
 
 fn name_list<T>(table: &[Row<T>]) -> String {
