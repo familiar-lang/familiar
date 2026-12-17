@@ -57,14 +57,16 @@ fn not_unicode() -> OsString {
 fn nearest_names_the_closest_candidate_and_the_first_on_a_tie() {
     assert_eq!(nearest("tset", &["check", "fmt", "test"]), Some("test"));
     assert_eq!(nearest("chekc", &["check"]), Some("check"));
-    assert_eq!(nearest("abcd", &["abcx", "abcy"]), Some("abcx"));
+    assert_eq!(nearest("fmtcheck", &["fmt", "check"]), Some("check"));
+    assert_eq!(nearest("abcd", &["xbcd", "abcx"]), Some("xbcd"));
 }
 
 #[test]
 fn nearest_names_a_spelling_only_over_the_cutoff() {
     assert_eq!(nearest("chek", &["check", "fmt"]), Some("check"));
     assert_eq!(nearest("c", &["check", "fmt"]), Some("check"));
-    for word in ["help", "run", "doc", "lint", "format", "test"] {
+    assert_eq!(nearest("fmod", &["check", "fmt"]), Some("fmt"));
+    for word in ["help", "run", "doc", "lint", "format", "test", "chk"] {
         assert_eq!(nearest(word, &["check", "fmt"]), None, "{word}");
     }
 }

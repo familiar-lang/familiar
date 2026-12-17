@@ -52,12 +52,12 @@ fn nearest<'a>(word: &str, candidates: &[&'a str]) -> Option<&'a str> {
     best
 }
 
-/// Matches `word` exactly. Otherwise the error is `unknown`, then the nearest name in `table`, or `run` and every name when none is near.
+/// Matches `word` exactly. Otherwise the error is `unknown`, then the nearest name in `table`, or `advice` and every name when none is near.
 fn lookup<T: Copy>(
     word: &str,
     table: &[(&'static str, T)],
     unknown: &str,
-    run: &str,
+    advice: &str,
 ) -> Result<T, ToolError> {
     if let Some(&(_, value)) = table.iter().find(|(name, _)| *name == word) {
         return Ok(value);
@@ -65,7 +65,7 @@ fn lookup<T: Copy>(
     let names: Vec<&'static str> = table.iter().map(|&(name, _)| name).collect();
     Err(ToolError::new(match nearest(word, &names) {
         Some(name) => format!("{unknown}. Did you mean `{name}`?"),
-        None => format!("{unknown}. {run}: {}.", name_list(table)),
+        None => format!("{unknown}. {advice}: {}.", name_list(table)),
     }))
 }
 

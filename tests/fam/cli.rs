@@ -89,7 +89,7 @@ fn an_unknown_option_far_from_every_option_lists_them() {
 }
 
 #[test]
-fn a_short_option_lists_the_options_and_a_value_is_compared_whole() {
+fn a_short_option_lists_the_options_and_a_word_with_a_value_still_names_json() {
     let dir = project(&[]);
     for option in ["-json", "-j", "-", "--"] {
         let run = fam(dir.path(), &["check", option]);
