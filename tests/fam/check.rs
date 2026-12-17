@@ -184,7 +184,7 @@ fn check_json_escapes_esc_in_a_path() {
     assert!(!run.stdout.contains('\u{1b}'), "{}", run.stdout);
 }
 
-/// `é` is two bytes in UTF-8, so one cut falls inside a character.
+/// Its `é` is two bytes in UTF-8, so cutting it at every byte puts one cut inside a character.
 const FORMATTED_CAFE: &str = "// Says hello from the café.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
 
 #[test]

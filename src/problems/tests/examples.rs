@@ -82,7 +82,7 @@ fn corrected(code: Code) -> Option<fn() -> TempDir> {
     }
 }
 
-fn check_codes(build: fn() -> TempDir) -> Vec<Code> {
+fn reported_codes(build: fn() -> TempDir) -> Vec<Code> {
     let dir = build();
     let report = cli::check(dir.path()).unwrap();
     report.problems.iter().map(|problem| problem.code).collect()
@@ -163,7 +163,7 @@ fn every_code_has_its_examples_or_owes_them() {
 fn each_example_triggers_its_code_and_nothing_else() {
     for code in Code::iter() {
         if let Some(build) = example(code) {
-            assert_eq!(check_codes(build), [code], "{code}'s example");
+            assert_eq!(reported_codes(build), [code], "{code}'s example");
         }
     }
 }
@@ -172,7 +172,7 @@ fn each_example_triggers_its_code_and_nothing_else() {
 fn each_corrected_example_triggers_nothing() {
     for code in Code::iter() {
         if let Some(build) = corrected(code) {
-            let codes = check_codes(build);
+            let codes = reported_codes(build);
             assert!(
                 codes.is_empty(),
                 "{code}'s corrected example gave {codes:?}"
