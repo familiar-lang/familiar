@@ -4,14 +4,14 @@ use strum::IntoEnumIterator;
 
 use super::lexer::{TokenKind, lex};
 use super::{Node, NodeId, NodeKind, Start, Step, Tree, declaration_start, parse};
-use crate::tests::HELLO;
+use crate::tests::FORMATTED;
 
 pub(super) const PATH: &str = "test.fam";
 
 /// Texts that a lexer or a parser could get wrong.
 pub(super) const INPUTS: [&str; 10] = [
     "",
-    HELLO,
+    FORMATTED,
     "a\r\nb",
     "\tx",
     "\u{feff}// c",

@@ -5,7 +5,7 @@ use crate::syntax::NodeKind::{
 };
 use crate::syntax::tests::PATH;
 use crate::syntax::{Parse, parse};
-use crate::tests::HELLO;
+use crate::tests::FORMATTED;
 
 /// The root's children, each as its kind and its text, and the problems.
 /// It also checks the tree's ranges, and that the tree prints back `text`.
@@ -43,13 +43,13 @@ fn not_declarations(problems: &[Problem]) -> Vec<Position> {
 
 #[test]
 fn a_top_level_line_that_isnt_a_declaration_is_one_problem() {
-    let (children, problems) = parsed(&format!("say hello\n\n{HELLO}"));
+    let (children, problems) = parsed(&format!("say hello\n\n{FORMATTED}"));
     assert_eq!(found(&problems), [(NotADeclaration, at(1, 1))]);
     assert_eq!(problems[0].path(), PATH);
     assert_eq!(children.len(), 2, "{children:?}");
     assert_eq!(children[0], (Skipped, "say hello".to_owned()));
     assert_ne!(children[1].0, Skipped);
-    assert_eq!(children[1].1, HELLO.trim_end());
+    assert_eq!(children[1].1, FORMATTED.trim_end());
 }
 
 #[test]
@@ -155,16 +155,16 @@ fn a_declaration_holds_the_blank_lines_in_its_body() {
 
 #[test]
 fn comments_directly_above_a_declaration_belong_to_it() {
-    let (children, _) = parsed(&format!("say hello\n{HELLO}"));
+    let (children, _) = parsed(&format!("say hello\n{FORMATTED}"));
     assert_eq!(children.len(), 2, "{children:?}");
     assert_eq!(children[0], (Skipped, "say hello".to_owned()));
     assert_ne!(children[1].0, Skipped);
-    assert_eq!(children[1].1, HELLO.trim_end());
+    assert_eq!(children[1].1, FORMATTED.trim_end());
 
-    let (children, _) = parsed(&format!("// Not its own.\n\n{HELLO}"));
+    let (children, _) = parsed(&format!("// Not its own.\n\n{FORMATTED}"));
     assert_eq!(children.len(), 1, "{children:?}");
     assert_ne!(children[0].0, Skipped);
-    assert_eq!(children[0].1, HELLO.trim_end());
+    assert_eq!(children[0].1, FORMATTED.trim_end());
 
     let (children, _) = parsed("// one\n// two\nfunction f() -> String\n{\n}\n");
     assert_eq!(children.len(), 1, "{children:?}");
@@ -352,7 +352,7 @@ fn assert_one_unread(statement: &str) {
 #[test]
 fn hello_parses_as_a_function() {
     assert_function(
-        HELLO,
+        FORMATTED,
         &[
             (2, Parameters, "()"),
             (2, ReturnType, "-> String"),
@@ -1320,7 +1320,7 @@ fn crlf_tabs_and_a_byte_order_mark_parse_like_lf_spaces_and_nothing() {
     };
     let unread = "function f(a: Int) -> String\n{\n    return \"a\"\n}\n";
     let broken = "function f() ->\n    String\n";
-    for (text, problems) in [(HELLO, 0), (unread, 1), (broken, 1)] {
+    for (text, problems) in [(FORMATTED, 0), (unread, 1), (broken, 1)] {
         let plain = shape(text);
         assert_eq!(plain.1.len(), problems, "{text:?}");
         assert_eq!(plain.0[0], (1, Function), "{text:?}");

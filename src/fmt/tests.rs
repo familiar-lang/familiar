@@ -4,7 +4,7 @@ use super::format;
 use super::properties::{GAPS, SOURCES, check, is_space_or_newline, regapped, respaced, tokens};
 use crate::problems::{Code, Position, Problem};
 use crate::syntax::{NodeKind, Step, TokenKind, parse};
-use crate::tests::HELLO;
+use crate::tests::FORMATTED;
 
 const PATH: &str = "test.fam";
 
@@ -13,8 +13,7 @@ fn formatted(text: &str) -> Option<String> {
     format(&parse(PATH, text))
 }
 
-/// The format problem `fmt::check` gives for `text`.
-fn problem(text: &str) -> Option<Problem> {
+fn format_problem(text: &str) -> Option<Problem> {
     super::check(PATH, text, &parse(PATH, text))
 }
 
@@ -115,11 +114,11 @@ fn a_source_with_any_problem_has_no_format() {
 #[test]
 fn a_format_problem_sits_at_the_first_line_fmt_would_change() {
     for (text, line, shown) in [
-        (HELLO.replace('\n', "\r\n"), 1, "// Says hello."),
-        (HELLO.trim_end_matches('\n').to_owned(), 5, "}"),
-        (format!("{HELLO}\n"), 6, ""),
+        (FORMATTED.replace('\n', "\r\n"), 1, "// Says hello."),
+        (FORMATTED.trim_end_matches('\n').to_owned(), 5, "}"),
+        (format!("{FORMATTED}\n"), 6, ""),
         (
-            HELLO.replace("    return", "  return"),
+            FORMATTED.replace("    return", "  return"),
             4,
             "    return \"Hello, world!\"",
         ),
@@ -134,7 +133,7 @@ fn a_format_problem_sits_at_the_first_line_fmt_would_change() {
         ("\u{feff}\n\n".to_owned(), 1, ""),
         ("// a\u{a0} \n".to_owned(), 1, "// a\u{a0}"),
     ] {
-        let problem = problem(&text).unwrap_or_else(|| panic!("no problem for {text:?}"));
+        let problem = format_problem(&text).unwrap_or_else(|| panic!("no problem for {text:?}"));
         assert_eq!(
             (
                 problem.code(),
@@ -166,7 +165,7 @@ fn there_is_a_format_problem_exactly_when_formatting_changes_the_text() {
                 let mut choices = vec![0; place];
                 choices.push(u8::try_from(pick).unwrap());
                 let text = regapped(source, &choices);
-                let problem = problem(&text);
+                let problem = format_problem(&text);
                 let changes = formatted(&text).is_some_and(|formatted| formatted != text);
                 assert_eq!(problem.is_some(), changes, "{text:?}");
                 let shown = problem.as_ref().and_then(Problem::formatted);
@@ -258,8 +257,7 @@ fn respaced_puts_nothing_or_a_space_and_a_tab_between_tokens() {
     );
 }
 
-/// Searches `SOURCES`.
-fn in_a_source(is_wanted: impl Fn(Step) -> bool) -> bool {
+fn in_sources(is_wanted: impl Fn(Step) -> bool) -> bool {
     SOURCES
         .iter()
         .any(|source| parse(PATH, source).tree.walk().any(&is_wanted))
@@ -280,7 +278,7 @@ fn every_kind_of_node_is_in_a_source_or_only_in_broken_text() {
             | NodeKind::Return
             | NodeKind::String => false,
         };
-        let found = in_a_source(|step| step == Step::Enter(kind));
+        let found = in_sources(|step| step == Step::Enter(kind));
         assert_ne!(found, only_broken, "{kind:?}");
     }
 }
@@ -307,7 +305,7 @@ fn every_kind_of_token_is_in_a_source_or_only_in_broken_text() {
             | TokenKind::Arrow
             | TokenKind::ByteOrderMark => false,
         };
-        let found = in_a_source(|step| matches!(step, Step::Token(found, _) if found == kind));
+        let found = in_sources(|step| matches!(step, Step::Token(found, _) if found == kind));
         assert_ne!(found, only_broken, "{kind:?}");
     }
 }

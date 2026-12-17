@@ -4,7 +4,7 @@ use tempfile::TempDir;
 use crate::cli;
 use crate::fmt::properties;
 use crate::problems::Code;
-use crate::tests::{FILE_LIMIT, HELLO, language_line, link_file, project};
+use crate::tests::{FILE_LIMIT, FORMATTED, language_line, link_file, project};
 
 /// Its major and minor numbers.
 type Stage = (u32, u32);
@@ -49,15 +49,15 @@ fn example(code: Code) -> Option<fn() -> TempDir> {
             dir
         }),
         Code::NotADeclaration => Some(|| {
-            let text = format!("say hello\n\n{HELLO}");
+            let text = format!("say hello\n\n{FORMATTED}");
             project(&[("hello.fam", text.as_bytes())])
         }),
         Code::Syntax => Some(|| {
-            let text = HELLO.replace("hello()", "hello(");
+            let text = FORMATTED.replace("hello()", "hello(");
             project(&[("hello.fam", text.as_bytes())])
         }),
         Code::Format => Some(|| {
-            let text = HELLO.replace("String\n{", "String {");
+            let text = FORMATTED.replace("String\n{", "String {");
             project(&[("hello.fam", text.as_bytes())])
         }),
         Code::TooLarge => Some(|| project(&[("big.fam", &vec![b'\n'; FILE_LIMIT + 1])])),
@@ -75,15 +75,14 @@ fn corrected(code: Code) -> Option<fn() -> TempDir> {
         Code::LanguageLine => Some(|| project(&[])),
         Code::LinkedSource => Some(|| project(&[("hello.fam", b"// Says hello.\n")])),
         Code::NotADeclaration | Code::Syntax | Code::Format => {
-            Some(|| project(&[("hello.fam", HELLO.as_bytes())]))
+            Some(|| project(&[("hello.fam", FORMATTED.as_bytes())]))
         }
         Code::TooLarge => Some(|| project(&[("big.fam", b"// Small.\n")])),
         Code::UnhandledFailure => None,
     }
 }
 
-/// The codes `fam check` reports on the project `build` makes.
-fn codes(build: fn() -> TempDir) -> Vec<Code> {
+fn check_codes(build: fn() -> TempDir) -> Vec<Code> {
     let dir = build();
     let report = cli::check(dir.path()).unwrap();
     report.problems.iter().map(|problem| problem.code).collect()
@@ -164,7 +163,7 @@ fn every_code_has_its_examples_or_owes_them() {
 fn each_example_triggers_its_code_and_nothing_else() {
     for code in Code::iter() {
         if let Some(build) = example(code) {
-            assert_eq!(codes(build), [code], "{code}'s example");
+            assert_eq!(check_codes(build), [code], "{code}'s example");
         }
     }
 }
@@ -173,7 +172,7 @@ fn each_example_triggers_its_code_and_nothing_else() {
 fn each_corrected_example_triggers_nothing() {
     for code in Code::iter() {
         if let Some(build) = corrected(code) {
-            let codes = codes(build);
+            let codes = check_codes(build);
             assert!(
                 codes.is_empty(),
                 "{code}'s corrected example gave {codes:?}"

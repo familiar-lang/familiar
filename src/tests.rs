@@ -4,8 +4,7 @@ use tempfile::TempDir;
 
 use crate::project::LANGUAGE_VERSION;
 
-/// A source in the one format.
-pub(crate) const HELLO: &str =
+pub(crate) const FORMATTED: &str =
     "// Says hello.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
 
 /// Written apart from `FILE_LIMIT_MIB` in `src/project.rs`, so a changed limit turns the tests red.

@@ -204,8 +204,7 @@ fn generated_schema() -> String {
     format!("{}\n", serde_json::to_string_pretty(&schema).unwrap())
 }
 
-/// For the committed schema file.
-fn validator() -> jsonschema::Validator {
+fn schema_file_validator() -> jsonschema::Validator {
     let schema: Value = serde_json::from_str(SCHEMA_FILE).unwrap();
     jsonschema::validator_for(&schema).unwrap()
 }
@@ -243,7 +242,7 @@ fn the_schema_fixes_the_version_the_unit_and_the_code_shape() {
 
 #[test]
 fn json_output_matches_the_schema() {
-    let validator = validator();
+    let validator = schema_file_validator();
     let parse = |json: &str| -> Value { serde_json::from_str(json).unwrap() };
     let clean = Report::new(Vec::new()).json();
     let positioned = Report::new(vec![problem(Code::NotUtf8, "a.fam", true)]).json();
@@ -269,7 +268,7 @@ fn json_output_matches_the_schema() {
 
 #[test]
 fn the_schema_rejects_half_a_position_and_accepts_every_code() {
-    let validator = validator();
+    let validator = schema_file_validator();
     let positioned = Report::new(vec![problem(Code::NotUtf8, "a.fam", true)]).json();
     for key in ["line", "column"] {
         let mut half: Value = serde_json::from_str(&positioned).unwrap();

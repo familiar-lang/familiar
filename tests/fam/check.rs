@@ -184,13 +184,18 @@ fn check_json_escapes_esc_in_a_path() {
     assert!(!run.stdout.contains('\u{1b}'), "{}", run.stdout);
 }
 
-/// A source in the one format. Its comment holds `é`, two bytes in UTF-8, so one cut falls inside a character.
-const HELLO: &str = "// Says hello from the café.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
+/// `é` is two bytes in UTF-8, so one cut falls inside a character.
+const FORMATTED_CAFE: &str = "// Says hello from the café.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
 
 #[test]
 fn check_survives_truncated_and_odd_files() {
-    let mut files: Vec<(String, Vec<u8>)> = (0..=HELLO.len())
-        .map(|n| (format!("cut-{n:03}.fam"), HELLO.as_bytes()[..n].to_vec()))
+    let mut files: Vec<(String, Vec<u8>)> = (0..=FORMATTED_CAFE.len())
+        .map(|n| {
+            (
+                format!("cut-{n:03}.fam"),
+                FORMATTED_CAFE.as_bytes()[..n].to_vec(),
+            )
+        })
         .collect();
     files.push((
         "ascii.fam".to_owned(),
@@ -215,7 +220,7 @@ fn check_survives_truncated_and_odd_files() {
 
 #[test]
 fn a_crlf_checkout_is_one_problem_per_file_and_fmt_fixes_it() {
-    let crlf = HELLO.replace('\n', "\r\n");
+    let crlf = FORMATTED_CAFE.replace('\n', "\r\n");
     let dir = project(&[("a.fam", crlf.as_bytes()), ("b.fam", crlf.as_bytes())]);
     let run = fam(dir.path(), &["check"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
@@ -233,7 +238,9 @@ fn a_crlf_checkout_is_one_problem_per_file_and_fmt_fixes_it() {
 
 #[test]
 fn a_source_with_a_syntax_problem_gets_no_format_problem() {
-    let broken = HELLO.replace("hello()", "hello(").replace('\n', "\r\n");
+    let broken = FORMATTED_CAFE
+        .replace("hello()", "hello(")
+        .replace('\n', "\r\n");
     let dir = project(&[("a.fam", broken.as_bytes()), ("b.fam", b"say hello\r\n")]);
     let run = fam(dir.path(), &["check"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
