@@ -55,17 +55,28 @@ fn not_unicode() -> OsString {
 
 #[test]
 fn nearest_names_the_closest_candidate_and_the_first_on_a_tie() {
-    assert_eq!(nearest("tset", &["check", "fmt", "test"]), "test");
-    assert_eq!(nearest("chekc", &["check"]), "check");
-    assert_eq!(nearest("xx", &["ab", "cd"]), "ab");
+    assert_eq!(nearest("tset", &["check", "fmt", "test"]), Some("test"));
+    assert_eq!(nearest("chekc", &["check"]), Some("check"));
+    assert_eq!(nearest("fmtcheck", &["fmt", "check"]), Some("check"));
+    assert_eq!(nearest("abcd", &["xbcd", "abcx"]), Some("xbcd"));
 }
 
 #[test]
-fn nearest_measures_by_optimal_string_alignment() {
-    // Levenshtein counts the swap as 2 and ties, so it would give "abxy".
-    assert_eq!(nearest("abcd", &["abxy", "bacd"]), "bacd");
-    // Damerau-Levenshtein can insert between swapped letters and ties at 2, so it would give "abc".
-    assert_eq!(nearest("ca", &["abc", "xx"]), "xx");
+fn nearest_names_a_spelling_only_over_the_cutoff() {
+    assert_eq!(nearest("chek", &["check", "fmt"]), Some("check"));
+    assert_eq!(nearest("c", &["check", "fmt"]), Some("check"));
+    assert_eq!(nearest("fmod", &["check", "fmt"]), Some("fmt"));
+    for word in ["help", "run", "doc", "lint", "format", "test", "chk"] {
+        assert_eq!(nearest(word, &["check", "fmt"]), None, "{word}");
+    }
+}
+
+#[test]
+fn nearest_compares_an_option_after_its_dashes() {
+    assert_eq!(nearest("--jo", &["--json"]), Some("--json"));
+    for word in ["--version", "--jsno=something", "-json", "-j", "-", "--"] {
+        assert_eq!(nearest(word, &["--json"]), None, "{word}");
+    }
 }
 
 #[test]

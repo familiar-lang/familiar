@@ -57,18 +57,11 @@ fn unknown_command_exits_2_and_names_the_nearest() {
 }
 
 #[test]
-fn unknown_command_names_the_nearest_however_far() {
+fn an_unknown_command_far_from_every_command_lists_them() {
     let dir = project(&[]);
-    for (word, nearest) in [("frobnicate", "fmt"), ("build", "check")] {
-        let run = fam(dir.path(), &[word]);
-        assert_eq!((run.code, run.stdout.as_str()), (2, ""));
-        assert!(run.stderr.contains(&format!("`{word}`")));
-        assert!(
-            run.stderr.contains(&format!("Did you mean `{nearest}`?")),
-            "{word}: {}",
-            run.stderr
-        );
-    }
+    let run = fam(dir.path(), &["frobnicate"]);
+    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+    insta::assert_snapshot!("unknown_command_far", run.stderr);
 }
 
 #[test]
@@ -88,9 +81,17 @@ fn an_unknown_option_exits_2_and_names_the_nearest() {
 }
 
 #[test]
-fn an_unknown_option_names_the_nearest_however_far() {
+fn an_unknown_option_far_from_every_option_lists_them() {
     let dir = project(&[]);
-    for option in ["--fix", "--junitxml", "--json=x", "-", "--"] {
+    let run = fam(dir.path(), &["check", "--version"]);
+    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+    insta::assert_snapshot!("check_unknown_option_far", run.stderr);
+}
+
+#[test]
+fn a_short_option_lists_the_options_and_a_word_with_a_value_still_names_json() {
+    let dir = project(&[]);
+    for option in ["-json", "-j", "-", "--"] {
         let run = fam(dir.path(), &["check", option]);
         assert_eq!((run.code, run.stdout.as_str()), (2, ""));
         assert!(
@@ -99,11 +100,18 @@ fn an_unknown_option_names_the_nearest_however_far() {
             run.stderr
         );
         assert!(
-            run.stderr.contains("Did you mean `--json`?"),
+            run.stderr.ends_with("with an option: `--json`.\n"),
             "{option}: {}",
             run.stderr
         );
     }
+    let run = fam(dir.path(), &["check", "--json=x"]);
+    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+    assert!(
+        run.stderr.contains("Did you mean `--json`?"),
+        "{}",
+        run.stderr
+    );
 }
 
 #[test]

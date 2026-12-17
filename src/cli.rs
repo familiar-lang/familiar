@@ -32,50 +32,63 @@ pub(crate) fn run(args: &[OsString], cwd: &Path, out: &mut dyn Write, err: &mut 
     }
 }
 
-/// Nearness is optimal string alignment distance, and the earliest candidate wins a tie.
-#[expect(
-    clippy::expect_used,
-    reason = "callers pass a table of commands or options, which is never empty"
-)]
-fn nearest<'a>(word: &str, candidates: &[&'a str]) -> &'a str {
-    candidates
-        .iter()
-        .copied()
-        .min_by_key(|candidate| strsim::osa_distance(word, candidate))
-        .expect("callers pass at least one candidate")
+/// The earliest candidate wins a tie.
+fn nearest<'a>(word: &str, candidates: &[&'a str]) -> Option<&'a str> {
+    const CUTOFF: f64 = 0.7;
+    let word = match word.strip_prefix("--") {
+        Some(rest) => rest,
+        None if is_option(word) => return None,
+        None => word,
+    };
+    let mut best = None;
+    let mut best_score = CUTOFF;
+    for &candidate in candidates {
+        let score = strsim::jaro(word, candidate.strip_prefix("--").unwrap_or(candidate));
+        if score > best_score {
+            best = Some(candidate);
+            best_score = score;
+        }
+    }
+    best
 }
 
-/// Matches `word` exactly. The error is the nearest name in `table`.
-fn lookup<T: Copy>(word: &str, table: &[(&'static str, T)]) -> Result<T, &'static str> {
-    table
-        .iter()
-        .find(|(name, _)| *name == word)
-        .map(|&(_, value)| value)
-        .ok_or_else(|| {
-            let names: Vec<&'static str> = table.iter().map(|&(name, _)| name).collect();
-            nearest(word, &names)
-        })
+/// Matches `word` exactly. Otherwise the error is `unknown`, then the nearest name in `table`, or `advice` and every name when none is near.
+fn lookup<T: Copy>(
+    word: &str,
+    table: &[(&'static str, T)],
+    unknown: &str,
+    advice: &str,
+) -> Result<T, ToolError> {
+    if let Some(&(_, value)) = table.iter().find(|(name, _)| *name == word) {
+        return Ok(value);
+    }
+    let names: Vec<&'static str> = table.iter().map(|&(name, _)| name).collect();
+    Err(ToolError::new(match nearest(word, &names) {
+        Some(name) => format!("{unknown}. Did you mean `{name}`?"),
+        None => format!("{unknown}. {advice}: {}.", name_list(table)),
+    }))
 }
 
 fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, ToolError> {
     let Some((first, rest)) = args.split_first() else {
         return Err(ToolError::new(format!(
             "no command given. Run `fam` with a command: {}.",
-            command_list()
+            name_list(&COMMANDS)
         )));
     };
     let word = unicode(first)?;
     if is_option(word) {
         return Err(ToolError::new(format!(
             "`fam` takes no options, but got `{word}`. Run `fam` with a command: {}.",
-            command_list()
+            name_list(&COMMANDS)
         )));
     }
-    let command = lookup(word, &COMMANDS).map_err(|nearest| {
-        ToolError::new(format!(
-            "unknown command `{word}`. Did you mean `{nearest}`?"
-        ))
-    })?;
+    let command = lookup(
+        word,
+        &COMMANDS,
+        &format!("unknown command `{word}`"),
+        "Run `fam` with a command",
+    )?;
     match command {
         Command::Check => run_check(rest, cwd, out),
         Command::Fmt => run_fmt(rest, cwd, out),
@@ -89,11 +102,12 @@ fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, T
         if !is_option(word) {
             return Err(takes_no("check", word, ""));
         }
-        let option = lookup(word, &CHECK_OPTIONS).map_err(|nearest| {
-            ToolError::new(format!(
-                "unknown option `{word}` for `check`. Did you mean `{nearest}`?"
-            ))
-        })?;
+        let option = lookup(
+            word,
+            &CHECK_OPTIONS,
+            &format!("unknown option `{word}` for `check`"),
+            "Run `fam check` alone or with an option",
+        )?;
         match option {
             CheckOption::Json => json = true,
         }
@@ -193,6 +207,10 @@ fn unicode(arg: &OsStr) -> Result<&str, ToolError> {
     })
 }
 
-fn command_list() -> String {
-    COMMANDS.map(|(name, _)| format!("`{name}`")).join(", ")
+fn name_list<T>(table: &[(&str, T)]) -> String {
+    table
+        .iter()
+        .map(|(name, _)| format!("`{name}`"))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
