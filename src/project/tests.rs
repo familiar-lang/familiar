@@ -506,7 +506,6 @@ fn a_skipped_entrys_name_is_never_checked() {
     assert_eq!(walked(skipped.path()), ["FAM0001 bad.fam"]);
 }
 
-/// The tool error `read` gives after taking away all access to each of `closed`.
 #[cfg(unix)]
 fn closed_error(folders: &[&str], files: &[&str], closed: &[&str]) -> Option<String> {
     closed_read(&layout(folders, files), closed)
@@ -753,7 +752,6 @@ fn a_source_in_a_folder_nothing_can_be_added_to_is_written() {
     assert_eq!(names(&sub), ["x.fam"]);
 }
 
-/// The attribute that holds a file's POSIX access list.
 #[cfg(target_os = "linux")]
 const ACCESS: &str = "system.posix_acl_access";
 
@@ -761,7 +759,7 @@ const ACCESS: &str = "system.posix_acl_access";
 #[cfg(target_os = "linux")]
 const ATTRIBUTE_LIMIT: usize = 65_536;
 
-/// The tags of a list's entries, as Linux stores them.
+// The tags of a list's entries, as Linux stores them.
 #[cfg(target_os = "linux")]
 const OWNER: u16 = 0x01;
 #[cfg(target_os = "linux")]

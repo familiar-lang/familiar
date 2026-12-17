@@ -258,7 +258,7 @@ fn respaced_puts_nothing_or_a_space_and_a_tab_between_tokens() {
     );
 }
 
-/// Whether a source in `SOURCES` has the step `is_wanted` finds.
+/// Searches each of `SOURCES`.
 fn in_a_source(is_wanted: impl Fn(Step) -> bool) -> bool {
     SOURCES
         .iter()

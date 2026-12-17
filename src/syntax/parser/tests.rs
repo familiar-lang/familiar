@@ -265,8 +265,8 @@ fn outline(text: &str) -> (Vec<(usize, NodeKind, String)>, Vec<Problem>) {
     (nodes, problems)
 }
 
-/// Asserts that every node below the root of `text`, each as its depth, its kind and its text, is in `nodes`,
-/// and that its problems are all FAM0005, each at its position with its reason as in `problems`.
+/// Asserts that `nodes` is every node below the root of `text`, in the order of the text, each as its depth, its kind and its text.
+/// `problems` is every problem, in order of position, each a FAM0005 given as its position and its reason.
 fn assert_parses(text: &str, nodes: &[(usize, NodeKind, &str)], problems: &[(Position, &str)]) {
     let (found_nodes, found_problems) = outline(text);
     let found_nodes: Vec<_> = found_nodes
@@ -295,13 +295,13 @@ fn assert_syntax_problems(text: &str, found: &[Problem], expected: &[(Position, 
     assert_eq!(found, expected, "{text:?}");
 }
 
-/// Asserts that `text` is one function, down to its last line, that holds `parts`, and that its problems are `problems`.
+/// Asserts that `text` is one function, down to its last line, and that `parts` is every node below it. `problems` is as for `assert_parses`.
 fn assert_function(text: &str, parts: &[(usize, NodeKind, &str)], problems: &[(Position, &str)]) {
     let function = (1, Function, text.trim_end_matches(['\r', '\n']));
     assert_parses(text, &[&[function], parts].concat(), problems);
 }
 
-/// Asserts that `body`, under the line `function f()`, holds `statements`, and that its problems are `problems`.
+/// Puts `body` under the line `function f()`, and asserts that `statements` is every node below the body. `problems` is as for `assert_parses`.
 fn assert_body(body: &str, statements: &[(usize, NodeKind, &str)], problems: &[(Position, &str)]) {
     let parts = [(2, Parameters, "()"), (2, Body, body)];
     assert_function(
@@ -311,8 +311,8 @@ fn assert_body(body: &str, statements: &[(usize, NodeKind, &str)], problems: &[(
     );
 }
 
-/// Asserts that `body`, under the line `function f()`, gives only `problem`, and holds `statements`, each as its depth and its kind,
-/// and then a `Skipped` that starts with `skipped`.
+/// Puts `body` under the line `function f()`, and asserts that every node below the body is `statements`, each as its depth and its kind, then a `Skipped` in the body that starts with `skipped`.
+/// `problem` is the only problem, a FAM0005.
 fn assert_body_skips(
     body: &str,
     statements: &[(usize, NodeKind)],
@@ -1587,7 +1587,8 @@ fn a_skip_doesnt_hide_a_missing_closing_brace() {
 }
 
 /// Asserts that each kind of declaration line, under the lines `function`, ends that function and starts its own declaration.
-/// The function holds `parts`. Its problems are `problems`, and then one at the declaration line when `expected` names what was expected there.
+/// `parts` is every node below the function, and `problems` is the function's problems, as for `assert_parses`.
+/// When `expected` names what was expected at the declaration line, one more problem there says so.
 fn assert_cut_off(
     function: &str,
     parts: &[(usize, NodeKind, &str)],

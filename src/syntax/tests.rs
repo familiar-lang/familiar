@@ -173,7 +173,7 @@ fn hand_built(text: &str, nodes: Vec<Node>) -> Tree {
     }
 }
 
-/// A node over the tokens in `tokens`, with the nodes at the indexes in `children`.
+/// `children` are indexes into the tree's nodes.
 fn node(kind: NodeKind, tokens: Range<usize>, children: &[usize]) -> Node {
     Node {
         kind,

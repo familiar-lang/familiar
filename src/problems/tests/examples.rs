@@ -65,7 +65,7 @@ fn example(code: Code) -> Option<fn() -> TempDir> {
     }
 }
 
-/// A project that triggers nothing, or `None` while it is owed.
+/// A project that triggers nothing, or `None` while the corrected example is owed.
 fn corrected(code: Code) -> Option<fn() -> TempDir> {
     match code {
         Code::NotUtf8 => Some(|| {

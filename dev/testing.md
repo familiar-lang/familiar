@@ -33,7 +33,7 @@ Test each rule once, at the lowest level that can see it break.
 - On each problem code's example and corrected example, the tests check all four properties when it has no problem from parsing. A corrected example never has one.
 - Any other source a test passes through `fam check` clean is only checked to be in the one format.
 - `properties` is built for the fuzz target too, so the product code's lints apply to it, not the allowances `clippy.toml` gives tests.
-- A change that reads a new form, or a new place for a comment, adds it to `SOURCES` as its doc comment says. The tests catch a new kind of node or token. They can't catch a new place for a comment, a new pair of neighbors, such as a statement right after a statement, or a word with no kind of its own, such as `private`.
+- A change that reads a new form, or a new place for a comment, adds it to `SOURCES`, as the doc comment on `SOURCES` says. The tests catch a new kind of node or token. They can't catch a new place for a comment, a new pair of neighbors, such as a statement right after a statement, or a word with no kind of its own, such as `private`.
 
 ## Pinned output
 

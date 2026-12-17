@@ -8,7 +8,7 @@ use crate::project::LANGUAGE_VERSION;
 pub(crate) const HELLO: &str =
     "// Says hello.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
 
-/// It is written apart from `project`'s constant, so a changed limit turns the tests red.
+/// Written apart from `FILE_LIMIT_MIB` in `src/project.rs`, so a changed limit turns the tests red.
 pub(crate) const FILE_LIMIT: usize = 4_194_304;
 
 /// Without its line break.

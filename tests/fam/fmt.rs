@@ -168,7 +168,7 @@ fn fmt_escapes_control_characters_in_a_path() {
     );
 }
 
-/// A source far past the size limit, that isn't in the one format, since its lines end in CR LF.
+/// A source far past the limit `fmt_under_a_size_limit` sets, that isn't in the one format, since its lines end in CR LF.
 #[cfg(unix)]
 fn large() -> String {
     "// Says hello.\r\n".repeat(400)
