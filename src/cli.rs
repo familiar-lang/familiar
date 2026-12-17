@@ -32,21 +32,28 @@ pub(crate) fn run(args: &[OsString], cwd: &Path, out: &mut dyn Write, err: &mut 
     }
 }
 
-/// Nearness is optimal string alignment distance, and the earliest candidate wins a tie.
-#[expect(
-    clippy::expect_used,
-    reason = "callers pass a table of commands or options, which is never empty"
-)]
-fn nearest<'a>(word: &str, candidates: &[&'a str]) -> &'a str {
-    candidates
-        .iter()
-        .copied()
-        .min_by_key(|candidate| strsim::osa_distance(word, candidate))
-        .expect("callers pass at least one candidate")
+/// The candidate with the highest Jaro similarity to `word` when that is over 0.7, as clap does, and the earliest wins a tie.
+/// An option is compared by what follows its `--`, so a word with one dash names none.
+fn nearest<'a>(word: &str, candidates: &[&'a str]) -> Option<&'a str> {
+    let word = match word.strip_prefix("--") {
+        Some(rest) => rest,
+        None if word.starts_with('-') => return None,
+        None => word,
+    };
+    let mut best = None;
+    let mut best_score = 0.7;
+    for &candidate in candidates {
+        let score = strsim::jaro(word, candidate.strip_prefix("--").unwrap_or(candidate));
+        if score > best_score {
+            best = Some(candidate);
+            best_score = score;
+        }
+    }
+    best
 }
 
-/// Matches `word` exactly. The error is the nearest name in `table`.
-fn lookup<T: Copy>(word: &str, table: &[(&'static str, T)]) -> Result<T, &'static str> {
+/// Matches `word` exactly. The error is the nearest name in `table`, when one is near.
+fn lookup<T: Copy>(word: &str, table: &[(&'static str, T)]) -> Result<T, Option<&'static str>> {
     table
         .iter()
         .find(|(name, _)| *name == word)
@@ -72,9 +79,13 @@ fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
         )));
     }
     let command = lookup(word, &COMMANDS).map_err(|nearest| {
-        ToolError::new(format!(
-            "unknown command `{word}`. Did you mean `{nearest}`?"
-        ))
+        ToolError::new(match nearest {
+            Some(name) => format!("unknown command `{word}`. Did you mean `{name}`?"),
+            None => format!(
+                "unknown command `{word}`. Run `fam` with a command: {}.",
+                command_list()
+            ),
+        })
     })?;
     match command {
         Command::Check => run_check(rest, cwd, out),
@@ -90,9 +101,15 @@ fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, T
             return Err(takes_no("check", word, ""));
         }
         let option = lookup(word, &CHECK_OPTIONS).map_err(|nearest| {
-            ToolError::new(format!(
-                "unknown option `{word}` for `check`. Did you mean `{nearest}`?"
-            ))
+            ToolError::new(match nearest {
+                Some(name) => {
+                    format!("unknown option `{word}` for `check`. Did you mean `{name}`?")
+                }
+                None => format!(
+                    "unknown option `{word}` for `check`. Run `fam check` alone or with an option: {}.",
+                    option_list()
+                ),
+            })
         })?;
         match option {
             CheckOption::Json => json = true,
@@ -195,4 +212,10 @@ fn unicode(arg: &OsStr) -> Result<&str, ToolError> {
 
 fn command_list() -> String {
     COMMANDS.map(|(name, _)| format!("`{name}`")).join(", ")
+}
+
+fn option_list() -> String {
+    CHECK_OPTIONS
+        .map(|(name, _)| format!("`{name}`"))
+        .join(", ")
 }
