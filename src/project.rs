@@ -139,7 +139,7 @@ fn take(
             continue;
         }
         if kind.is_symlink() {
-            if is_linked_source(&name) {
+            if is_source(&name) {
                 project.problems.push(linked_source(&folder.child(&name)?));
             }
         } else if kind.is_dir() {
@@ -171,12 +171,6 @@ fn take(
 /// The extension, as `Path::extension` gives it, is exactly `fam`.
 fn is_source(name: &OsStr) -> bool {
     Path::new(name).extension() == Some(OsStr::new("fam"))
-}
-
-/// A link named `name` is among the sources when it has no extension, as a folder's name may, or the extension `fam`.
-/// It is judged by name alone, so its target is never asked about.
-fn is_linked_source(name: &OsStr) -> bool {
-    Path::new(name).extension().is_none() || is_source(name)
 }
 
 fn linked_source(path: &str) -> Problem {
