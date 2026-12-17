@@ -210,7 +210,7 @@ fn fam_has_no_short_version_and_no_other_short_options() {
     let run = fam(dir.path(), &["-V"]);
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
     insta::assert_snapshot!("fam_unknown_option", run.stderr);
-    for option in ["-v", "-x", "-"] {
+    for option in ["-v", "-x", "-", "-help", "-H"] {
         let run = fam(dir.path(), &[option]);
         assert_eq!((run.code, run.stdout.as_str()), (2, ""));
         assert!(

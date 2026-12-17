@@ -26,6 +26,7 @@ const COMMANDS: [Row<Command>; 2] = [
 ];
 
 const HELP: &str = "--help";
+const SHORT_HELP: &str = "-h";
 const HELP_ABOUT: &str = "Prints help";
 
 #[derive(Clone, Copy)]
@@ -238,7 +239,13 @@ fn command_help<T>(command: &str, about: &str, options: &[Row<T>]) -> String {
 
 /// `--help` shows with its `-h`.
 fn help_block<T>(title: &str, rows: &[Row<T>]) -> String {
-    let shown = |name: &'static str| if name == HELP { "-h, --help" } else { name };
+    let shown = |name: &str| {
+        if name == HELP {
+            format!("{SHORT_HELP}, {HELP}")
+        } else {
+            name.to_owned()
+        }
+    };
     let width = rows
         .iter()
         .map(|&(name, ..)| shown(name).len())
@@ -288,7 +295,7 @@ fn read_word(arg: &OsStr) -> Result<&str, ToolError> {
     let word = arg.to_str().ok_or_else(|| {
         ToolError::new("an argument isn't valid Unicode. Pass each argument as Unicode text.")
     })?;
-    Ok(if word == "-h" { HELP } else { word })
+    Ok(if word == SHORT_HELP { HELP } else { word })
 }
 
 fn name_list<T>(table: &[Row<T>]) -> String {
