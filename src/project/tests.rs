@@ -589,8 +589,7 @@ fn a_fifo_named_fam_is_skipped_and_never_opened() {
 const OLD: &[u8] = b"// old\n";
 const NEW: &str = "// new\n";
 
-/// As `read` gives it.
-fn source_at(root: &Path, path: &str) -> Source {
+fn read_source_at(root: &Path, path: &str) -> Source {
     read(root)
         .unwrap()
         .sources
@@ -599,8 +598,7 @@ fn source_at(root: &Path, path: &str) -> Source {
         .unwrap()
 }
 
-/// Sorted.
-fn names(dir: &Path) -> Vec<String> {
+fn sorted_names(dir: &Path) -> Vec<String> {
     let mut names: Vec<_> = list(dir)
         .unwrap()
         .into_iter()
@@ -654,9 +652,8 @@ fn owner(path: &Path) -> u32 {
     std::fs::metadata(path).unwrap().uid()
 }
 
-/// The groups the test's user is in.
 #[cfg(unix)]
-fn groups() -> Vec<u32> {
+fn user_groups() -> Vec<u32> {
     let output = std::process::Command::new("id").arg("-G").output().unwrap();
     assert!(output.status.success(), "id failed");
     String::from_utf8(output.stdout)
@@ -693,10 +690,10 @@ fn write_replaces_the_whole_file() {
     set_mode(&file, 0o755);
     #[cfg(windows)]
     hide(&file);
-    let source = source_at(dir.path(), "sub/x.fam");
+    let source = read_source_at(dir.path(), "sub/x.fam");
     write(dir.path(), &source, NEW).unwrap();
     assert_eq!(bytes(&file), NEW.as_bytes());
-    assert_eq!(names(&sub), ["x.fam"]);
+    assert_eq!(sorted_names(&sub), ["x.fam"]);
     #[cfg(unix)]
     assert_eq!(mode(&file), 0o755);
     #[cfg(windows)]
@@ -709,14 +706,14 @@ fn write_keeps_the_sources_group() {
     let dir = project(&[("sub/x.fam", OLD)]);
     let file = dir.path().join("sub/x.fam");
     let made = group(&file);
-    let Some(other) = groups().into_iter().find(|id| *id != made) else {
+    let Some(other) = user_groups().into_iter().find(|id| *id != made) else {
         panic!(
             "the test's user is in no group but {made}: run it as a user in a second group, such as with `--group-add` in Docker"
         );
     };
     std::os::unix::fs::chown(&file, None, Some(other)).unwrap();
     set_mode(&file, 0o750);
-    let source = source_at(dir.path(), "sub/x.fam");
+    let source = read_source_at(dir.path(), "sub/x.fam");
     write(dir.path(), &source, NEW).unwrap();
     assert_eq!(bytes(&file), NEW.as_bytes());
     assert_eq!(group(&file), other);
@@ -727,7 +724,7 @@ fn write_keeps_the_sources_group() {
 fn a_shorter_text_leaves_nothing_of_the_old() {
     let dir = project(&[("x.fam", b"// old, and longer than the new\n")]);
     let file = dir.path().join("x.fam");
-    let source = source_at(dir.path(), "x.fam");
+    let source = read_source_at(dir.path(), "x.fam");
     write(dir.path(), &source, NEW).unwrap();
     assert_eq!(bytes(&file), NEW.as_bytes());
 }
@@ -738,7 +735,7 @@ fn a_source_in_a_folder_nothing_can_be_added_to_is_written() {
     let dir = project(&[("sub/x.fam", OLD)]);
     let sub = dir.path().join("sub");
     let file = sub.join("x.fam");
-    let source = source_at(dir.path(), "sub/x.fam");
+    let source = read_source_at(dir.path(), "sub/x.fam");
     set_mode(&sub, 0o555);
     let made = std::fs::write(sub.join("made.txt"), b"").is_ok();
     let error = write_error(dir.path(), &source, NEW);
@@ -749,12 +746,11 @@ fn a_source_in_a_folder_nothing_can_be_added_to_is_written() {
     );
     assert_eq!(error, None);
     assert_eq!(bytes(&file), NEW.as_bytes());
-    assert_eq!(names(&sub), ["x.fam"]);
+    assert_eq!(sorted_names(&sub), ["x.fam"]);
 }
 
-/// The attribute that holds a file's access list.
 #[cfg(target_os = "linux")]
-const ACCESS: &str = "system.posix_acl_access";
+const ACCESS_LIST_ATTRIBUTE: &str = "system.posix_acl_access";
 
 /// The size of the largest extended attribute Linux stores, in bytes.
 #[cfg(target_os = "linux")]
@@ -810,14 +806,20 @@ const NO_LISTS: &str = "the tests that give a file an access list need a tempora
 )]
 fn give_list(path: &Path, list: &[u8]) {
     let file = std::fs::File::open(path).unwrap();
-    rustix::fs::fsetxattr(&file, ACCESS, list, rustix::fs::XattrFlags::empty()).expect(NO_LISTS);
+    rustix::fs::fsetxattr(
+        &file,
+        ACCESS_LIST_ATTRIBUTE,
+        list,
+        rustix::fs::XattrFlags::empty(),
+    )
+    .expect(NO_LISTS);
 }
 
 /// The file at `path` must have an access list.
 #[cfg(target_os = "linux")]
 fn list_of(path: &Path) -> Vec<u8> {
     let mut list = vec![0; ATTRIBUTE_LIMIT];
-    let len = match rustix::fs::getxattr(path, ACCESS, &mut list) {
+    let len = match rustix::fs::getxattr(path, ACCESS_LIST_ATTRIBUTE, &mut list) {
         Ok(len) => len,
         Err(rustix::io::Errno::NODATA) => panic!("the file has no access list"),
         Err(error) => panic!("{NO_LISTS}: {error}"),
@@ -834,7 +836,7 @@ fn a_rewritten_source_keeps_its_access_list() {
     let file = dir.path().join("sub/x.fam");
     give_list(&file, &list_naming(owner(dir.path())));
     let list = list_of(&file);
-    let source = source_at(dir.path(), "sub/x.fam");
+    let source = read_source_at(dir.path(), "sub/x.fam");
     write(dir.path(), &source, NEW).unwrap();
     assert_eq!(bytes(&file), NEW.as_bytes());
     assert_eq!(list_of(&file), list);
@@ -848,7 +850,7 @@ fn a_hard_link_outside_keeps_its_bytes() {
     let dir = project(&[]);
     let file = dir.path().join("x.fam");
     std::fs::hard_link(&out, &file).unwrap();
-    let source = source_at(dir.path(), "x.fam");
+    let source = read_source_at(dir.path(), "x.fam");
     assert_eq!(
         write_error(dir.path(), &source, NEW),
         Some(hard_link("x.fam"))
@@ -863,7 +865,7 @@ fn a_source_with_another_hard_link_inside_the_project_isnt_written() {
     let file = dir.path().join("sub/x.fam");
     let other = dir.path().join("y.fam");
     std::fs::hard_link(&file, &other).unwrap();
-    let source = source_at(dir.path(), "sub/x.fam");
+    let source = read_source_at(dir.path(), "sub/x.fam");
     assert_eq!(
         write_error(dir.path(), &source, NEW),
         Some(hard_link("sub/x.fam"))
@@ -878,7 +880,7 @@ fn a_hard_linked_source_that_also_changed_gives_the_hard_links_message() {
     let file = dir.path().join("sub/x.fam");
     let other = dir.path().join("y.fam");
     std::fs::hard_link(&file, &other).unwrap();
-    let source = source_at(dir.path(), "sub/x.fam");
+    let source = read_source_at(dir.path(), "sub/x.fam");
     let changed = b"// changed\n";
     std::fs::write(&other, changed).unwrap();
     assert_eq!(
@@ -897,7 +899,7 @@ fn a_failed_write_puts_the_old_text_back() {
     let old = b"// old, and longer than the new\n";
     let dir = project(&[("sub/x.fam", old)]);
     let file = dir.path().join("sub/x.fam");
-    let source = source_at(dir.path(), "sub/x.fam");
+    let source = read_source_at(dir.path(), "sub/x.fam");
     let script = "$ErrorActionPreference = 'Stop'; \
         $stream = [IO.FileStream]::new($env:MAPPED, 'Open', 'Read', 'ReadWrite, Delete'); \
         $map = [IO.MemoryMappedFiles.MemoryMappedFile]::CreateFromFile($stream, [NullString]::Value, 0, 'Read', $null, 'None', $true); \
@@ -955,7 +957,7 @@ fn a_file_that_changed_since_it_was_read_isnt_written() {
     for changed in [&b"// odd\n"[..], b"// old\n// more\n"] {
         let dir = project(&[("x.fam", OLD)]);
         let file = dir.path().join("x.fam");
-        let source = source_at(dir.path(), "x.fam");
+        let source = read_source_at(dir.path(), "x.fam");
         std::fs::write(&file, changed).unwrap();
         assert_eq!(
             write_error(dir.path(), &source, NEW).as_deref(),
@@ -992,7 +994,7 @@ fn a_link_on_the_path_is_a_tool_error() {
     std::fs::write(out.join("sub/x.fam"), OLD).unwrap();
 
     let file = project(&[("x.fam", OLD)]);
-    let source = source_at(file.path(), "x.fam");
+    let source = read_source_at(file.path(), "x.fam");
     std::fs::remove_file(file.path().join("x.fam")).unwrap();
     link_file(&out.join("x.fam"), &file.path().join("x.fam"));
     assert_eq!(
@@ -1000,10 +1002,10 @@ fn a_link_on_the_path_is_a_tool_error() {
         through_a_link("x.fam")
     );
     assert_eq!(bytes(&out.join("x.fam")), OLD);
-    assert_eq!(names(file.path()), ["fam.project", "x.fam"]);
+    assert_eq!(sorted_names(file.path()), ["fam.project", "x.fam"]);
 
     let folder = project(&[("sub/x.fam", OLD)]);
-    let source = source_at(folder.path(), "sub/x.fam");
+    let source = read_source_at(folder.path(), "sub/x.fam");
     std::fs::remove_dir_all(folder.path().join("sub")).unwrap();
     link_folder(&out.join("sub"), &folder.path().join("sub"));
     assert_eq!(
@@ -1011,10 +1013,10 @@ fn a_link_on_the_path_is_a_tool_error() {
         through_a_link("sub/x.fam")
     );
     assert_eq!(bytes(&out.join("sub/x.fam")), OLD);
-    assert_eq!(names(&out.join("sub")), ["x.fam"]);
+    assert_eq!(sorted_names(&out.join("sub")), ["x.fam"]);
 
     let deep = project(&[("a/sub/x.fam", OLD)]);
-    let source = source_at(deep.path(), "a/sub/x.fam");
+    let source = read_source_at(deep.path(), "a/sub/x.fam");
     std::fs::remove_dir_all(deep.path().join("a").join("sub")).unwrap();
     link_folder(&out.join("sub"), &deep.path().join("a").join("sub"));
     assert_eq!(
@@ -1022,13 +1024,13 @@ fn a_link_on_the_path_is_a_tool_error() {
         through_a_link("a/sub/x.fam")
     );
     assert_eq!(bytes(&out.join("sub/x.fam")), OLD);
-    assert_eq!(names(&out.join("sub")), ["x.fam"]);
+    assert_eq!(sorted_names(&out.join("sub")), ["x.fam"]);
 
     let linked = project(&[("x.fam", OLD)]);
     let holder = tempfile::tempdir().unwrap();
     let root = holder.path().join("root");
     link_folder(linked.path(), &root);
-    let source = source_at(&root, "x.fam");
+    let source = read_source_at(&root, "x.fam");
     write(&root, &source, NEW).unwrap();
     assert_eq!(bytes(&linked.path().join("x.fam")), NEW.as_bytes());
 }
@@ -1052,7 +1054,7 @@ fn set_read_only(path: &Path, read_only: bool) {
 fn a_read_only_file_isnt_written() {
     let dir = project(&[("x.fam", OLD)]);
     let file = dir.path().join("x.fam");
-    let source = source_at(dir.path(), "x.fam");
+    let source = read_source_at(dir.path(), "x.fam");
     #[cfg(unix)]
     set_mode(&file, 0o444);
     #[cfg(windows)]
@@ -1066,7 +1068,7 @@ fn a_read_only_file_isnt_written() {
     );
     assert_eq!(error, Some(cant_write("x.fam")));
     assert_eq!(bytes(&file), OLD);
-    assert_eq!(names(dir.path()), ["fam.project", "x.fam"]);
+    assert_eq!(sorted_names(dir.path()), ["fam.project", "x.fam"]);
 }
 
 #[cfg(unix)]
@@ -1075,7 +1077,7 @@ fn a_source_that_is_no_longer_a_file_isnt_written() {
     use std::os::unix::fs::FileTypeExt;
     let dir = project(&[("x.fam", OLD)]);
     let file = dir.path().join("x.fam");
-    let source = source_at(dir.path(), "x.fam");
+    let source = read_source_at(dir.path(), "x.fam");
     std::fs::remove_file(&file).unwrap();
     let made = std::process::Command::new("mkfifo")
         .arg(&file)
@@ -1095,5 +1097,5 @@ fn a_source_that_is_no_longer_a_file_isnt_written() {
         .iter()
         .any(|(name, kind)| name == "x.fam" && kind.is_fifo());
     assert!(still_a_fifo, "{entries:?}");
-    assert_eq!(names(dir.path()), ["fam.project", "x.fam"]);
+    assert_eq!(sorted_names(dir.path()), ["fam.project", "x.fam"]);
 }
