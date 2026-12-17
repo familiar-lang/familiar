@@ -1,0 +1,11 @@
+---
+source: tests/fam/cli.rs
+expression: run.stdout
+---
+Reports every problem
+
+Usage: fam check [options]
+
+Options:
+  --json      Prints the report as JSON
+  -h, --help  Prints help

@@ -14,15 +14,49 @@ enum Command {
     Fmt,
 }
 
-/// Messages name the commands in this order.
-const COMMANDS: [(&str, Command); 2] = [("check", Command::Check), ("fmt", Command::Fmt)];
+/// A name, what it stands for and its help line. Help and messages list a table's rows in its order.
+type Row<T> = (&'static str, T, &'static str);
+
+const CHECK_ABOUT: &str = "Reports every problem";
+const FMT_ABOUT: &str = "Writes every file in the one format";
+
+const COMMANDS: [Row<Command>; 2] = [
+    ("check", Command::Check, CHECK_ABOUT),
+    ("fmt", Command::Fmt, FMT_ABOUT),
+];
+
+const HELP: &str = "--help";
+const SHORT_HELP: &str = "-h";
+const HELP_ABOUT: &str = "Prints help";
+
+#[derive(Clone, Copy)]
+enum ToolOption {
+    Help,
+    Version,
+}
+
+const TOOL_OPTIONS: [Row<ToolOption>; 2] = [
+    (HELP, ToolOption::Help, HELP_ABOUT),
+    ("--version", ToolOption::Version, "Prints the version"),
+];
 
 #[derive(Clone, Copy)]
 enum CheckOption {
     Json,
+    Help,
 }
 
-const CHECK_OPTIONS: [(&str, CheckOption); 1] = [("--json", CheckOption::Json)];
+const CHECK_OPTIONS: [Row<CheckOption>; 2] = [
+    ("--json", CheckOption::Json, "Prints the report as JSON"),
+    (HELP, CheckOption::Help, HELP_ABOUT),
+];
+
+#[derive(Clone, Copy)]
+enum FmtOption {
+    Help,
+}
+
+const FMT_OPTIONS: [Row<FmtOption>; 1] = [(HELP, FmtOption::Help, HELP_ABOUT)];
 
 /// `args` are the arguments after the program name. Returns the exit code.
 pub(crate) fn run(args: &[OsString], cwd: &Path, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
@@ -55,14 +89,14 @@ fn nearest<'a>(word: &str, candidates: &[&'a str]) -> Option<&'a str> {
 /// Matches `word` exactly. Otherwise the error is `unknown`, then the nearest name in `table`, or `advice` and every name when none is near.
 fn lookup<T: Copy>(
     word: &str,
-    table: &[(&'static str, T)],
+    table: &[Row<T>],
     unknown: &str,
     advice: &str,
 ) -> Result<T, ToolError> {
-    if let Some(&(_, value)) = table.iter().find(|(name, _)| *name == word) {
+    if let Some(&(_, value, _)) = table.iter().find(|(name, ..)| *name == word) {
         return Ok(value);
     }
-    let names: Vec<&'static str> = table.iter().map(|&(name, _)| name).collect();
+    let names: Vec<&'static str> = table.iter().map(|&(name, ..)| name).collect();
     Err(ToolError::new(match nearest(word, &names) {
         Some(name) => format!("{unknown}. Did you mean `{name}`?"),
         None => format!("{unknown}. {advice}: {}.", name_list(table)),
@@ -76,12 +110,20 @@ fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
             name_list(&COMMANDS)
         )));
     };
-    let word = unicode(first)?;
+    let word = read_word(first)?;
     if is_option(word) {
-        return Err(ToolError::new(format!(
-            "`fam` takes no options, but got `{word}`. Run `fam` with a command: {}.",
-            name_list(&COMMANDS)
-        )));
+        let option = lookup(
+            word,
+            &TOOL_OPTIONS,
+            &format!("unknown option `{word}`"),
+            "Run `fam` with a command, or with an option",
+        )?;
+        let text = match option {
+            ToolOption::Help => tool_help(),
+            ToolOption::Version => format!("fam {}\n", env!("CARGO_PKG_VERSION")),
+        };
+        print(out, &text)?;
+        return Ok(0);
     }
     let command = lookup(
         word,
@@ -98,9 +140,9 @@ fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
 fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, ToolError> {
     let mut json = false;
     for arg in args {
-        let word = unicode(arg)?;
+        let word = read_word(arg)?;
         if !is_option(word) {
-            return Err(takes_no("check", word, ""));
+            return Err(takes_no_arguments("check", word, ""));
         }
         let option = lookup(
             word,
@@ -110,6 +152,10 @@ fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, T
         )?;
         match option {
             CheckOption::Json => json = true,
+            CheckOption::Help => {
+                print(out, &command_help("check", CHECK_ABOUT, &CHECK_OPTIONS))?;
+                return Ok(0);
+            }
         }
     }
     let root = find_project(cwd, "check")?;
@@ -120,11 +166,22 @@ fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, T
 
 fn run_fmt(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, ToolError> {
     if let Some(arg) = args.first() {
-        return Err(takes_no(
-            "fmt",
-            unicode(arg)?,
-            ", or `fam check` to see which files it would change",
-        ));
+        let word = read_word(arg)?;
+        if !is_option(word) {
+            return Err(takes_no_arguments(
+                "fmt",
+                word,
+                ", or `fam check` to see which files it would change",
+            ));
+        }
+        let FmtOption::Help = lookup(
+            word,
+            &FMT_OPTIONS,
+            &format!("unknown option `{word}` for `fmt`"),
+            "Run `fam check` to see which files `fmt` would change, or `fam fmt` alone or with an option",
+        )?;
+        print(out, &command_help("fmt", FMT_ABOUT, &FMT_OPTIONS))?;
+        return Ok(0);
     }
     let root = find_project(cwd, "fmt")?;
     let project::Project {
@@ -158,16 +215,48 @@ fn is_option(word: &str) -> bool {
     word.starts_with('-')
 }
 
-/// `word` is an option or an argument, and `command` takes none of that kind. `more` goes after "Run `fam <command>` alone".
-fn takes_no(command: &str, word: &str, more: &str) -> ToolError {
-    let what = if is_option(word) {
-        "options"
-    } else {
-        "arguments"
-    };
+/// `more` goes after "Run `fam <command>` alone".
+fn takes_no_arguments(command: &str, word: &str, more: &str) -> ToolError {
     ToolError::new(format!(
-        "`{command}` takes no {what}, but got `{word}`. Run `fam {command}` alone{more}."
+        "`{command}` takes no arguments, but got `{word}`. Run `fam {command}` alone{more}."
     ))
+}
+
+fn tool_help() -> String {
+    format!(
+        "Usage: fam <command> [options]\n\n{}\n\n{}\n\nRun `fam <command> --help` for a command's options.\n",
+        help_block("Commands", &COMMANDS),
+        help_block("Options", &TOOL_OPTIONS),
+    )
+}
+
+fn command_help<T>(command: &str, about: &str, options: &[Row<T>]) -> String {
+    format!(
+        "{about}\n\nUsage: fam {command} [options]\n\n{}\n",
+        help_block("Options", options)
+    )
+}
+
+/// `--help` shows with its `-h`.
+fn help_block<T>(title: &str, rows: &[Row<T>]) -> String {
+    let shown = |name: &str| {
+        if name == HELP {
+            format!("{SHORT_HELP}, {HELP}")
+        } else {
+            name.to_owned()
+        }
+    };
+    let width = rows
+        .iter()
+        .map(|&(name, ..)| shown(name).len())
+        .max()
+        .unwrap_or(0);
+    let mut lines = vec![format!("{title}:")];
+    lines.extend(
+        rows.iter()
+            .map(|&(name, _, about)| format!("  {:<width$}  {about}", shown(name))),
+    );
+    lines.join("\n")
 }
 
 /// The nearest at or above `cwd`. `command` is the command the message says to run inside one.
@@ -201,16 +290,18 @@ pub(crate) fn check(root: &Path) -> Result<Report, ToolError> {
     Ok(Report::new(problems))
 }
 
-fn unicode(arg: &OsStr) -> Result<&str, ToolError> {
-    arg.to_str().ok_or_else(|| {
+/// The one place `-h` is read as `--help`.
+fn read_word(arg: &OsStr) -> Result<&str, ToolError> {
+    let word = arg.to_str().ok_or_else(|| {
         ToolError::new("an argument isn't valid Unicode. Pass each argument as Unicode text.")
-    })
+    })?;
+    Ok(if word == SHORT_HELP { HELP } else { word })
 }
 
-fn name_list<T>(table: &[(&str, T)]) -> String {
+fn name_list<T>(table: &[Row<T>]) -> String {
     table
         .iter()
-        .map(|(name, _)| format!("`{name}`"))
+        .map(|(name, ..)| format!("`{name}`"))
         .collect::<Vec<_>>()
         .join(", ")
 }

@@ -8,7 +8,7 @@ Report it privately through GitHub: open the Security tab of this repository and
 
 Don't open a public issue, pull request or discussion for it.
 
-A useful report says what you ran, what happened and what you expected. Give the `fam` version or the commit it was built from, and a small project that shows the problem. `fam` can't print its version yet.
+A useful report says what you ran, what happened and what you expected. Give the `fam` version, which `fam --version` prints, or the commit it was built from, and a small project that shows the problem.
 
 ## Supported versions
 

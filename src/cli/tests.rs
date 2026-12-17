@@ -155,6 +155,23 @@ fn an_argument_that_isnt_unicode_is_a_tool_error() {
 }
 
 #[test]
+fn help_and_version_never_read_a_later_argument_that_isnt_unicode() {
+    let dir = tempfile::tempdir().unwrap();
+    for words in [
+        vec!["--help"],
+        vec!["--version"],
+        vec!["check", "--help"],
+        vec!["fmt", "--help"],
+    ] {
+        let mut args: Vec<OsString> = words.iter().map(OsString::from).collect();
+        args.push(not_unicode());
+        let (code, out, err) = call(&args, dir.path());
+        assert_eq!((code, err.as_str()), (0, ""), "{words:?}");
+        assert!(!out.is_empty(), "{words:?}");
+    }
+}
+
+#[test]
 fn a_wrong_argument_before_one_that_isnt_unicode_is_the_error() {
     let dir = project(&[]);
     for (wrong, message) in [

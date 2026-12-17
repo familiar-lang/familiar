@@ -1,0 +1,10 @@
+---
+source: tests/fam/cli.rs
+expression: run.stdout
+---
+Writes every file in the one format
+
+Usage: fam fmt [options]
+
+Options:
+  -h, --help  Prints help
