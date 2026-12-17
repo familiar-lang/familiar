@@ -21,7 +21,7 @@ pub(super) fn parse_file(path: &str, lines: &LineStarts, tokens: Vec<Token>) -> 
         lines,
         tree: Tree::new(tokens),
         problems: Vec::new(),
-        at: 0,
+        next_token_index: 0,
         place: Place::TopLevel,
     };
     parser.file();
@@ -37,8 +37,8 @@ struct Parser<'a> {
     lines: &'a LineStarts,
     tree: Tree,
     problems: Vec<Problem>,
-    /// The index of the next token, or the number of tokens at the end of the file.
-    at: usize,
+    /// At the end of the file, the number of tokens.
+    next_token_index: usize,
     place: Place,
 }
 
@@ -80,7 +80,7 @@ impl Parser<'_> {
         // The first token of the comment lines right above the current line, with no blank line between.
         let mut comments = None;
         while self.peek().is_some() {
-            let first = self.at;
+            let first = self.next_token_index;
             let line = self.line();
             match line.kind {
                 LineKind::Blank => comments = None,
@@ -92,7 +92,11 @@ impl Parser<'_> {
                     if !open.is_some_and(|node| stays_in(self.tree.kind(node), start)) {
                         self.take(TokenKind::Space);
                         open = if start == Start::None {
-                            self.report(self.at, Code::NotADeclaration, not_a_declaration_reason());
+                            self.report(
+                                self.next_token_index,
+                                Code::NotADeclaration,
+                                not_a_declaration_reason(),
+                            );
                             Some(self.tree.add(self.tree.root(), NodeKind::Skipped, first))
                         } else {
                             self.declaration(above.unwrap_or(first))
@@ -103,15 +107,20 @@ impl Parser<'_> {
                     }
                 }
             }
-            self.at = self.line_end(self.at);
+            self.next_token_index = self.line_end(self.next_token_index);
             self.take(TokenKind::Newline);
         }
     }
 
     /// The line that starts at the next token. A block comment that spans line breaks belongs to the line it starts on.
     fn line(&self) -> Line {
-        let end = self.line_end(self.at);
-        let tokens = self.tree.tokens.iter().take(end).skip(self.at);
+        let end = self.line_end(self.next_token_index);
+        let tokens = self
+            .tree
+            .tokens
+            .iter()
+            .take(end)
+            .skip(self.next_token_index);
         let mut kinds = tokens.clone().map(|token| token.kind);
         let kind = match kinds.find(|&kind| kind != TokenKind::Space) {
             None => LineKind::Blank,
@@ -150,8 +159,10 @@ impl Parser<'_> {
             .find(|&&keyword| word == Some(keyword));
         // The line starts a declaration, so a word here that isn't a keyword is `export`.
         match keyword {
-            Some(keyword) => self.report_unread(self.at, &format!("`{keyword}` declarations")),
-            None => self.report_unread(self.at, "`export`"),
+            Some(keyword) => {
+                self.report_unread(self.next_token_index, &format!("`{keyword}` declarations"));
+            }
+            None => self.report_unread(self.next_token_index, "`export`"),
         }
         Some(
             self.tree
@@ -181,9 +192,9 @@ impl Parser<'_> {
             }
         }
         // `file` still has to read a declaration line that ended the function, and the comments above it.
-        self.at = self.line_end(self.code_end());
+        self.next_token_index = self.line_end(self.code_end());
         self.place = Place::TopLevel;
-        self.tree.end(node, self.at);
+        self.tree.end(node, self.next_token_index);
     }
 
     /// Reads from the function's name up to the `{` of its body.
@@ -213,7 +224,7 @@ impl Parser<'_> {
     }
 
     fn parameters(&mut self, function: NodeId) -> Result<(), Unexpected> {
-        let start = self.at;
+        let start = self.next_token_index;
         self.require(TokenKind::OpenParen, "`(`")?;
         let node = self.tree.add(function, NodeKind::Parameters, start);
         self.take_until(is_code);
@@ -232,7 +243,9 @@ impl Parser<'_> {
 
     /// The next token is the `->`.
     fn return_type(&mut self, function: NodeId) -> Result<(), Unexpected> {
-        let node = self.tree.add(function, NodeKind::ReturnType, self.at);
+        let node = self
+            .tree
+            .add(function, NodeKind::ReturnType, self.next_token_index);
         self.advance();
         self.take(TokenKind::Space);
         let named = self.require(TokenKind::Name, "a type name after `->`");
@@ -247,7 +260,7 @@ impl Parser<'_> {
 
     /// The next token is the `{`. A body with no `}` runs to the end of the text to read.
     fn body(&mut self, function: NodeId) {
-        let open = self.at;
+        let open = self.next_token_index;
         let node = self.tree.add(function, NodeKind::Body, open);
         self.advance();
         // Whether the last thing read was a `return` with an unclosed string, which may have taken the `}`.
@@ -286,7 +299,7 @@ impl Parser<'_> {
 
     /// The next token is the `return`. Returns whether what it returns is an unclosed string.
     fn return_statement(&mut self, body: NodeId) -> bool {
-        let node = self.tree.add(body, NodeKind::Return, self.at);
+        let node = self.tree.add(body, NodeKind::Return, self.next_token_index);
         self.advance();
         self.take(TokenKind::Space);
         let value = self.peek();
@@ -294,7 +307,11 @@ impl Parser<'_> {
             Some(TokenKind::String) => self.leaf(node, NodeKind::String),
             Some(TokenKind::UnclosedString) => {
                 let line_end = Some(TokenKind::Newline);
-                self.expected_at(self.at, "the string's closing quote", line_end);
+                self.expected_at(
+                    self.next_token_index,
+                    "the string's closing quote",
+                    line_end,
+                );
                 self.leaf(node, NodeKind::Incomplete);
             }
             _ => self.unread_statement(node, "anything but a string after `return`"),
@@ -311,9 +328,9 @@ impl Parser<'_> {
     /// The text goes into an `Unread` node and is reported. Text that ends at once gives nothing.
     /// The caller has taken any spaces, line breaks and comments before the text, so the node starts with code.
     fn unread(&mut self, parent: NodeId, form: &str, ends: impl FnMut(&Token) -> bool) {
-        let start = self.at;
+        let start = self.next_token_index;
         self.take_until(ends);
-        if start < self.at {
+        if start < self.next_token_index {
             self.report_unread(start, form);
             let node = self.tree.add(parent, NodeKind::Unread, start);
             self.end(node);
@@ -322,10 +339,10 @@ impl Parser<'_> {
 
     /// The `Skipped` node starts at the text's first code. Text with no code in it gets no node.
     fn skip(&mut self, parent: NodeId, ends: impl FnMut(&Token) -> bool) {
-        let from = self.at;
+        let from = self.next_token_index;
         self.take_until(ends);
         let start = self.find(from, is_code);
-        if start < self.at {
+        if start < self.next_token_index {
             let node = self.tree.add(parent, NodeKind::Skipped, start);
             self.end(node);
         }
@@ -333,7 +350,7 @@ impl Parser<'_> {
 
     /// The node holds the next token alone.
     fn leaf(&mut self, parent: NodeId, kind: NodeKind) {
-        let node = self.tree.add(parent, kind, self.at);
+        let node = self.tree.add(parent, kind, self.next_token_index);
         self.advance();
         self.end(node);
     }
@@ -349,13 +366,13 @@ impl Parser<'_> {
         reason = "a token's index is below the length of the token list, so one more fits in `usize`"
     )]
     fn code_end(&self) -> usize {
-        let mut taken = self.tree.tokens.iter().take(self.at);
+        let mut taken = self.tree.tokens.iter().take(self.next_token_index);
         taken.rposition(is_code).map_or(0, |last| last + 1)
     }
 
     /// `None` at the end of the text to read.
     fn next_token(&self) -> Option<&Token> {
-        let token = self.tree.tokens.get(self.at);
+        let token = self.tree.tokens.get(self.next_token_index);
         token.filter(|_| self.place != Place::CutOff)
     }
 
@@ -378,12 +395,14 @@ impl Parser<'_> {
     )]
     fn advance(&mut self) {
         let line_break = self.peek() == Some(TokenKind::Newline);
-        self.at += 1;
+        self.next_token_index += 1;
         if line_break
             && self.place == Place::Function
             && matches!(self.line().kind, LineKind::Code(Start::DeclarationLine))
         {
-            self.at = self.find(self.at, |token| token.kind != TokenKind::Space);
+            self.next_token_index = self.find(self.next_token_index, |token| {
+                token.kind != TokenKind::Space
+            });
             self.place = Place::CutOff;
         }
     }
@@ -422,7 +441,7 @@ impl Parser<'_> {
     }
 
     fn expected(&mut self, what: &str) -> Unexpected {
-        self.expected_at(self.at, what, self.peek());
+        self.expected_at(self.next_token_index, what, self.peek());
         Unexpected
     }
 
