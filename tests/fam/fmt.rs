@@ -2,7 +2,6 @@ use std::path::Path;
 
 use crate::common::{FILE_LIMIT, FORMATTED, UNFORMATTED, bytes, codes, fam, link_file, project};
 
-/// A source with a syntax problem on line 2.
 const BROKEN: &str =
     "// Says hello.\nfunction hello( -> String\n{\n    return \"Hello, world!\"\n}\n";
 
@@ -24,7 +23,7 @@ fn can_open_for_writing(path: &Path) -> bool {
     std::fs::File::options().write(true).open(path).is_ok()
 }
 
-/// Takes away write access to `path`, and checks that it is really gone.
+/// Checks that write access is really gone.
 fn make_read_only(path: &Path) {
     set_read_only(path, true);
     assert!(
@@ -169,13 +168,13 @@ fn fmt_escapes_control_characters_in_a_path() {
     );
 }
 
-/// A source of over 5 KB, far past the size limit, that isn't in the one format, since its lines end in CR LF.
+/// A source far past the limit `fmt_under_a_size_limit` sets, that isn't in the one format, since its lines end in CR LF.
 #[cfg(unix)]
 fn large() -> String {
     "// Says hello.\r\n".repeat(400)
 }
 
-/// Runs `fam fmt` in `dir` with a file size limit of one 1024-byte block and the signal for passing it ignored, so a write past the limit fails and `fam` goes on.
+/// The limit is one 1024-byte block, with the signal for passing it ignored, so a write past the limit fails and `fam` goes on.
 /// It gives how the run ended and its stderr, and checks that stdout is empty, since the one write fails.
 #[cfg(unix)]
 fn fmt_under_a_size_limit(dir: &Path) -> (std::process::ExitStatus, String) {

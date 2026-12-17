@@ -12,7 +12,6 @@ fn lex_counting(text: &str) -> (Vec<Token>, usize) {
     (tokens, lexer.examined)
 }
 
-/// Asserts that `text` lexes to `expected`, each token given as its kind and its text.
 fn assert_lexes(text: &str, expected: &[(TokenKind, &str)]) {
     let tokens = lex(text);
     let found: Vec<_> = tokens

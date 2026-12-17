@@ -6,10 +6,9 @@ use super::lexer::{TokenKind, lex};
 use super::{Node, NodeId, NodeKind, Start, Step, Tree, declaration_start, parse};
 use crate::tests::HELLO;
 
-/// The path every syntax test parses its text at.
 pub(super) const PATH: &str = "test.fam";
 
-/// Texts that a lexer or a parser could get wrong: line breaks, a byte order mark, open strings and comments, controls.
+/// Texts that a lexer or a parser could get wrong.
 pub(super) const INPUTS: [&str; 10] = [
     "",
     HELLO,
@@ -99,7 +98,7 @@ fn parsing_any_prefix_never_fails_and_prints_back_exactly() {
     }
 }
 
-/// The tree's nodes, each before its children, in the order of the text.
+/// Each before its children, in the order of the text.
 fn nodes(tree: &Tree) -> Vec<NodeId> {
     let mut nodes = Vec::new();
     let mut stack = vec![tree.root()];
@@ -166,7 +165,7 @@ fn a_walk_gives_every_node_and_token_in_order() {
     );
 }
 
-/// A tree of the tokens of `text` with `nodes`, the first one its root.
+/// The first of `nodes` is its root.
 fn hand_built(text: &str, nodes: Vec<Node>) -> Tree {
     Tree {
         tokens: lex(text),
@@ -174,7 +173,7 @@ fn hand_built(text: &str, nodes: Vec<Node>) -> Tree {
     }
 }
 
-/// A node over the tokens in `tokens`, with the nodes at the indexes in `children`.
+/// `children` are indexes into the tree's nodes.
 fn node(kind: NodeKind, tokens: Range<usize>, children: &[usize]) -> Node {
     Node {
         kind,

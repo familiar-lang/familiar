@@ -5,7 +5,7 @@ use std::path::Path;
 use super::{check, nearest, run};
 use crate::tests::{bytes, project};
 
-/// Calls `run` and returns its exit code, stdout and stderr.
+/// `run`'s exit code, stdout and stderr.
 fn call(args: &[OsString], cwd: &Path) -> (u8, String, String) {
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let code = run(args, cwd, &mut out, &mut err);
@@ -16,7 +16,6 @@ fn call(args: &[OsString], cwd: &Path) -> (u8, String, String) {
     )
 }
 
-/// A writer whose every write fails.
 struct Closed;
 
 impl Write for Closed {
@@ -29,7 +28,7 @@ impl Write for Closed {
     }
 }
 
-/// A writer that takes every write and fails every flush.
+/// Takes every write and fails every flush.
 struct Unflushed;
 
 impl Write for Unflushed {
