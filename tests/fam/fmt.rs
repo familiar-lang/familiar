@@ -114,7 +114,9 @@ fn fmt_prints_the_problems_check_prints_for_files_it_cant_read() {
         ("bad.fam", b"\xff"),
         ("good.fam", UNFORMATTED.as_bytes()),
     ]);
-    link_file(&target, &dir.path().join("linked.fam"));
+    if !link_file(&target, &dir.path().join("linked.fam")) {
+        return;
+    }
     let run = fam(dir.path(), &["fmt"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
     assert_eq!(

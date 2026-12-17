@@ -21,7 +21,9 @@ fn a_project_file_that_isnt_utf8_prints_its_problem_and_exits_1() {
 #[test]
 fn a_linked_source_prints_its_problem_and_exits_1() {
     let dir = project(&[]);
-    link_file(&dir.path().join("gone"), &dir.path().join("hello.fam"));
+    if !link_file(&dir.path().join("gone"), &dir.path().join("hello.fam")) {
+        return;
+    }
     let run = fam(dir.path(), &["check"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
     insta::assert_snapshot!("check_linked_source", run.stdout);
@@ -138,7 +140,9 @@ fn check_json_on_a_problem() {
 #[test]
 fn check_json_on_a_whole_file_problem_has_no_line_or_column() {
     let dir = project(&[]);
-    link_file(&dir.path().join("gone"), &dir.path().join("hello.fam"));
+    if !link_file(&dir.path().join("gone"), &dir.path().join("hello.fam")) {
+        return;
+    }
     let run = fam(dir.path(), &["check", "--json"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
     insta::assert_snapshot!("check_linked_source_json", run.stdout);

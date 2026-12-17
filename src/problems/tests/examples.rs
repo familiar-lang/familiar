@@ -24,7 +24,7 @@ impl Kind {
         }
     }
 
-    fn of(self, code: Code) -> Option<fn() -> TempDir> {
+    fn of(self, code: Code) -> Option<fn() -> Option<TempDir>> {
         match self {
             Kind::Example => example(code),
             Kind::Corrected => corrected(code),
@@ -33,57 +33,56 @@ impl Kind {
 }
 
 /// A project that triggers only `code`, or `None` while the example is owed.
-fn example(code: Code) -> Option<fn() -> TempDir> {
+/// Its builder gives `None` when the project needs a file link that can't be made.
+fn example(code: Code) -> Option<fn() -> Option<TempDir>> {
     match code {
         Code::NotUtf8 => Some(|| {
             let bytes = [language_line().as_bytes(), b"\n\xff\n"].concat();
-            project(&[("fam.project", &bytes)])
+            Some(project(&[("fam.project", &bytes)]))
         }),
         Code::LanguageLine => Some(|| {
             let text = format!("{}.0\n", language_line());
-            project(&[("fam.project", text.as_bytes())])
+            Some(project(&[("fam.project", text.as_bytes())]))
         }),
         Code::LinkedSource => Some(|| {
             let dir = project(&[]);
-            link_file(&dir.path().join("gone"), &dir.path().join("hello.fam"));
-            dir
+            link_file(&dir.path().join("gone"), &dir.path().join("hello.fam")).then_some(dir)
         }),
         Code::NotADeclaration => Some(|| {
             let text = format!("say hello\n\n{FORMATTED}");
-            project(&[("hello.fam", text.as_bytes())])
+            Some(project(&[("hello.fam", text.as_bytes())]))
         }),
         Code::Syntax => Some(|| {
             let text = FORMATTED.replace("hello()", "hello(");
-            project(&[("hello.fam", text.as_bytes())])
+            Some(project(&[("hello.fam", text.as_bytes())]))
         }),
         Code::Format => Some(|| {
             let text = FORMATTED.replace("String\n{", "String {");
-            project(&[("hello.fam", text.as_bytes())])
+            Some(project(&[("hello.fam", text.as_bytes())]))
         }),
-        Code::TooLarge => Some(|| project(&[("big.fam", &vec![b'\n'; FILE_LIMIT + 1])])),
+        Code::TooLarge => Some(|| Some(project(&[("big.fam", &vec![b'\n'; FILE_LIMIT + 1])]))),
         Code::UnhandledFailure => None,
     }
 }
 
 /// A project that triggers nothing, or `None` while the corrected example is owed.
-fn corrected(code: Code) -> Option<fn() -> TempDir> {
+fn corrected(code: Code) -> Option<fn() -> Option<TempDir>> {
     match code {
         Code::NotUtf8 => Some(|| {
             let text = format!("{}\n\n", language_line());
-            project(&[("fam.project", text.as_bytes())])
+            Some(project(&[("fam.project", text.as_bytes())]))
         }),
-        Code::LanguageLine => Some(|| project(&[])),
-        Code::LinkedSource => Some(|| project(&[("hello.fam", b"// Says hello.\n")])),
+        Code::LanguageLine => Some(|| Some(project(&[]))),
+        Code::LinkedSource => Some(|| Some(project(&[("hello.fam", b"// Says hello.\n")]))),
         Code::NotADeclaration | Code::Syntax | Code::Format => {
-            Some(|| project(&[("hello.fam", FORMATTED.as_bytes())]))
+            Some(|| Some(project(&[("hello.fam", FORMATTED.as_bytes())])))
         }
-        Code::TooLarge => Some(|| project(&[("big.fam", b"// Small.\n")])),
+        Code::TooLarge => Some(|| Some(project(&[("big.fam", b"// Small.\n")]))),
         Code::UnhandledFailure => None,
     }
 }
 
-fn reported_codes(build: fn() -> TempDir) -> Vec<Code> {
-    let dir = build();
+fn reported_codes(dir: &TempDir) -> Vec<Code> {
     let report = cli::check(dir.path()).unwrap();
     report.problems.iter().map(|problem| problem.code).collect()
 }
@@ -163,7 +162,8 @@ fn every_code_has_its_examples_or_owes_them() {
 fn each_example_triggers_its_code_and_nothing_else() {
     for code in Code::iter() {
         if let Some(build) = example(code) {
-            assert_eq!(reported_codes(build), [code], "{code}'s example");
+            let Some(dir) = build() else { continue };
+            assert_eq!(reported_codes(&dir), [code], "{code}'s example");
         }
     }
 }
@@ -172,7 +172,8 @@ fn each_example_triggers_its_code_and_nothing_else() {
 fn each_corrected_example_triggers_nothing() {
     for code in Code::iter() {
         if let Some(build) = corrected(code) {
-            let codes = reported_codes(build);
+            let Some(dir) = build() else { continue };
+            let codes = reported_codes(&dir);
             assert!(
                 codes.is_empty(),
                 "{code}'s corrected example gave {codes:?}"
@@ -186,7 +187,7 @@ fn each_example_keeps_the_formatters_properties() {
     for code in Code::iter() {
         for kind in Kind::iter() {
             let Some(build) = kind.of(code) else { continue };
-            let dir = build();
+            let Some(dir) = build() else { continue };
             for source in crate::project::read(dir.path()).unwrap().sources {
                 let parses = properties::check(source.text());
                 assert!(
