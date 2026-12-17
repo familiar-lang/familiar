@@ -7,7 +7,7 @@ use crate::syntax::tests::PATH;
 use crate::syntax::{Parse, parse};
 use crate::tests::HELLO;
 
-/// The root's children after parsing `text`, each as its kind and its text, and the problems.
+/// The root's children, each as its kind and its text, and the problems.
 /// It also checks the tree's ranges, and that the tree prints back `text`.
 fn parsed(text: &str) -> (Vec<(NodeKind, String)>, Vec<Problem>) {
     let parse = parse(PATH, text);
@@ -22,7 +22,7 @@ fn parsed(text: &str) -> (Vec<(NodeKind, String)>, Vec<Problem>) {
     (children, parse.problems)
 }
 
-/// Each problem's code and position. Every problem in a source's text has a position.
+/// Every problem in a source's text has a position.
 fn found(problems: &[Problem]) -> Vec<(Code, Position)> {
     problems
         .iter()
@@ -34,7 +34,6 @@ fn at(line: usize, column: usize) -> Position {
     Position::new(line, column)
 }
 
-/// The positions of the FAM0004 problems.
 fn not_declarations(problems: &[Problem]) -> Vec<Position> {
     found(problems)
         .into_iter()

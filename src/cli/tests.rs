@@ -16,7 +16,6 @@ fn call(args: &[OsString], cwd: &Path) -> (u8, String, String) {
     )
 }
 
-/// A writer whose every write fails.
 struct Closed;
 
 impl Write for Closed {
@@ -29,7 +28,7 @@ impl Write for Closed {
     }
 }
 
-/// A writer that takes every write and fails every flush.
+/// Takes every write.
 struct Unflushed;
 
 impl Write for Unflushed {

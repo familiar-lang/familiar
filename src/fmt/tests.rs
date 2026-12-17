@@ -6,10 +6,9 @@ use crate::problems::{Code, Position, Problem};
 use crate::syntax::{NodeKind, Step, TokenKind, parse};
 use crate::tests::HELLO;
 
-/// The path every test parses its text at.
 const PATH: &str = "test.fam";
 
-/// The text in the one format, or `None` when it has a problem.
+/// `None` when `text` has a problem.
 fn formatted(text: &str) -> Option<String> {
     format(&parse(PATH, text))
 }

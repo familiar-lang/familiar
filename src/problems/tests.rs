@@ -5,7 +5,6 @@ use super::{Code, LineStarts, Location, Position, Problem, Report, block, escape
 
 mod examples;
 
-/// The schema of `fam check --json`, as committed.
 const SCHEMA_FILE: &str = include_str!("../../schemas/check.schema.json");
 
 impl Problem {
@@ -82,7 +81,7 @@ fn a_location_escapes_control_characters_in_its_path() {
     assert_eq!(Location::file("a\u{1b}b").to_string(), r"a\u{1b}b");
 }
 
-/// A problem at `path`, at line 1 column 1 when `positioned`, or about the whole file.
+/// At line 1 column 1 when `positioned`, or about the whole file.
 fn problem(code: Code, path: &str, positioned: bool) -> Problem {
     let location = if positioned {
         Location::line(path, 1)
@@ -205,7 +204,7 @@ fn generated_schema() -> String {
     format!("{}\n", serde_json::to_string_pretty(&schema).unwrap())
 }
 
-/// A validator for the committed schema file.
+/// For the committed schema file.
 fn validator() -> jsonschema::Validator {
     let schema: Value = serde_json::from_str(SCHEMA_FILE).unwrap();
     jsonschema::validator_for(&schema).unwrap()

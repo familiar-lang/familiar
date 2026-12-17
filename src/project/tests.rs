@@ -10,7 +10,7 @@ use super::{
 use crate::problems::{Code, Position};
 use crate::tests::{FILE_LIMIT, bytes, language_line, link_file, link_folder, project};
 
-/// A temporary project with each folder in `folders`, and each file in `files` holding the language line.
+/// Each file in `files` holds the language line.
 fn layout(folders: &[&str], files: &[&str]) -> TempDir {
     let line = format!("{}\n", language_line());
     let files: Vec<(&str, &[u8])> = files.iter().map(|file| (*file, line.as_bytes())).collect();
@@ -21,7 +21,7 @@ fn layout(folders: &[&str], files: &[&str]) -> TempDir {
     dir
 }
 
-/// Each problem `check_project_file` finds in `bytes`, as its code and position, sorted.
+/// Each problem `check_project_file` finds in `bytes`, sorted.
 fn found(bytes: impl AsRef<[u8]>) -> Vec<(Code, Option<Position>)> {
     let mut found: Vec<_> = check_project_file(bytes.as_ref())
         .iter()
@@ -39,7 +39,6 @@ fn cant(verb: &str, path: &str) -> String {
     format!("fam: can't {verb} `{path}`. Check that you can read it, then run `fam` again.")
 }
 
-/// The tool error `read` gives on the folder `root`.
 fn read_error(root: &Path) -> Option<String> {
     read(root).err().map(|error| error.to_string())
 }
@@ -241,7 +240,7 @@ fn reading_a_folder_that_isnt_a_project_is_a_tool_error() {
     );
 }
 
-/// Each problem `read` finds in the project at `root`, as its code and path, sorted by path.
+/// Each problem `read` finds, as its code and path, sorted by path.
 fn walked(root: &Path) -> Vec<String> {
     let mut found: Vec<_> = read(root)
         .unwrap()
@@ -256,7 +255,7 @@ fn walked(root: &Path) -> Vec<String> {
         .collect()
 }
 
-/// A folder outside any project that holds `out.fam` and `out/inner.fam`, each a source that isn't UTF-8.
+/// Holds `out.fam` and `out/inner.fam`, each a source that isn't UTF-8.
 fn outside_project() -> TempDir {
     let dir = tempfile::tempdir().unwrap();
     std::fs::create_dir(dir.path().join("out")).unwrap();
@@ -411,7 +410,7 @@ fn reading_gives_each_utf8_source_in_walk_order() {
     assert_eq!(problems, [(Code::NotUtf8, "a/bad.fam")]);
 }
 
-/// Each source's path that `read` gives on the project at `root`, and whether its text is `text`. A `bool`, so a failure doesn't print a text of 4 MiB.
+/// Each source's path that `read` gives, and whether its text is `text`. A `bool`, so a failure doesn't print a text of 4 MiB.
 fn read_sources(root: &Path, text: &str) -> Vec<(String, bool)> {
     read(root)
         .unwrap()
@@ -458,7 +457,7 @@ fn a_link_whose_name_ends_in_a_dot_is_skipped() {
     assert_eq!(walked(dir.path()), ["FAM0001 bad.fam"]);
 }
 
-/// `name`, given as bytes that needn't be valid UTF-8, in the folder `dir`.
+/// `name` needn't be valid UTF-8.
 #[cfg(unix)]
 fn named(dir: &Path, name: &[u8]) -> std::path::PathBuf {
     use std::os::unix::ffi::OsStrExt;
@@ -507,13 +506,13 @@ fn a_skipped_entrys_name_is_never_checked() {
     assert_eq!(walked(skipped.path()), ["FAM0001 bad.fam"]);
 }
 
-/// The tool error `read` gives on a project with `folders` and `files`, after taking away all access to each of `closed`.
+/// The tool error `read` gives after taking away all access to each of `closed`.
 #[cfg(unix)]
 fn closed_error(folders: &[&str], files: &[&str], closed: &[&str]) -> Option<String> {
     closed_read(&layout(folders, files), closed)
 }
 
-/// The tool error `read` gives on the project `dir`, after taking away all access to each of `closed`.
+/// The tool error `read` gives after taking away all access to each of `closed`.
 #[cfg(unix)]
 fn closed_read(dir: &TempDir, closed: &[&str]) -> Option<String> {
     let paths: Vec<_> = closed.iter().map(|path| dir.path().join(path)).collect();
@@ -591,7 +590,7 @@ fn a_fifo_named_fam_is_skipped_and_never_opened() {
 const OLD: &[u8] = b"// old\n";
 const NEW: &str = "// new\n";
 
-/// The source at `path` in the project at `root`, as `read` gives it.
+/// As `read` gives it.
 fn source_at(root: &Path, path: &str) -> Source {
     read(root)
         .unwrap()
@@ -601,7 +600,7 @@ fn source_at(root: &Path, path: &str) -> Source {
         .unwrap()
 }
 
-/// The names in the folder `dir`, sorted.
+/// Sorted.
 fn names(dir: &Path) -> Vec<String> {
     let mut names: Vec<_> = list(dir)
         .unwrap()
@@ -612,7 +611,6 @@ fn names(dir: &Path) -> Vec<String> {
     names
 }
 
-/// The tool error `write` gives.
 fn write_error(root: &Path, source: &Source, text: &str) -> Option<String> {
     write(root, source, text)
         .err()
@@ -806,7 +804,6 @@ fn list_naming(me: u32) -> Vec<u8> {
 #[cfg(target_os = "linux")]
 const NO_LISTS: &str = "the tests that give a file an access list need a temporary folder on a file system that keeps them, such as ext4";
 
-/// Gives the file at `path` the access list `list`, through an open handle.
 #[cfg(target_os = "linux")]
 #[expect(
     clippy::disallowed_methods,
@@ -817,7 +814,7 @@ fn give_list(path: &Path, list: &[u8]) {
     rustix::fs::fsetxattr(&file, ACCESS, list, rustix::fs::XattrFlags::empty()).expect(NO_LISTS);
 }
 
-/// The access list of the file at `path`, which must have one.
+/// The file at `path` must have an access list.
 #[cfg(target_os = "linux")]
 fn list_of(path: &Path) -> Vec<u8> {
     let mut list = vec![0; ATTRIBUTE_LIMIT];

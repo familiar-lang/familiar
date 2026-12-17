@@ -6,7 +6,7 @@ use crate::fmt::properties;
 use crate::problems::Code;
 use crate::tests::{FILE_LIMIT, HELLO, language_line, link_file, project};
 
-/// A stage, as its major and minor numbers.
+/// Its major and minor numbers.
 type Stage = (u32, u32);
 
 #[derive(Clone, Copy, Debug, PartialEq, strum::EnumIter)]
@@ -16,7 +16,7 @@ enum Kind {
 }
 
 impl Kind {
-    /// The word for the kind in `examples-owed.txt`.
+    /// As `examples-owed.txt` writes it.
     fn word(self) -> &'static str {
         match self {
             Kind::Example => "example",
@@ -65,7 +65,7 @@ fn example(code: Code) -> Option<fn() -> TempDir> {
     }
 }
 
-/// `code`'s example corrected, a project that triggers nothing, or `None` while it is owed.
+/// A project that triggers nothing, or `None` while it is owed.
 fn corrected(code: Code) -> Option<fn() -> TempDir> {
     match code {
         Code::NotUtf8 => Some(|| {
@@ -95,7 +95,7 @@ struct Owed {
     examples: Vec<(&'static str, Kind, Stage)>,
 }
 
-/// The owed file, parsed. Panics on a line that isn't in its form.
+/// Panics on a line that isn't in its form.
 fn owed() -> Owed {
     let mut lines = include_str!("../examples-owed.txt").lines();
     let first = lines.next().unwrap_or_default();
@@ -133,7 +133,7 @@ fn stage(text: &str) -> Option<Stage> {
     Some((major.parse().ok()?, minor.parse().ok()?))
 }
 
-/// A stage as the sequence writes it.
+/// As the sequence writes it.
 fn written((major, minor): Stage) -> String {
     format!("{major}.{minor:02}")
 }

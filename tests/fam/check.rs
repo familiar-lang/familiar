@@ -69,7 +69,7 @@ fn check_json_on_a_format_problem() {
     insta::assert_snapshot!("check_format_problem_json", run.stdout);
 }
 
-/// The location of each problem `fam check` printed, in order.
+/// In the order `fam check` printed them.
 fn locations(stdout: &str) -> Vec<&str> {
     stdout
         .lines()

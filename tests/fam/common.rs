@@ -3,7 +3,6 @@ use std::process::Command;
 
 use tempfile::TempDir;
 
-/// A source in the one format.
 pub(crate) const FORMATTED: &str =
     "// Says hello.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
 
@@ -11,17 +10,16 @@ pub(crate) const FORMATTED: &str =
 pub(crate) const UNFORMATTED: &str =
     "// Says hello.\nfunction hello() -> String\n{\n  return \"Hello, world!\"\n}\n";
 
-/// 4 MiB, the largest file `fam` reads. It is written apart from `project`'s constant, so a changed limit turns the tests red.
+/// It is written apart from `project`'s constant, so a changed limit turns the tests red.
 pub(crate) const FILE_LIMIT: usize = 4_194_304;
 
-/// What one run of `fam` gave.
 pub(crate) struct Run {
     pub(crate) code: i32,
     pub(crate) stdout: String,
     pub(crate) stderr: String,
 }
 
-/// The code of each problem a report printed, in order.
+/// In the order the report printed them.
 pub(crate) fn codes(stdout: &str) -> Vec<&str> {
     stdout
         .lines()
@@ -30,7 +28,7 @@ pub(crate) fn codes(stdout: &str) -> Vec<&str> {
         .collect()
 }
 
-/// A temporary project folder: `fam.project` for the current language version, then each file, given as a path with `/` and its bytes.
+/// `fam.project` for the current language version, then each file, given as a path with `/` and its bytes.
 /// A file named `fam.project` replaces the first.
 pub(crate) fn project(files: &[(&str, &[u8])]) -> TempDir {
     let dir = tempfile::tempdir().unwrap();
@@ -43,7 +41,6 @@ pub(crate) fn project(files: &[(&str, &[u8])]) -> TempDir {
     dir
 }
 
-/// Runs `fam` with `args` in `dir`.
 /// Snapshots drop what this checks: each stream holds no CR, and when not empty, it starts with no blank line and ends in one LF with no whitespace before it.
 pub(crate) fn fam(dir: &Path, args: &[&str]) -> Run {
     let output = Command::new(env!("CARGO_BIN_EXE_fam"))
@@ -68,7 +65,6 @@ pub(crate) fn fam(dir: &Path, args: &[&str]) -> Run {
     }
 }
 
-/// The bytes of the file at `path`.
 #[expect(
     clippy::disallowed_methods,
     reason = "the test reads back what `fam` left in the file"
@@ -77,26 +73,25 @@ pub(crate) fn bytes(path: &Path) -> Vec<u8> {
     std::fs::read(path).unwrap()
 }
 
-/// Makes `link` a link to the file `target`, which needn't exist.
+/// `target` needn't exist.
 #[cfg(unix)]
 pub(crate) fn link_file(target: &Path, link: &Path) {
     std::os::unix::fs::symlink(target, link).unwrap();
 }
 
-/// Makes `link` a link to the file `target`, which needn't exist. It needs Developer Mode or an admin.
+/// `target` needn't exist. A file link needs Developer Mode or an admin.
 #[cfg(windows)]
 pub(crate) fn link_file(target: &Path, link: &Path) {
     std::os::windows::fs::symlink_file(target, link)
         .expect("a file link needs Developer Mode or an elevated shell on Windows");
 }
 
-/// Makes `link` a link to the folder `target`.
 #[cfg(unix)]
 pub(crate) fn link_folder(target: &Path, link: &Path) {
     std::os::unix::fs::symlink(target, link).unwrap();
 }
 
-/// Makes `link` a junction to the folder `target`, which needs no privilege.
+/// A junction, which needs no privilege.
 #[cfg(windows)]
 pub(crate) fn link_folder(target: &Path, link: &Path) {
     let output = Command::new("cmd")
