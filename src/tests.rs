@@ -29,17 +29,30 @@ pub(crate) fn project(files: &[(&str, &[u8])]) -> TempDir {
     dir
 }
 
-/// `target` needn't exist.
+/// `target` needn't exist. Always true.
 #[cfg(unix)]
-pub(crate) fn link_file(target: &Path, link: &Path) {
+pub(crate) fn link_file(target: &Path, link: &Path) -> bool {
     std::os::unix::fs::symlink(target, link).unwrap();
+    true
 }
 
-/// `target` needn't exist. A file link needs Developer Mode or an elevated shell.
+/// `target` needn't exist. False, after printing why, when Windows withholds the privilege and `CI` isn't set.
+/// Any other failure panics.
 #[cfg(windows)]
-pub(crate) fn link_file(target: &Path, link: &Path) {
-    std::os::windows::fs::symlink_file(target, link)
-        .expect("a file link needs Developer Mode or an elevated shell on Windows");
+pub(crate) fn link_file(target: &Path, link: &Path) -> bool {
+    const ERROR_PRIVILEGE_NOT_HELD: i32 = 1314;
+    let message = "a file link needs Developer Mode or an elevated shell on Windows";
+    match std::os::windows::fs::symlink_file(target, link) {
+        Ok(()) => true,
+        Err(error)
+            if error.raw_os_error() == Some(ERROR_PRIVILEGE_NOT_HELD)
+                && std::env::var_os("CI").is_none() =>
+        {
+            eprintln!("skipping the file link cases: {message}");
+            false
+        }
+        Err(error) => panic!("{message}: {error:?}"),
+    }
 }
 
 #[cfg(unix)]

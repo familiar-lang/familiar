@@ -68,7 +68,9 @@ fn fam_project_matches_its_name_exactly() {
 fn a_dangling_link_named_fam_project_makes_a_project() {
     let dir = layout(&["a"], &["fam.project"]);
     let a = dir.path().join("a");
-    link_file(&a.join("missing"), &a.join("fam.project"));
+    if !link_file(&a.join("missing"), &a.join("fam.project")) {
+        return;
+    }
     assert_eq!(find(&a).unwrap(), Some(a));
 }
 
@@ -304,7 +306,10 @@ fn the_walk_skips_the_root_build_folder_dot_names_and_nested_projects() {
         ("linked/x.fam", b"\xff"),
     ]);
     let root = dir.path();
-    link_file(&root.join("gone"), &root.join(".gone.fam"));
+    assert_eq!(walked(root), ["FAM0001 bad.fam", "FAM0001 linked/x.fam"]);
+    if !link_file(&root.join("gone"), &root.join(".gone.fam")) {
+        return;
+    }
     link_file(&root.join("gone"), &root.join("linked/fam.project"));
     assert_eq!(walked(root), ["FAM0001 bad.fam"]);
 }
@@ -329,8 +334,11 @@ fn links_are_judged_by_name_and_never_followed() {
     let outside = outside_project();
     let dir = project(&[("bad.fam", b"\xff")]);
     let (out, root) = (outside.path(), dir.path());
-    link_file(&out.join("out.fam"), &root.join("src.fam"));
     link_folder(&out.join("out"), &root.join("lib"));
+    assert_eq!(walked(root), ["FAM0001 bad.fam"]);
+    if !link_file(&out.join("out.fam"), &root.join("src.fam")) {
+        return;
+    }
     link_file(&out.join("out.fam"), &root.join("LICENSE"));
     link_file(&out.join("out.fam"), &root.join("README.md"));
     link_file(&root.join("missing"), &root.join("gone"));
@@ -351,7 +359,9 @@ fn a_linked_project_file_is_one_problem_and_isnt_read() {
     let dir = project(&[("bad.fam", b"\xff")]);
     let project_file = dir.path().join("fam.project");
     std::fs::remove_file(&project_file).unwrap();
-    link_file(&outside.path().join("out.fam"), &project_file);
+    if !link_file(&outside.path().join("out.fam"), &project_file) {
+        return;
+    }
     assert_eq!(
         walked(dir.path()),
         ["FAM0001 bad.fam", "FAM0003 fam.project"]
@@ -966,17 +976,6 @@ fn a_link_on_the_path_is_a_tool_error() {
     std::fs::write(out.join("x.fam"), OLD).unwrap();
     std::fs::write(out.join("sub/x.fam"), OLD).unwrap();
 
-    let file = project(&[("x.fam", OLD)]);
-    let source = read_source_at(file.path(), "x.fam");
-    std::fs::remove_file(file.path().join("x.fam")).unwrap();
-    link_file(&out.join("x.fam"), &file.path().join("x.fam"));
-    assert_eq!(
-        write_error(file.path(), &source, NEW),
-        through_a_link("x.fam")
-    );
-    assert_eq!(bytes(&out.join("x.fam")), OLD);
-    assert_eq!(sorted_names(file.path()), ["fam.project", "x.fam"]);
-
     let folder = project(&[("sub/x.fam", OLD)]);
     let source = read_source_at(folder.path(), "sub/x.fam");
     std::fs::remove_dir_all(folder.path().join("sub")).unwrap();
@@ -1006,6 +1005,19 @@ fn a_link_on_the_path_is_a_tool_error() {
     let source = read_source_at(&root, "x.fam");
     write(&root, &source, NEW).unwrap();
     assert_eq!(bytes(&linked.path().join("x.fam")), NEW.as_bytes());
+
+    let file = project(&[("x.fam", OLD)]);
+    let source = read_source_at(file.path(), "x.fam");
+    std::fs::remove_file(file.path().join("x.fam")).unwrap();
+    if !link_file(&out.join("x.fam"), &file.path().join("x.fam")) {
+        return;
+    }
+    assert_eq!(
+        write_error(file.path(), &source, NEW),
+        through_a_link("x.fam")
+    );
+    assert_eq!(bytes(&out.join("x.fam")), OLD);
+    assert_eq!(sorted_names(file.path()), ["fam.project", "x.fam"]);
 }
 
 #[expect(
