@@ -312,7 +312,7 @@ say hello
     // The folder outside holds no `fam.project`: a folder with one is skipped, so a followed link to it would add no problem.
     let outside = tempfile::tempdir().unwrap();
     std::fs::write(outside.path().join("broken.fam"), "say hello\n").unwrap();
-    link_folder(outside.path(), &root.join("shared"));
+    link_folder(outside.path(), &root.join("shared.fam"));
     let run = fam_in_root_and_notes(root, &["check", "--json"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
     let report: serde_json::Value = serde_json::from_str(&run.stdout).unwrap();
@@ -336,7 +336,7 @@ say hello
             ("FAM0004", "broken.fam", Some(1)),
             ("FAM0005", "broken.fam", Some(3)),
             ("FAM0004", "broken.fam", Some(13)),
-            ("FAM0003", "shared", None),
+            ("FAM0003", "shared.fam", None),
         ]
     );
 

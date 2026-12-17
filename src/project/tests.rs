@@ -4,8 +4,7 @@ use std::path::Path;
 use tempfile::TempDir;
 
 use super::{
-    Source, check_project_file, find, is_linked_source, is_source, list, read, read_at_most,
-    refuse_hard_links, write,
+    Source, check_project_file, find, is_source, list, read, read_at_most, refuse_hard_links, write,
 };
 use crate::problems::{Code, Position};
 use crate::tests::{FILE_LIMIT, bytes, language_line, link_file, link_folder, project};
@@ -266,22 +265,18 @@ fn outside_project() -> TempDir {
 
 #[test]
 fn a_name_is_a_source_by_its_exact_extension() {
-    for (name, source, linked_source) in [
-        ("x.fam", true, true),
-        ("lib", false, true),
-        ("LICENSE", false, true),
-        ("foo.", false, false),
-        ("a.fam.bak", false, false),
-        ("a.xfam", false, false),
-        ("A.FAM", false, false),
-        ("README.md", false, false),
+    for (name, source) in [
+        ("x.fam", true),
+        ("lib", false),
+        ("LICENSE", false),
+        ("foo.", false),
+        ("a.fam.bak", false),
+        ("a.xfam", false),
+        ("A.FAM", false),
+        ("README.md", false),
     ] {
         let name = OsStr::new(name);
-        assert_eq!(
-            (is_source(name), is_linked_source(name)),
-            (source, linked_source),
-            "{name:?}"
-        );
+        assert_eq!(is_source(name), source, "{name:?}");
     }
 }
 
@@ -309,13 +304,8 @@ fn the_walk_skips_the_root_build_folder_dot_names_and_nested_projects() {
         ("linked/x.fam", b"\xff"),
     ]);
     let root = dir.path();
-    link_file(&root.join("gone"), &root.join(".gone"));
+    link_file(&root.join("gone"), &root.join(".gone.fam"));
     link_file(&root.join("gone"), &root.join("linked/fam.project"));
-    assert_eq!(walked(root), ["FAM0001 bad.fam"]);
-
-    let linked_build = project(&[("bad.fam", b"\xff")]);
-    let root = linked_build.path();
-    link_file(&root.join("gone"), &root.join("build"));
     assert_eq!(walked(root), ["FAM0001 bad.fam"]);
 }
 
@@ -344,24 +334,15 @@ fn links_are_judged_by_name_and_never_followed() {
     link_file(&out.join("out.fam"), &root.join("LICENSE"));
     link_file(&out.join("out.fam"), &root.join("README.md"));
     link_file(&root.join("missing"), &root.join("gone"));
-    assert_eq!(
-        walked(root),
-        [
-            "FAM0003 LICENSE",
-            "FAM0001 bad.fam",
-            "FAM0003 gone",
-            "FAM0003 lib",
-            "FAM0003 src.fam",
-        ]
-    );
+    assert_eq!(walked(root), ["FAM0001 bad.fam", "FAM0003 src.fam"]);
 }
 
 #[test]
 fn a_linked_folder_that_holds_fam_project_is_still_a_linked_source() {
     let elsewhere = project(&[("bad.fam", b"\xff")]);
     let dir = project(&[("bad.fam", b"\xff")]);
-    link_folder(elsewhere.path(), &dir.path().join("pkg"));
-    assert_eq!(walked(dir.path()), ["FAM0001 bad.fam", "FAM0003 pkg"]);
+    link_folder(elsewhere.path(), &dir.path().join("pkg.fam"));
+    assert_eq!(walked(dir.path()), ["FAM0001 bad.fam", "FAM0003 pkg.fam"]);
 }
 
 #[test]
@@ -449,14 +430,6 @@ fn a_file_at_the_limit_is_read_and_one_byte_more_is_a_problem() {
     );
 }
 
-#[cfg(unix)]
-#[test]
-fn a_link_whose_name_ends_in_a_dot_is_skipped() {
-    let dir = project(&[("bad.fam", b"\xff")]);
-    link_file(&dir.path().join("gone"), &dir.path().join("foo."));
-    assert_eq!(walked(dir.path()), ["FAM0001 bad.fam"]);
-}
-
 /// `name` needn't be valid UTF-8.
 #[cfg(unix)]
 fn named(dir: &Path, name: &[u8]) -> std::path::PathBuf {
@@ -485,8 +458,8 @@ fn a_name_that_isnt_unicode_is_a_tool_error() {
     assert_eq!(error(&nested), message("sub/\u{fffd}"));
 
     let link = project(&[]);
-    link_file(&link.path().join("gone"), &named(link.path(), b"\xff"));
-    assert_eq!(error(&link), message("\u{fffd}"));
+    link_file(&link.path().join("gone"), &named(link.path(), b"\xff.fam"));
+    assert_eq!(error(&link), message("\u{fffd}.fam"));
 
     let before_listing = layout(&["a"], &[]);
     std::fs::create_dir(named(before_listing.path(), b"\xff")).unwrap();
