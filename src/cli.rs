@@ -30,14 +30,14 @@ const SHORT_HELP: &str = "-h";
 const HELP_ABOUT: &str = "Prints help";
 
 #[derive(Clone, Copy)]
-enum FamOption {
+enum ToolOption {
     Help,
     Version,
 }
 
-const FAM_OPTIONS: [Row<FamOption>; 2] = [
-    (HELP, FamOption::Help, HELP_ABOUT),
-    ("--version", FamOption::Version, "Prints the version"),
+const TOOL_OPTIONS: [Row<ToolOption>; 2] = [
+    (HELP, ToolOption::Help, HELP_ABOUT),
+    ("--version", ToolOption::Version, "Prints the version"),
 ];
 
 #[derive(Clone, Copy)]
@@ -114,13 +114,13 @@ fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
     if is_option(word) {
         let option = lookup(
             word,
-            &FAM_OPTIONS,
+            &TOOL_OPTIONS,
             &format!("unknown option `{word}`"),
             "Run `fam` with a command, or with an option",
         )?;
         let text = match option {
-            FamOption::Help => fam_help(),
-            FamOption::Version => format!("fam {}\n", env!("CARGO_PKG_VERSION")),
+            ToolOption::Help => tool_help(),
+            ToolOption::Version => format!("fam {}\n", env!("CARGO_PKG_VERSION")),
         };
         print(out, &text)?;
         return Ok(0);
@@ -222,11 +222,11 @@ fn takes_no_arguments(command: &str, word: &str, more: &str) -> ToolError {
     ))
 }
 
-fn fam_help() -> String {
+fn tool_help() -> String {
     format!(
         "Usage: fam <command> [options]\n\n{}\n\n{}\n\nRun `fam <command> --help` for a command's options.\n",
         help_block("Commands", &COMMANDS),
-        help_block("Options", &FAM_OPTIONS),
+        help_block("Options", &TOOL_OPTIONS),
     )
 }
 

@@ -286,6 +286,15 @@ fn a_wrong_word_before_help_is_still_the_error() {
             "`fmt` takes no arguments, but got `extra`",
         ),
         (vec!["chekc", "--help"], "unknown command `chekc`"),
+        (vec!["chekc", "--version"], "unknown command `chekc`"),
+        (
+            vec!["--frobnicate", "--help"],
+            "unknown option `--frobnicate`",
+        ),
+        (
+            vec!["fmt", "--frobnicate", "--help"],
+            "unknown option `--frobnicate` for `fmt`",
+        ),
     ] {
         let run = fam(dir.path(), &args);
         assert_eq!((run.code, run.stdout.as_str()), (2, ""), "{args:?}");
