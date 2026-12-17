@@ -29,20 +29,18 @@ pub(crate) fn project(files: &[(&str, &[u8])]) -> TempDir {
     dir
 }
 
-/// `target` needn't exist. Always true: the test goes on.
+/// `target` needn't exist. Always true.
 #[cfg(unix)]
 pub(crate) fn link_file(target: &Path, link: &Path) -> bool {
     std::os::unix::fs::symlink(target, link).unwrap();
     true
 }
 
-#[cfg(windows)]
-const ERROR_PRIVILEGE_NOT_HELD: i32 = 1314;
-
-/// `target` needn't exist. A file link needs Developer Mode or an elevated shell.
-/// False when it can't be made and `CI` isn't set, so the test returns, as Rust's own tests do. Any other failure panics.
+/// `target` needn't exist. False, after printing why, when Windows withholds the privilege and `CI` isn't set.
+/// Any other failure panics.
 #[cfg(windows)]
 pub(crate) fn link_file(target: &Path, link: &Path) -> bool {
+    const ERROR_PRIVILEGE_NOT_HELD: i32 = 1314;
     let message = "a file link needs Developer Mode or an elevated shell on Windows";
     match std::os::windows::fs::symlink_file(target, link) {
         Ok(()) => true,
@@ -50,7 +48,7 @@ pub(crate) fn link_file(target: &Path, link: &Path) -> bool {
             if error.raw_os_error() == Some(ERROR_PRIVILEGE_NOT_HELD)
                 && std::env::var_os("CI").is_none() =>
         {
-            eprintln!("skipping this test: {message}");
+            eprintln!("skipping the file link cases: {message}");
             false
         }
         Err(error) => panic!("{message}: {error:?}"),

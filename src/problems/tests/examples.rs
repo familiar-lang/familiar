@@ -9,6 +9,9 @@ use crate::tests::{FILE_LIMIT, FORMATTED, language_line, link_file, project};
 /// Its major and minor numbers.
 type Stage = (u32, u32);
 
+/// Builds the example's project, or gives `None` when it needs a file link that can't be made.
+type Build = fn() -> Option<TempDir>;
+
 #[derive(Clone, Copy, Debug, PartialEq, strum::EnumIter)]
 enum Kind {
     Example,
@@ -24,7 +27,7 @@ impl Kind {
         }
     }
 
-    fn of(self, code: Code) -> Option<fn() -> Option<TempDir>> {
+    fn of(self, code: Code) -> Option<Build> {
         match self {
             Kind::Example => example(code),
             Kind::Corrected => corrected(code),
@@ -33,8 +36,7 @@ impl Kind {
 }
 
 /// A project that triggers only `code`, or `None` while the example is owed.
-/// Its builder gives `None` when the project needs a file link that can't be made.
-fn example(code: Code) -> Option<fn() -> Option<TempDir>> {
+fn example(code: Code) -> Option<Build> {
     match code {
         Code::NotUtf8 => Some(|| {
             let bytes = [language_line().as_bytes(), b"\n\xff\n"].concat();
@@ -66,7 +68,7 @@ fn example(code: Code) -> Option<fn() -> Option<TempDir>> {
 }
 
 /// A project that triggers nothing, or `None` while the corrected example is owed.
-fn corrected(code: Code) -> Option<fn() -> Option<TempDir>> {
+fn corrected(code: Code) -> Option<Build> {
     match code {
         Code::NotUtf8 => Some(|| {
             let text = format!("{}\n\n", language_line());
