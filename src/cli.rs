@@ -32,12 +32,11 @@ pub(crate) fn run(args: &[OsString], cwd: &Path, out: &mut dyn Write, err: &mut 
     }
 }
 
-/// The candidate with the highest Jaro similarity to `word` when that is over 0.7, as clap does, and the earliest wins a tie.
-/// An option is compared by what follows its `--`, so a word with one dash names none.
+/// The earliest candidate wins a tie.
 fn nearest<'a>(word: &str, candidates: &[&'a str]) -> Option<&'a str> {
     let word = match word.strip_prefix("--") {
         Some(rest) => rest,
-        None if word.starts_with('-') => return None,
+        None if is_option(word) => return None,
         None => word,
     };
     let mut best = None;
@@ -52,41 +51,43 @@ fn nearest<'a>(word: &str, candidates: &[&'a str]) -> Option<&'a str> {
     best
 }
 
-/// Matches `word` exactly. The error is the nearest name in `table`, when one is near.
-fn lookup<T: Copy>(word: &str, table: &[(&'static str, T)]) -> Result<T, Option<&'static str>> {
-    table
-        .iter()
-        .find(|(name, _)| *name == word)
-        .map(|&(_, value)| value)
-        .ok_or_else(|| {
-            let names: Vec<&'static str> = table.iter().map(|&(name, _)| name).collect();
-            nearest(word, &names)
-        })
+/// Matches `word` exactly. Otherwise the error is `unknown`, then the nearest name in `table`, or `run` and every name when none is near.
+fn lookup<T: Copy>(
+    word: &str,
+    table: &[(&'static str, T)],
+    unknown: &str,
+    run: &str,
+) -> Result<T, ToolError> {
+    if let Some(&(_, value)) = table.iter().find(|(name, _)| *name == word) {
+        return Ok(value);
+    }
+    let names: Vec<&'static str> = table.iter().map(|&(name, _)| name).collect();
+    Err(ToolError::new(match nearest(word, &names) {
+        Some(name) => format!("{unknown}. Did you mean `{name}`?"),
+        None => format!("{unknown}. {run}: {}.", name_list(table)),
+    }))
 }
 
 fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, ToolError> {
     let Some((first, rest)) = args.split_first() else {
         return Err(ToolError::new(format!(
             "no command given. Run `fam` with a command: {}.",
-            command_list()
+            name_list(&COMMANDS)
         )));
     };
     let word = unicode(first)?;
     if is_option(word) {
         return Err(ToolError::new(format!(
             "`fam` takes no options, but got `{word}`. Run `fam` with a command: {}.",
-            command_list()
+            name_list(&COMMANDS)
         )));
     }
-    let command = lookup(word, &COMMANDS).map_err(|nearest| {
-        ToolError::new(match nearest {
-            Some(name) => format!("unknown command `{word}`. Did you mean `{name}`?"),
-            None => format!(
-                "unknown command `{word}`. Run `fam` with a command: {}.",
-                command_list()
-            ),
-        })
-    })?;
+    let command = lookup(
+        word,
+        &COMMANDS,
+        &format!("unknown command `{word}`"),
+        "Run `fam` with a command",
+    )?;
     match command {
         Command::Check => run_check(rest, cwd, out),
         Command::Fmt => run_fmt(rest, cwd, out),
@@ -100,17 +101,12 @@ fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, T
         if !is_option(word) {
             return Err(takes_no("check", word, ""));
         }
-        let option = lookup(word, &CHECK_OPTIONS).map_err(|nearest| {
-            ToolError::new(match nearest {
-                Some(name) => {
-                    format!("unknown option `{word}` for `check`. Did you mean `{name}`?")
-                }
-                None => format!(
-                    "unknown option `{word}` for `check`. Run `fam check` alone or with an option: {}.",
-                    option_list()
-                ),
-            })
-        })?;
+        let option = lookup(
+            word,
+            &CHECK_OPTIONS,
+            &format!("unknown option `{word}` for `check`"),
+            "Run `fam check` alone or with an option",
+        )?;
         match option {
             CheckOption::Json => json = true,
         }
@@ -210,12 +206,10 @@ fn unicode(arg: &OsStr) -> Result<&str, ToolError> {
     })
 }
 
-fn command_list() -> String {
-    COMMANDS.map(|(name, _)| format!("`{name}`")).join(", ")
-}
-
-fn option_list() -> String {
-    CHECK_OPTIONS
+fn name_list<T>(table: &[(&str, T)]) -> String {
+    table
+        .iter()
         .map(|(name, _)| format!("`{name}`"))
+        .collect::<Vec<_>>()
         .join(", ")
 }
