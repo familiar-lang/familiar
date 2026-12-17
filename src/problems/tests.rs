@@ -198,7 +198,7 @@ fn an_empty_formatted_line_is_an_empty_string_in_json() {
     assert!(json.contains(r#""formatted":"""#), "{json}");
 }
 
-/// The schema the report types give, pretty-printed with a final LF.
+/// Pretty-printed with a final LF.
 fn generated_schema() -> String {
     let schema = schemars::schema_for!(Report);
     format!("{}\n", serde_json::to_string_pretty(&schema).unwrap())

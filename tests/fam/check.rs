@@ -241,7 +241,7 @@ fn a_source_with_a_syntax_problem_gets_no_format_problem() {
     assert_eq!(locations(&run.stdout), ["a.fam:2", "b.fam:1"]);
 }
 
-/// Runs `fam` with `args` in the project folder `root` and again in its folder `notes`, and checks that both give the same.
+/// `root` is a project folder that holds `notes`. Checks that both runs give the same.
 #[track_caller]
 fn fam_in_root_and_notes(root: &Path, args: &[&str]) -> Run {
     let in_root = fam(root, args);

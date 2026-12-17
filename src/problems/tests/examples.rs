@@ -95,7 +95,7 @@ struct Owed {
     examples: Vec<(&'static str, Kind, Stage)>,
 }
 
-/// Panics on a line that isn't in its form.
+/// Panics on a line of `examples-owed.txt` in the wrong form.
 fn owed() -> Owed {
     let mut lines = include_str!("../examples-owed.txt").lines();
     let first = lines.next().unwrap_or_default();

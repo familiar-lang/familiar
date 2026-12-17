@@ -28,7 +28,7 @@ impl Write for Closed {
     }
 }
 
-/// Takes every write.
+/// Takes every write and fails every flush.
 struct Unflushed;
 
 impl Write for Unflushed {

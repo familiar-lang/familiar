@@ -10,7 +10,7 @@ use super::{
 use crate::problems::{Code, Position};
 use crate::tests::{FILE_LIMIT, bytes, language_line, link_file, link_folder, project};
 
-/// Each file in `files` holds the language line.
+/// A project, with each file in `files` holding the language line.
 fn layout(folders: &[&str], files: &[&str]) -> TempDir {
     let line = format!("{}\n", language_line());
     let files: Vec<(&str, &[u8])> = files.iter().map(|file| (*file, line.as_bytes())).collect();

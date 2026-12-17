@@ -1306,7 +1306,6 @@ fn an_unread_declaration_runs_to_the_next_declaration_line() {
 
 #[test]
 fn crlf_tabs_and_a_byte_order_mark_parse_like_lf_spaces_and_nothing() {
-    // Each node's depth and kind, and each problem's position and reason.
     let shape = |text: &str| {
         let (nodes, problems) = outline(text);
         let kinds: Vec<_> = nodes
