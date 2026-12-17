@@ -2,4 +2,4 @@
 source: tests/fam/cli.rs
 expression: run.stderr
 ---
-fam: unknown option `--version` for `check`. Run `fam check` alone or with an option: `--json`.
+fam: unknown option `--version` for `check`. Run `fam check` alone or with an option: `--json`, `--help`.

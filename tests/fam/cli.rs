@@ -100,7 +100,8 @@ fn a_short_option_lists_the_options_and_a_word_with_a_value_still_names_json() {
             run.stderr
         );
         assert!(
-            run.stderr.ends_with("with an option: `--json`.\n"),
+            run.stderr
+                .ends_with("with an option: `--json`, `--help`.\n"),
             "{option}: {}",
             run.stderr
         );
@@ -146,22 +147,149 @@ fn check_takes_no_arguments() {
 }
 
 #[test]
-fn fam_help_says_fam_takes_no_options() {
-    let dir = project(&[]);
+fn fam_help_prints_the_commands_outside_a_project() {
+    let dir = tempfile::tempdir().unwrap();
     let run = fam(dir.path(), &["--help"]);
-    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
-    insta::assert_snapshot!("fam_takes_no_options", run.stderr);
+    assert_eq!((run.code, run.stderr.as_str()), (0, ""));
+    insta::assert_snapshot!("fam_help", run.stdout);
+    let short = fam(dir.path(), &["-h"]);
+    assert_eq!((short.code, short.stderr.as_str()), (0, ""));
+    assert_eq!(short.stdout, run.stdout);
 }
 
 #[test]
-fn fam_takes_no_options_yet() {
-    let dir = project(&[]);
-    for option in ["-h", "--version"] {
+fn a_command_help_prints_its_options_outside_a_project() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = fam(dir.path(), &["check", "--help"]);
+    assert_eq!((run.code, run.stderr.as_str()), (0, ""));
+    insta::assert_snapshot!("check_help", run.stdout);
+    let short = fam(dir.path(), &["check", "-h"]);
+    assert_eq!((short.code, short.stderr.as_str()), (0, ""));
+    assert_eq!(short.stdout, run.stdout);
+
+    let run = fam(dir.path(), &["fmt", "--help"]);
+    assert_eq!((run.code, run.stderr.as_str()), (0, ""));
+    insta::assert_snapshot!("fmt_help", run.stdout);
+    let short = fam(dir.path(), &["fmt", "-h"]);
+    assert_eq!((short.code, short.stderr.as_str()), (0, ""));
+    assert_eq!(short.stdout, run.stdout);
+}
+
+#[test]
+fn fam_version_prints_the_version_outside_a_project() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = fam(dir.path(), &["--version"]);
+    assert_eq!(
+        (run.code, run.stdout.as_str(), run.stderr.as_str()),
+        (
+            0,
+            format!("fam {}\n", env!("CARGO_PKG_VERSION")).as_str(),
+            ""
+        )
+    );
+}
+
+#[test]
+fn only_fam_takes_version() {
+    let dir = tempfile::tempdir().unwrap();
+    for command in ["check", "fmt"] {
+        let run = fam(dir.path(), &[command, "--version"]);
+        assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+        assert!(
+            run.stderr
+                .starts_with(&format!("fam: unknown option `--version` for `{command}`.")),
+            "{}",
+            run.stderr
+        );
+    }
+}
+
+#[test]
+fn fam_has_no_short_version_and_no_other_short_options() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = fam(dir.path(), &["-V"]);
+    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+    insta::assert_snapshot!("fam_unknown_option", run.stderr);
+    for option in ["-v", "-x", "-"] {
         let run = fam(dir.path(), &[option]);
         assert_eq!((run.code, run.stdout.as_str()), (2, ""));
-        assert!(run.stderr.contains("`fam` takes no options"));
-        assert!(run.stderr.contains(&format!("`{option}`")));
-        assert!(run.stderr.contains("`check`"));
+        assert!(
+            run.stderr
+                .starts_with(&format!("fam: unknown option `{option}`.")),
+            "{}",
+            run.stderr
+        );
+    }
+}
+
+#[test]
+fn a_near_option_names_help() {
+    let dir = tempfile::tempdir().unwrap();
+    for args in [
+        ["--hepl"].as_slice(),
+        &["check", "--hepl"],
+        &["fmt", "--hepl"],
+    ] {
+        let run = fam(dir.path(), args);
+        assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+        assert!(
+            run.stderr.contains("Did you mean `--help`?"),
+            "{}",
+            run.stderr
+        );
+    }
+}
+
+#[test]
+fn help_and_version_answer_when_read_and_later_words_are_not_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let fam_help = fam(dir.path(), &["--help"]).stdout;
+    let check_help = fam(dir.path(), &["check", "--help"]).stdout;
+    let fmt_help = fam(dir.path(), &["fmt", "--help"]).stdout;
+    let version = fam(dir.path(), &["--version"]).stdout;
+    for (args, expected) in [
+        (vec!["check", "--json", "--help"], &check_help),
+        (vec!["check", "--help", "extra"], &check_help),
+        (vec!["check", "--help", "--frobnicate"], &check_help),
+        (vec!["check", "-h", "--json"], &check_help),
+        (vec!["fmt", "--help", "extra"], &fmt_help),
+        (vec!["--help", "check"], &fam_help),
+        (vec!["--help", "--frobnicate"], &fam_help),
+        (vec!["-h", "chekc"], &fam_help),
+        (vec!["--version", "check"], &version),
+        (vec!["--help", "--version"], &fam_help),
+        (vec!["--version", "--help"], &version),
+    ] {
+        let run = fam(dir.path(), &args);
+        assert_eq!(
+            (run.code, run.stdout.as_str(), run.stderr.as_str()),
+            (0, expected.as_str(), ""),
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
+fn a_wrong_word_before_help_is_still_the_error() {
+    let dir = tempfile::tempdir().unwrap();
+    for (args, message) in [
+        (
+            vec!["check", "--frobnicate", "--help"],
+            "unknown option `--frobnicate` for `check`",
+        ),
+        (
+            vec!["check", "extra", "--help"],
+            "`check` takes no arguments, but got `extra`",
+        ),
+        (
+            vec!["fmt", "extra", "--help"],
+            "`fmt` takes no arguments, but got `extra`",
+        ),
+        (vec!["chekc", "--help"], "unknown command `chekc`"),
+    ] {
+        let run = fam(dir.path(), &args);
+        assert_eq!((run.code, run.stdout.as_str()), (2, ""), "{args:?}");
+        assert!(run.stderr.contains(message), "{args:?}: {}", run.stderr);
     }
 }
 
@@ -197,21 +325,21 @@ fn the_first_wrong_argument_after_an_option_is_the_error() {
 }
 
 #[test]
-fn fmt_takes_no_options_and_no_arguments() {
+fn fmt_takes_only_help_and_no_arguments() {
     let text = b"// Says hello.  \n";
     let dir = project(&[("hello.fam", text)]);
     let hello = dir.path().join("hello.fam");
 
     let run = fam(dir.path(), &["fmt", "--check"]);
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
-    insta::assert_snapshot!("fmt_takes_no_options", run.stderr);
+    insta::assert_snapshot!("fmt_unknown_option", run.stderr);
     let run = fam(dir.path(), &["fmt", "hello.fam"]);
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
     insta::assert_snapshot!("fmt_takes_no_arguments", run.stderr);
     for (args, message) in [
         (
             ["fmt", "-", "hello.fam"],
-            "fam: `fmt` takes no options, but got `-`. Run `fam fmt` alone, or `fam check` to see which files it would change.\n",
+            "fam: unknown option `-` for `fmt`. Run `fam check` to see which files `fmt` would change, or `fam fmt` alone or with an option: `--help`.\n",
         ),
         (
             ["fmt", ".", "--check"],
@@ -233,7 +361,7 @@ fn fmt_takes_no_options_and_no_arguments() {
         (
             2,
             "",
-            "fam: `fmt` takes no options, but got `--check`. Run `fam fmt` alone, or `fam check` to see which files it would change.\n"
+            "fam: unknown option `--check` for `fmt`. Run `fam check` to see which files `fmt` would change, or `fam fmt` alone or with an option: `--help`.\n"
         )
     );
 }

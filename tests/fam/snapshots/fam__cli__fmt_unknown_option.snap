@@ -1,0 +1,5 @@
+---
+source: tests/fam/cli.rs
+expression: run.stderr
+---
+fam: unknown option `--check` for `fmt`. Run `fam check` to see which files `fmt` would change, or `fam fmt` alone or with an option: `--help`.

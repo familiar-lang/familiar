@@ -1,0 +1,15 @@
+---
+source: tests/fam/cli.rs
+expression: run.stdout
+---
+Usage: fam <command> [options]
+
+Commands:
+  check  Reports every problem
+  fmt    Writes every file in the one format
+
+Options:
+  -h, --help  Prints help
+  --version   Prints the version
+
+Run `fam <command> --help` for a command's options.
