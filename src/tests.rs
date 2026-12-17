@@ -36,7 +36,7 @@ pub(crate) fn link_file(target: &Path, link: &Path) {
     std::os::unix::fs::symlink(target, link).unwrap();
 }
 
-/// `target` needn't exist. A file link needs Developer Mode or an admin.
+/// `target` needn't exist. A file link needs Developer Mode or an elevated shell.
 #[cfg(windows)]
 pub(crate) fn link_file(target: &Path, link: &Path) {
     std::os::windows::fs::symlink_file(target, link)

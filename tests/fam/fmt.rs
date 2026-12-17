@@ -174,7 +174,7 @@ fn large() -> String {
     "// Says hello.\r\n".repeat(400)
 }
 
-/// Runs `fam fmt` in `dir` with a file size limit of one 1024-byte block and the signal for passing it ignored, so a write past the limit fails and `fam` goes on.
+/// The limit is one 1024-byte block, with the signal for passing it ignored, so a write past the limit fails and `fam` goes on.
 /// It gives how the run ended and its stderr, and checks that stdout is empty, since the one write fails.
 #[cfg(unix)]
 fn fmt_under_a_size_limit(dir: &Path) -> (std::process::ExitStatus, String) {

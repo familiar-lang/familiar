@@ -5,7 +5,7 @@ use std::path::Path;
 use super::{check, nearest, run};
 use crate::tests::{bytes, project};
 
-/// Calls `run` and returns its exit code, stdout and stderr.
+/// `run`'s exit code, stdout and stderr.
 fn call(args: &[OsString], cwd: &Path) -> (u8, String, String) {
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let code = run(args, cwd, &mut out, &mut err);

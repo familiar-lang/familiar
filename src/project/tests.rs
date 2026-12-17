@@ -654,7 +654,7 @@ fn owner(path: &Path) -> u32 {
     std::fs::metadata(path).unwrap().uid()
 }
 
-/// The groups the test's user is in, as `id -G` gives them.
+/// The groups the test's user is in.
 #[cfg(unix)]
 fn groups() -> Vec<u32> {
     let output = std::process::Command::new("id").arg("-G").output().unwrap();
@@ -752,6 +752,7 @@ fn a_source_in_a_folder_nothing_can_be_added_to_is_written() {
     assert_eq!(names(&sub), ["x.fam"]);
 }
 
+/// The attribute that holds a file's access list.
 #[cfg(target_os = "linux")]
 const ACCESS: &str = "system.posix_acl_access";
 
