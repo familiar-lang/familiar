@@ -34,13 +34,14 @@ pub(crate) fn run(args: &[OsString], cwd: &Path, out: &mut dyn Write, err: &mut 
 
 /// The earliest candidate wins a tie.
 fn nearest<'a>(word: &str, candidates: &[&'a str]) -> Option<&'a str> {
+    const CUTOFF: f64 = 0.7;
     let word = match word.strip_prefix("--") {
         Some(rest) => rest,
         None if is_option(word) => return None,
         None => word,
     };
     let mut best = None;
-    let mut best_score = 0.7;
+    let mut best_score = CUTOFF;
     for &candidate in candidates {
         let score = strsim::jaro(word, candidate.strip_prefix("--").unwrap_or(candidate));
         if score > best_score {

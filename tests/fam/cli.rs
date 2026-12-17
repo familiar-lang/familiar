@@ -91,7 +91,7 @@ fn an_unknown_option_far_from_every_option_lists_them() {
 #[test]
 fn a_short_option_lists_the_options_and_a_value_is_compared_whole() {
     let dir = project(&[]);
-    for option in ["-j", "-", "--"] {
+    for option in ["-json", "-j", "-", "--"] {
         let run = fam(dir.path(), &["check", option]);
         assert_eq!((run.code, run.stdout.as_str()), (2, ""));
         assert!(
