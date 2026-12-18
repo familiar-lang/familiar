@@ -22,7 +22,7 @@ pub(crate) fn format(parse: &Parse) -> Option<String> {
     Some(text)
 }
 
-/// The text `fam fmt` writes, or `None` when the source has a problem or is already in the one format.
+/// The text `fam fmt` would write, or `None` when the source has a problem or is already in the one format.
 pub(crate) fn rewrite(text: &str, parse: &Parse) -> Option<String> {
     format(parse).filter(|formatted| formatted != text)
 }

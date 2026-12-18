@@ -108,7 +108,8 @@ fn fmt_leaves_a_source_whose_formatted_text_is_too_large_and_exits_1() {
     assert_eq!(bytes(&dir.path().join("hello.fam")), FORMATTED.as_bytes());
     let again = fam(dir.path(), &["fmt"]);
     let alone = run.stdout.strip_prefix("wrote hello.fam\n\n");
-    assert_eq!((again.code, Some(again.stdout.as_str())), (1, alone));
+    assert_eq!((again.code, again.stderr.as_str()), (1, ""));
+    assert_eq!(Some(again.stdout.as_str()), alone);
 }
 
 #[test]
