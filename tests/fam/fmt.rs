@@ -97,6 +97,22 @@ fn fmt_leaves_a_file_too_large_and_exits_1() {
 }
 
 #[test]
+fn fmt_leaves_a_source_whose_formatted_text_is_too_large_and_exits_1() {
+    let mut big = b"// ".to_vec();
+    big.resize(FILE_LIMIT, b'x');
+    let dir = project(&[("big.fam", &big), ("hello.fam", UNFORMATTED.as_bytes())]);
+    let run = fam(dir.path(), &["fmt"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    insta::assert_snapshot!("fmt_formatted_text_too_large", run.stdout);
+    assert!(bytes(&dir.path().join("big.fam")) == big, "big.fam changed");
+    assert_eq!(bytes(&dir.path().join("hello.fam")), FORMATTED.as_bytes());
+    let again = fam(dir.path(), &["fmt"]);
+    let alone = run.stdout.strip_prefix("wrote hello.fam\n\n");
+    assert_eq!((again.code, again.stderr.as_str()), (1, ""));
+    assert_eq!(Some(again.stdout.as_str()), alone);
+}
+
+#[test]
 fn fmt_with_nothing_written_prints_the_problems_alone() {
     let dir = project(&[("hello.fam", BROKEN.as_bytes())]);
     let run = fam(dir.path(), &["fmt"]);

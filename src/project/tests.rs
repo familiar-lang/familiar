@@ -952,6 +952,33 @@ fn a_file_that_changed_since_it_was_read_isnt_written() {
 }
 
 #[test]
+fn a_text_at_the_limit_is_written_and_one_byte_more_is_a_problem() {
+    let dir = project(&[("x.fam", OLD)]);
+    let file = dir.path().join("x.fam");
+    let source = read_source_at(dir.path(), "x.fam");
+    let at_limit = "é".repeat(FILE_LIMIT / 2);
+    let over = format!("{at_limit}x");
+    let problem = write(dir.path(), &source, &over).unwrap().unwrap();
+    assert_eq!(
+        (problem.code(), problem.path(), problem.position()),
+        (Code::TooLarge, "x.fam", None)
+    );
+    assert_eq!(bytes(&file), OLD);
+    assert!(write(dir.path(), &source, &at_limit).unwrap().is_none());
+    assert!(bytes(&file) == at_limit.as_bytes(), "x.fam isn't the text");
+}
+
+#[test]
+fn a_text_over_the_limit_is_refused_before_the_source_is_opened() {
+    let dir = project(&[("x.fam", OLD)]);
+    let source = read_source_at(dir.path(), "x.fam");
+    std::fs::remove_file(dir.path().join("x.fam")).unwrap();
+    let over = "x".repeat(FILE_LIMIT + 1);
+    let refused = write(dir.path(), &source, &over).unwrap();
+    assert_eq!(refused.map(|problem| problem.code()), Some(Code::TooLarge));
+}
+
+#[test]
 fn reading_stops_one_byte_past_the_limit() {
     let all: Vec<u8> = (0..100).collect();
     for (len, back) in [(9, true), (10, true), (11, false), (100, false)] {

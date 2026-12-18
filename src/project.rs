@@ -14,6 +14,8 @@ const PROJECT_FILE: &str = "fam.project";
 
 const FILE_LIMIT_MIB: u64 = 4;
 
+const FILE_LIMIT: u64 = FILE_LIMIT_MIB * 1024 * 1024;
+
 /// The nearest folder at or above `start`, the folder `fam` runs in, that holds `fam.project`, or `None` up to the root.
 /// Fails when `start` can't be listed. A folder above it that can't be listed holds no `fam.project`.
 pub(crate) fn find(start: &Path) -> Result<Option<PathBuf>, ToolError> {
@@ -189,6 +191,14 @@ fn too_large(path: &str) -> Problem {
     )
 }
 
+fn formatted_too_large(path: &str) -> Problem {
+    Problem::new(
+        Code::TooLarge,
+        Location::file(path),
+        format!("Its formatted text would be over {FILE_LIMIT_MIB} MiB, the most `fam` reads."),
+    )
+}
+
 /// The error is the problem at the first byte that isn't valid UTF-8.
 pub(crate) fn decode<'a>(path: &str, bytes: &'a [u8]) -> Result<&'a str, Problem> {
     std::str::from_utf8(bytes).map_err(|error| {
@@ -297,13 +307,21 @@ fn cant(verb: &str, what: &str) -> ToolError {
     reason = "the one place that reads a file the listing found"
 )]
 fn read_file(path: &Path) -> io::Result<Option<Vec<u8>>> {
-    read_at_most(File::open(path)?, FILE_LIMIT_MIB * 1024 * 1024)
+    read_at_most(File::open(path)?, FILE_LIMIT)
 }
 
 /// A check that refuses the source leaves it as it was.
+/// `Some` is the problem when `text` is over `FILE_LIMIT` bytes.
 /// `source` is one that `read(root)` gave, so its path stays inside the project.
-pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), ToolError> {
+pub(crate) fn write(
+    root: &Path,
+    source: &Source,
+    text: &str,
+) -> Result<Option<Problem>, ToolError> {
     let shown = &source.path;
+    if byte_len(text) > FILE_LIMIT {
+        return Ok(Some(formatted_too_large(shown)));
+    }
     let mut path = root.to_path_buf();
     for name in shown.split('/') {
         path.push(name);
@@ -327,7 +345,7 @@ pub(crate) fn write(root: &Path, source: &Source, text: &str) -> Result<(), Tool
             )),
         });
     }
-    Ok(())
+    Ok(None)
 }
 
 fn cant_write(shown: &str) -> ToolError {
