@@ -27,7 +27,6 @@ Docs name roles, not models, since models change fast. `../.workbench/familiar/m
 4. Open the stage's epic, holding the stage's goal and end program in the glossary's words with the design sections as its source, and one issue per task from `.github/ISSUE_TEMPLATE/work-item.md`. A shape the stage asks for, such as one table of problem codes, goes in the issue as a criterion, so reviewers can see it. Run the guess check of "An issue" on each issue. Then add the issues to the Queue in order.
 5. Build each issue as below. The stage is done when its end program runs as the stage says, and stays in the repo green from then on.
 6. At the stage's close:
-    - Move the `stage` line in `src/problems/examples-owed.txt` to the next stage.
     - Fix or delete stale docs, and cut files over budget.
     - Find the mistakes that happened twice in the stage's accepted review findings, reverts and the maintainer's corrections, which the ledger records as they come. Two count as one mistake when one fix would have stopped both. Also find each rule that changed twice. Fix each at the highest level that works: the design, then a type, then a check, then a test. Prose comes last, with the reason in the ledger. A change to `dev/design.md` is the maintainer's call. A fix too big for the close PR becomes an issue.
     - Recheck each upstream ignore (`dev/testing.md`).
