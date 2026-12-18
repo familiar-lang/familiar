@@ -103,6 +103,33 @@ fn lookup<T: Copy>(
     }))
 }
 
+/// `word` is the option as given, `=` and all. Every option in `table` takes no value.
+/// `command` is the command the options belong to, none for `fam`'s own.
+/// The one place `-h` is read as `--help`.
+fn lookup_option<T: Copy>(
+    word: &str,
+    table: &[Row<T>],
+    command: Option<&str>,
+    advice: &str,
+) -> Result<T, ToolError> {
+    let (name, has_value) = match word.split_once('=') {
+        Some((name, _)) => (name, true),
+        None => (word, false),
+    };
+    let named = match command {
+        Some(command) => format!("option `{name}` for `{command}`"),
+        None => format!("option `{name}`"),
+    };
+    let key = if name == SHORT_HELP { HELP } else { name };
+    let option = lookup(key, table, &format!("unknown {named}"), advice)?;
+    if has_value {
+        return Err(ToolError::new(format!(
+            "{named} takes no value. Pass it with no `=`."
+        )));
+    }
+    Ok(option)
+}
+
 fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, ToolError> {
     let Some((first, rest)) = args.split_first() else {
         return Err(ToolError::new(format!(
@@ -112,10 +139,10 @@ fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
     };
     let word = read_word(first)?;
     if is_option(word) {
-        let option = lookup(
+        let option = lookup_option(
             word,
             &TOOL_OPTIONS,
-            &format!("unknown option `{word}`"),
+            None,
             "Run `fam` with a command, or with an option",
         )?;
         let text = match option {
@@ -144,10 +171,10 @@ fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, T
         if !is_option(word) {
             return Err(takes_no_arguments("check", word, ""));
         }
-        let option = lookup(
+        let option = lookup_option(
             word,
             &CHECK_OPTIONS,
-            &format!("unknown option `{word}` for `check`"),
+            Some("check"),
             "Run `fam check` alone or with an option",
         )?;
         match option {
@@ -174,10 +201,10 @@ fn run_fmt(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, Too
                 ", or `fam check` to see which files it would change",
             ));
         }
-        let FmtOption::Help = lookup(
+        let FmtOption::Help = lookup_option(
             word,
             &FMT_OPTIONS,
-            &format!("unknown option `{word}` for `fmt`"),
+            Some("fmt"),
             "Run `fam check` to see which files `fmt` would change, or `fam fmt` alone or with an option",
         )?;
         print(out, &command_help("fmt", FMT_ABOUT, &FMT_OPTIONS))?;
@@ -290,12 +317,10 @@ pub(crate) fn check(root: &Path) -> Result<Report, ToolError> {
     Ok(Report::new(problems))
 }
 
-/// The one place `-h` is read as `--help`.
 fn read_word(arg: &OsStr) -> Result<&str, ToolError> {
-    let word = arg.to_str().ok_or_else(|| {
+    arg.to_str().ok_or_else(|| {
         ToolError::new("an argument isn't valid Unicode. Pass each argument as Unicode text.")
-    })?;
-    Ok(if word == SHORT_HELP { HELP } else { word })
+    })
 }
 
 fn name_list<T>(table: &[Row<T>]) -> String {

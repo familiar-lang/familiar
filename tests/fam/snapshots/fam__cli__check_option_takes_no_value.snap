@@ -1,0 +1,5 @@
+---
+source: tests/fam/cli.rs
+expression: run.stderr
+---
+fam: option `--json` for `check` takes no value. Pass it with no `=`.

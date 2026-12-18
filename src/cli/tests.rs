@@ -74,7 +74,7 @@ fn nearest_names_a_spelling_only_over_the_cutoff() {
 #[test]
 fn nearest_compares_an_option_after_its_dashes() {
     assert_eq!(nearest("--jo", &["--json"]), Some("--json"));
-    for word in ["--version", "--jsno=something", "-json", "-j", "-", "--"] {
+    for word in ["--version", "-json", "-j", "-", "--"] {
         assert_eq!(nearest(word, &["--json"]), None, "{word}");
     }
 }
