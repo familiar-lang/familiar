@@ -6,7 +6,7 @@ use tempfile::TempDir;
 use super::{
     Source, check_project_file, find, is_source, list, read, read_at_most, refuse_hard_links, write,
 };
-use crate::problems::{Code, Position};
+use crate::problems::{Code, Position, Report};
 use crate::tests::{FILE_LIMIT, bytes, language_line, link_file, link_folder, project};
 
 /// A project, with each file in `files` holding the language line.
@@ -949,6 +949,21 @@ fn a_file_that_changed_since_it_was_read_isnt_written() {
         );
         assert_eq!(bytes(&file), changed);
     }
+}
+
+#[test]
+fn a_text_at_the_limit_is_written_and_one_byte_more_is_a_problem() {
+    let dir = project(&[("x.fam", OLD)]);
+    let file = dir.path().join("x.fam");
+    let source = read_source_at(dir.path(), "x.fam");
+    let at_limit = "x".repeat(FILE_LIMIT);
+    let over = format!("{at_limit}x");
+    let problem = write(dir.path(), &source, &over).unwrap().unwrap();
+    assert_eq!((problem.code(), problem.position()), (Code::TooLarge, None));
+    assert!(Report::new(vec![problem]).text().contains(" x.fam\n"));
+    assert_eq!(bytes(&file), OLD);
+    assert!(write(dir.path(), &source, &at_limit).unwrap().is_none());
+    assert!(bytes(&file) == at_limit.as_bytes(), "x.fam isn't the text");
 }
 
 #[test]

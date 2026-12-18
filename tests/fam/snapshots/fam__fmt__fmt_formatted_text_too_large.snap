@@ -1,0 +1,10 @@
+---
+source: tests/fam/fmt.rs
+expression: run.stdout
+---
+wrote hello.fam
+
+FAM0007  file too large                        big.fam
+         Its formatted text would be over 4 MiB, the most `fam` reads.
+
+1 problem
