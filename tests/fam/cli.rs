@@ -89,7 +89,7 @@ fn an_unknown_option_far_from_every_option_lists_them() {
 }
 
 #[test]
-fn a_short_option_lists_the_options_and_a_word_with_a_value_still_names_json() {
+fn a_short_option_lists_the_options() {
     let dir = project(&[]);
     for option in ["-json", "-j", "-", "--"] {
         let run = fam(dir.path(), &["check", option]);
@@ -106,13 +106,99 @@ fn a_short_option_lists_the_options_and_a_word_with_a_value_still_names_json() {
             run.stderr
         );
     }
+}
+
+#[test]
+fn an_unknown_option_with_a_value_is_named_by_its_name_alone() {
+    let dir = project(&[]);
+    let run = fam(dir.path(), &["check", "--jsno=reports/2026/september.csv"]);
+    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+    assert_eq!(
+        run.stderr,
+        "fam: unknown option `--jsno` for `check`. Did you mean `--json`?\n"
+    );
+    let bare = fam(dir.path(), &["check", "--jsno"]);
+    let secret = fam(dir.path(), &["check", "--jsno=secret"]);
+    assert_eq!((secret.code, secret.stdout.as_str()), (2, ""));
+    assert_eq!(secret.stderr, bare.stderr);
+    for (args, message) in [
+        (
+            vec!["check", "--x=json"],
+            "fam: unknown option `--x` for `check`. Run `fam check` alone or with an option: `--json`, `--help`.\n",
+        ),
+        (
+            vec!["check", "-j=secret"],
+            "fam: unknown option `-j` for `check`. Run `fam check` alone or with an option: `--json`, `--help`.\n",
+        ),
+        (
+            vec!["check", "--=secret"],
+            "fam: unknown option `--` for `check`. Run `fam check` alone or with an option: `--json`, `--help`.\n",
+        ),
+        (
+            vec!["-x=secret"],
+            "fam: unknown option `-x`. Run `fam` with a command, or with an option: `--help`, `--version`.\n",
+        ),
+        (
+            vec!["--versoin=secret"],
+            "fam: unknown option `--versoin`. Did you mean `--version`?\n",
+        ),
+        (
+            vec!["fmt", "--hlep=secret"],
+            "fam: unknown option `--hlep` for `fmt`. Did you mean `--help`?\n",
+        ),
+    ] {
+        let run = fam(dir.path(), &args);
+        assert_eq!(
+            (run.code, run.stdout.as_str(), run.stderr.as_str()),
+            (2, "", message),
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
+fn an_option_that_takes_no_value_given_one_is_a_tool_error() {
+    let dir = project(&[]);
     let run = fam(dir.path(), &["check", "--json=x"]);
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
-    assert!(
-        run.stderr.contains("Did you mean `--json`?"),
-        "{}",
-        run.stderr
-    );
+    insta::assert_snapshot!("check_option_takes_no_value", run.stderr);
+    for (args, message) in [
+        (
+            vec!["check", "--json="],
+            "fam: option `--json` for `check` takes no value. Pass it with no `=`.\n",
+        ),
+        (
+            vec!["check", "--json=a=b"],
+            "fam: option `--json` for `check` takes no value. Pass it with no `=`.\n",
+        ),
+        (
+            vec!["check", "--help=x"],
+            "fam: option `--help` for `check` takes no value. Pass it with no `=`.\n",
+        ),
+        (
+            vec!["check", "-h=x"],
+            "fam: option `-h` for `check` takes no value. Pass it with no `=`.\n",
+        ),
+        (
+            vec!["fmt", "--help=x"],
+            "fam: option `--help` for `fmt` takes no value. Pass it with no `=`.\n",
+        ),
+        (
+            vec!["--help=x"],
+            "fam: option `--help` takes no value. Pass it with no `=`.\n",
+        ),
+        (
+            vec!["--version=x"],
+            "fam: option `--version` takes no value. Pass it with no `=`.\n",
+        ),
+    ] {
+        let run = fam(dir.path(), &args);
+        assert_eq!(
+            (run.code, run.stdout.as_str(), run.stderr.as_str()),
+            (2, "", message),
+            "{args:?}"
+        );
+    }
 }
 
 #[test]
