@@ -402,13 +402,11 @@ fn read_at_most(reader: impl io::Read, limit: u64) -> io::Result<Option<Vec<u8>>
     Ok((reader.limit() > 0).then_some(bytes))
 }
 
-/// Waits until the text is on disk.
 /// The length is set after the text is written, so a reader at the same moment never sees an empty file.
 fn rewrite(file: &mut File, text: &str) -> io::Result<()> {
     file.seek(SeekFrom::Start(0))?;
     file.write_all(text.as_bytes())?;
-    file.set_len(byte_len(text))?;
-    file.sync_all()
+    file.set_len(byte_len(text))
 }
 
 #[expect(
