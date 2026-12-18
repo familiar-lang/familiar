@@ -311,7 +311,7 @@ fn read_file(path: &Path) -> io::Result<Option<Vec<u8>>> {
 }
 
 /// A check that refuses the source leaves it as it was.
-/// `Some` is the problem when `text` is over `FILE_LIMIT_MIB` MiB, and then nothing was written.
+/// `Some` is the problem when `text` is over `FILE_LIMIT` bytes.
 /// `source` is one that `read(root)` gave, so its path stays inside the project.
 pub(crate) fn write(
     root: &Path,
