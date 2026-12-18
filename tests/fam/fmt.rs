@@ -106,6 +106,9 @@ fn fmt_leaves_a_source_whose_formatted_text_is_too_large_and_exits_1() {
     insta::assert_snapshot!("fmt_formatted_text_too_large", run.stdout);
     assert!(bytes(&dir.path().join("big.fam")) == big, "big.fam changed");
     assert_eq!(bytes(&dir.path().join("hello.fam")), FORMATTED.as_bytes());
+    let again = fam(dir.path(), &["fmt"]);
+    let alone = run.stdout.strip_prefix("wrote hello.fam\n\n");
+    assert_eq!((again.code, Some(again.stdout.as_str())), (1, alone));
 }
 
 #[test]
