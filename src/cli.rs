@@ -103,7 +103,7 @@ fn lookup<T: Copy>(
     }))
 }
 
-/// Cuts `word` at its first `=` and looks the name up, so a message never repeats a value.
+/// `word` is the option as given, `=` and all. Every option in `table` takes no value.
 /// `command` is the command the options belong to, none for `fam`'s own.
 /// The one place `-h` is read as `--help`.
 fn lookup_option<T: Copy>(
@@ -112,20 +112,19 @@ fn lookup_option<T: Copy>(
     command: Option<&str>,
     advice: &str,
 ) -> Result<T, ToolError> {
-    let (name, value) = match word.split_once('=') {
-        Some((name, value)) => (name, Some(value)),
-        None => (word, None),
+    let (name, has_value) = match word.split_once('=') {
+        Some((name, _)) => (name, true),
+        None => (word, false),
     };
-    let belongs_to = command.map_or_else(String::new, |command| format!(" for `{command}`"));
-    let option = lookup(
-        if name == SHORT_HELP { HELP } else { name },
-        table,
-        &format!("unknown option `{name}`{belongs_to}"),
-        advice,
-    )?;
-    if value.is_some() {
+    let named = match command {
+        Some(command) => format!("option `{name}` for `{command}`"),
+        None => format!("option `{name}`"),
+    };
+    let key = if name == SHORT_HELP { HELP } else { name };
+    let option = lookup(key, table, &format!("unknown {named}"), advice)?;
+    if has_value {
         return Err(ToolError::new(format!(
-            "option `{name}`{belongs_to} takes no value. Pass it with no `=`."
+            "{named} takes no value. Pass it with no `=`."
         )));
     }
     Ok(option)
