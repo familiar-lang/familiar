@@ -390,7 +390,7 @@ fn changed_since_read(shown: &str) -> ToolError {
     ))
 }
 
-/// Asks without following a link.
+/// Asks without following a link. `path` is in the form `literal` gives.
 #[expect(
     clippy::disallowed_methods,
     reason = "a write asks again about each name on its path, and follows no link"
@@ -399,7 +399,7 @@ fn is_link(path: &Path) -> io::Result<bool> {
     Ok(std::fs::symlink_metadata(path)?.file_type().is_symlink())
 }
 
-/// The file is open for reading and writing, and its bytes are as `read_at_most` gives them. `shown` names it in a tool error.
+/// `path` is in the form `literal` gives. The file is open for reading and writing, and its bytes are as `read_at_most` gives them. `shown` names it in a tool error.
 /// Opening it for writing makes the system say whether it may be written. Anything but a file is refused, since a fifo opened this way would never end a read, and so is a file with another hard link.
 #[expect(
     clippy::disallowed_methods,
