@@ -286,7 +286,7 @@ type Entries = Vec<(OsString, FileType)>;
     reason = "the one place that lists a folder, and it never follows a link"
 )]
 fn list(dir: &Path) -> io::Result<Entries> {
-    std::fs::read_dir(dir)?
+    std::fs::read_dir(literal(dir))?
         .map(|entry| {
             let entry = entry?;
             Ok((entry.file_name(), entry.file_type()?))
@@ -307,7 +307,11 @@ fn cant(verb: &str, what: &str) -> ToolError {
     reason = "the one place that reads a file the listing found"
 )]
 fn read_file(path: &Path) -> io::Result<Option<Vec<u8>>> {
-    read_at_most(File::open(path)?, FILE_LIMIT)
+    read_at_most(File::open(literal(path))?, FILE_LIMIT)
+}
+
+fn literal(path: &Path) -> PathBuf {
+    path.to_path_buf()
 }
 
 /// A check that refuses the source leaves it as it was.
@@ -322,7 +326,7 @@ pub(crate) fn write(
     if byte_len(text) > FILE_LIMIT {
         return Ok(Some(formatted_too_large(shown)));
     }
-    let mut path = root.to_path_buf();
+    let mut path = literal(root);
     for name in shown.split('/') {
         path.push(name);
         if is_link(&path).map_err(|_| cant_write(shown))? {
