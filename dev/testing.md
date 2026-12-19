@@ -6,19 +6,19 @@ What Familiar's own tests must show is set by Verification in `dev/design.md`. T
 
 - Write the failing test and run it. Then write the code that turns it green. The PR body lists each new test with the run that showed it failing.
 - Every test can fail. Know the change to the code that turns it red, and make that change once. Watch for tests that pass whatever the code does: a fake that is asserted on its own answer, a value read back right after it was written, a filter that matches no test.
-- A test is frozen once it has been seen red. Product code never special-cases a test. When code and a frozen test disagree, never edit the test to fit. If the spec has a gap or a conflict, it is the maintainer's call. If the test misread a clear spec, the lead reviewer reads the test and the spec lines cold and rules, and the ledger records the ruling.
+- A test is frozen once it has been seen red. Product code never special-cases a test. When code and a frozen test disagree, never edit the test to fit. If the spec has a gap or a conflict, it is the maintainer's call. If the test misread a clear spec, the lead reviewer reads the test and the spec lines cold and rules, and the ledger records the ruling. A frozen test may still be respelled, with a new name, a shared helper or constant, or an added assertion, when no rule it holds changes and a reviewer says yes. The PR names each one.
 - A refactor passes its tests unchanged.
 
 ## Proving a change
 
-- A PR that adds a command or an option, or changes what `fam` writes to a user's files, is also proven by use before the last read. The main session installs `fam` from the branch's head into a temporary folder, with `cargo install --locked --path . --root <folder>`, and runs the command as a user would on a project the issue's criteria describe. A command that writes files runs on a copy in a temporary folder. Run it again when a later commit changes what it showed.
+- A PR that adds a command or an option, or changes what `fam` writes to a user's files, is also proven by use before the last read. The main session installs `fam` from the branch's head into a temporary folder, with `cargo install --locked --path . --root <folder>`, and runs the command as a user would on a project the issue's criteria describe. A command that writes files runs on a copy in a temporary folder. Run it again when a later commit changes what it showed. When it compares `main` with the branch, build each with its own `CARGO_TARGET_DIR`, and check that the two binaries differ.
 - The PR body says in a line or two what was run and what it showed. The full output, and the diff of any file written, goes in a PR comment, with local paths cut. Any other PR says "Covered by `tests/fam/`." when a user can see the change, such as a change to what a command prints, and "No user-visible change." when not.
 
 ## Where a test goes
 
 Test each rule once, at the lowest level that can see it break.
 
-- Unit tests sit in `src/<module>/tests.rs`, declared `#[cfg(test)] mod tests;` in the module, never inline, so coverage counts product code only. Their shared builders sit in `src/tests.rs`, declared the same way in `src/lib.rs`.
+- Unit tests sit in `src/<module>/tests.rs`, declared `#[cfg(test)] mod tests;` in the module, never inline, so coverage leaves them out. Test-only code in a product file, such as `src/fmt/properties.rs`, still counts. Their shared builders sit in `src/tests.rs`, declared the same way in `src/lib.rs`.
 - Tests that run `fam` as a user does, a command on a project with its output and exit code, form one test crate, `tests/fam/`: `main.rs`, the runner and builders in `common.rs`, and a file per area: `cli.rs` for commands and arguments, `check.rs` for the problems `fam check` reports, `fmt.rs` for the files `fam fmt` writes and what it prints about them, and `attacks.rs` for the hostile-repository suite. They hold the stages' end programs, which stay green in every later stage. When a later rule changes what an end program prints, the commit that adds the rule changes what the test expects, and its body says why.
 - Each problem code has an example that triggers only it, and a corrected example that triggers nothing. Each is a Rust function in `src/problems/tests/examples.rs` that builds a project in a temporary folder, so bad bytes and links are made at run time. Two exhaustive `match`es on the code pick them. The tests run the check on each and compare its codes exactly.
 - An example whose form doesn't exist yet is a `None` arm in its `match`, until the stage that brings the form writes it.
@@ -75,7 +75,7 @@ What `fam` prints for people and as `--json` is pinned by golden files, so a cha
 
 ## Checks
 
-- `bash scripts/gate.sh` runs format, lint, tests and the text checks, and fails when no test ran.
+- `bash scripts/gate.sh` runs format, lint on the code for both systems, tests and the text checks, and fails when no test ran.
 - Some tests make a file link, take away read or write access to a file or a folder, or give a file another group. On Windows a file link needs Developer Mode or an elevated shell. Without either, on a run where `CI` isn't set, a test that needs a file link prints why and skips its link cases, as Cargo's own tests do. `cargo test -- --show-output` shows the lines. CI sets `CI`, so there every link test runs. On Linux the tests that take away access or give another group need a user that isn't root and is in a second group, such as with `--group-add` in Docker. Tests that give a file an access list need a temporary folder on a file system that keeps them, such as ext4. Any other test that needs one of these fails without it, and says why.
 - CI runs the gate on both platforms, plus the dependency audit, the coverage floor, a short run of each fuzz target and the hostile-repository suite in its jail, in the `attacks` job.
 - Long runs, such as fuzz campaigns, run on demand.

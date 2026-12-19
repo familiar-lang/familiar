@@ -43,9 +43,9 @@ Docs name roles, not models, since models change fast. `../.workbench/familiar/m
 ## An issue
 
 - One branch and one PR per issue, named `<issue>-<slug>`, as in `12-check-reads-a-project`. Open the PR as a draft.
-- Before the code, the guess check: a fresh reviewer reads only the issue, against the current tree, and lists what it would have to guess, with no verdict. The main session rules on each guess in the ledger and updates the issue. A guess that needs a product or spec call parks the issue for the maintainer. A PR with no issue has no guess check.
+- Before the code, the guess check: a fresh reviewer reads only the issue, against the current tree, and lists what it would have to guess, with no verdict. The main session rules on each guess in the ledger and updates the issue. A guess that needs a product or spec call parks the issue for the maintainer. The guess check also runs each of the issue's examples and planned tests against `main`, where each must fail, and searches the tracked files and open issues for the words of the behavior that changes, so the issue names each place to update. A PR with no issue has no guess check.
 - The writer writes the code, test first (`dev/testing.md`).
-- When the gate is green on a change to product code, test code or a script, run a simplify pass on the diff. Four fresh reviewers read it, one angle each: reuse, simplification, efficiency, and whether each piece sits in the right place. They change nothing and give no verdict. The main session takes what makes the code plainer and makes those changes itself, never to a test seen red (`dev/testing.md`), and runs the gate again. The ledger says what it left and why.
+- When the gate is green on a change to product code, test code or a script, run a simplify pass on the diff. Four fresh reviewers read it, one angle each: reuse, simplification, efficiency, and whether each piece sits in the right place. They change nothing and give no verdict. The main session takes what makes the code plainer and makes those changes itself, and runs the gate again. A change to a test seen red goes to round 1 as a proposal instead (`dev/testing.md`). A change that only edits comments, renames or deletes gets no simplify pass. The ledger says what it left and why.
 - Then the reviews, below. Mark the PR ready only when it would ship.
 
 ## Reviews
@@ -57,7 +57,7 @@ A PR and a stage's task plan are reviewed in the same two steps:
 
 A PR that changes only a check that the gate or CI runs, and the docs that describe it, gets one early round, read by both the fresh and the cross-provider reviewer, and no last read. A PR that only updates dependency versions gets no review: see "Commits and PRs". Every other PR gets both steps, and so does any PR that changes product code, test code, the spec or this page. For a change to the spec, the lead reviewer also does the security read of `dev/security-read.md`.
 
-Keep each prompt in `stages/<stage>/reviews/`. Give reviewers the spec sections. For a PR, add the issue and the diff. For a plan, add the stage's section and rows. Never give them the author's reasoning. For the last read, and for the cross-provider reviewer in the second round, leave out the earlier reviews too. A PR outside a stage's issues counts as part of the stage being built.
+Keep each prompt in `stages/<stage>/reviews/`. Give reviewers the spec sections. For a PR, add the issue and the diff. For a plan, add the stage's section and rows. Never give them the author's reasoning. For the last read, and for the cross-provider reviewer in the second round, leave out the earlier reviews too. The squash takes the PR's title and body, so no review reads the branch's commit messages. A PR outside a stage's issues counts as part of the stage being built.
 
 A PR's prompt also lists what in the range bears on a check. Each reviewer says whether each is justified, and looks in the diff for any the list missed.
 
@@ -80,7 +80,7 @@ The main session adjudicates a round's reviews together and checks every cited l
 
 A finding that asks for code or a test for a case names how a real user reaches that case, when that isn't plain. A main session that sees such a path itself may rule on it with that path. With no such path the finding needs no run and is REJECT, with that reason, even when a run shows the behavior. It doesn't widen the issue, and it becomes no DEBT and no follow-up issue. When the spec promises the case anyway, the ruling is OWNER, so the maintainer can make it a known limit. None of this covers a finding that input makes `fam` panic.
 
-The writer, the fresh reviewer and the main session may all be one model. So on an important or critical finding, or any finding on a change the main session made, a REJECT, a DEBT, or an ACCEPT-MOD that drops part of it isn't final. The lead reviewer gets the finding as its reviewer wrote it, with the ruling and the reason, and rules on it. When the work has a last read, it rules right after that read. A finding it upholds is fixed like any other.
+The writer, the fresh reviewer and the main session may all be one model. So on an important or critical finding, any finding on a change the main session made, or a point an earlier reader raised and saw set aside, a REJECT, a DEBT, or an ACCEPT-MOD that drops part of it isn't final. The lead reviewer gets the finding as its reviewer wrote it, with the ruling and the reason, and rules on it. When the work has a last read, it rules right after that read. A finding it upholds is fixed like any other.
 
 When a ruling changes what an issue asks for, or a name it uses, the main session updates the issue, whoever made the ruling.
 
@@ -112,7 +112,7 @@ Next: task 4 on branch 14-unknown-command-names-nearest.
 - Land with `bash scripts/ship.sh <pr>`, never a raw `gh pr merge`. Its header says what it checks and what it refuses.
 - `main` takes changes only through a PR. Nobody bypasses that, people included.
 - A dependency PR needs no issue. Its body is rewritten from the template.
-- Dependabot opens one PR per ecosystem each month. A session that finds one open reads the release notes and the lock diff, takes its commit onto a branch of its own, and opens a PR with a body from the template. CodeQL skips Dependabot's own PRs, and its text isn't ours to edit. Land the new PR through `ship.sh` once CI passes, and close Dependabot's with a link to it. An update that needs a code change, or brings in a crate that owns a layer, is parked for the maintainer instead.
+- Dependabot opens one PR a month for each entry in `.github/dependabot.yml`: the root crate, the fuzz crate and GitHub Actions. A session that finds one open reads the release notes and the lock diff, takes its commit onto a branch of its own, and opens a PR with a body from the template. Dependabot's text isn't ours to edit. Land the new PR through `ship.sh` once CI passes, and close Dependabot's with a link to it. An update that needs a code change, or brings in a crate that owns a layer, is parked for the maintainer instead.
 - Parallel work goes in a git worktree beside the repo.
 - No version bumps and no tags before the first release, `fam 0.1.0`. A stage's build is a commit.
 
