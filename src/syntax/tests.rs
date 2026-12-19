@@ -76,14 +76,6 @@ fn declaration_start_reads_a_keyword_then_a_name_or_string() {
         ("export private export function f", Start::None),
         ("export private private function f", Start::None),
         ("\u{feff}function f", Start::None),
-    ] {
-        assert_eq!(declaration_start(line), start, "{line:?}");
-    }
-}
-
-#[test]
-fn only_a_space_or_a_tab_spaces_a_declaration_line() {
-    for (line, start) in [
         ("\u{a0}function f", Start::None),
         ("function\u{a0}f", Start::Keyword),
         ("export\u{a0}function f", Start::None),

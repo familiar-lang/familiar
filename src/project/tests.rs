@@ -282,6 +282,8 @@ fn a_name_is_a_source_by_its_exact_extension() {
         ("a.xfam", false),
         ("A.FAM", false),
         ("README.md", false),
+        ("a.famx", false),
+        ("x.fam2", false),
     ] {
         let name = OsStr::new(name);
         assert_eq!(is_source(name), source, "{name:?}");
@@ -289,10 +291,15 @@ fn a_name_is_a_source_by_its_exact_extension() {
 }
 
 #[test]
-fn a_name_with_more_after_fam_is_no_source() {
-    for name in ["a.famx", "x.fam2"] {
-        assert!(!is_source(OsStr::new(name)), "{name:?}");
-    }
+fn the_walk_takes_names_in_byte_order_so_capitals_come_first() {
+    let dir = project(&[("a/x.fam", b"// a\n"), ("B/x.fam", b"// b\n")]);
+    let paths: Vec<_> = read(dir.path())
+        .unwrap()
+        .sources
+        .into_iter()
+        .map(|source| source.path)
+        .collect();
+    assert_eq!(paths, ["B/x.fam", "a/x.fam"]);
 }
 
 #[test]
@@ -601,15 +608,6 @@ fn the_first_tool_error_in_name_order_stops_the_walk() {
         closed_error(&["a"], &[], &["fam.project", "a"]),
         Some(cant("read", "fam.project")),
         "`fam.project` comes before the walk"
-    );
-}
-
-#[cfg(unix)]
-#[test]
-fn names_are_taken_in_byte_order_so_capitals_come_first() {
-    assert_eq!(
-        closed_error(&["a", "B"], &[], &["a", "B"]),
-        Some(cant("list", "B"))
     );
 }
 

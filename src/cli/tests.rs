@@ -116,7 +116,7 @@ fn a_failed_write_exits_2() {
 }
 
 #[test]
-fn help_and_version_exit_2_when_stdout_is_closed() {
+fn help_and_version_exit_2_when_the_write_fails() {
     let dir = project(&[]);
     for args in [
         &["--help"][..],
