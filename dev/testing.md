@@ -19,11 +19,24 @@ What Familiar's own tests must show is set by Verification in `dev/design.md`. T
 Test each rule once, at the lowest level that can see it break.
 
 - Unit tests sit in `src/<module>/tests.rs`, declared `#[cfg(test)] mod tests;` in the module, never inline, so coverage counts product code only. Their shared builders sit in `src/tests.rs`, declared the same way in `src/lib.rs`.
-- Tests that run `fam` as a user does, a command on a project with its output and exit code, form one test crate, `tests/fam/`: `main.rs`, the runner and builders in `common.rs`, and a file per area: `cli.rs` for commands and arguments, `check.rs` for the problems `fam check` reports, `fmt.rs` for the files `fam fmt` writes and what it prints about them. They hold the stages' end programs, which stay green in every later stage. When a later rule changes what an end program prints, the commit that adds the rule changes what the test expects, and its body says why.
+- Tests that run `fam` as a user does, a command on a project with its output and exit code, form one test crate, `tests/fam/`: `main.rs`, the runner and builders in `common.rs`, and a file per area: `cli.rs` for commands and arguments, `check.rs` for the problems `fam check` reports, `fmt.rs` for the files `fam fmt` writes and what it prints about them, and `attacks.rs` for the hostile-repository suite. They hold the stages' end programs, which stay green in every later stage. When a later rule changes what an end program prints, the commit that adds the rule changes what the test expects, and its body says why.
 - Each problem code has an example that triggers only it, and a corrected example that triggers nothing. Each is a Rust function in `src/problems/tests/examples.rs` that builds a project in a temporary folder, so bad bytes and links are made at run time. Two exhaustive `match`es on the code pick them. The tests run the check on each and compare its codes exactly.
 - An example whose form doesn't exist yet is a `None` arm in its `match`, until the stage that brings the form writes it.
 - Fuzz targets live in `fuzz/` and run with cargo-fuzz on a nightly toolchain pinned in the CI workflow as `FUZZ_TOOLCHAIN`. Their entry points are in `src/fuzz.rs`, and each target has the name of the one it calls. CI runs every target `cargo fuzz list` names, so a new target needs no change there. Run one with `cargo +<that toolchain> fuzz run <target>`. `fuzz/` has its own lock file: when the root's dependencies change, refresh it with `cargo update --workspace --manifest-path fuzz/Cargo.toml`. The `deny` job fails while it is stale.
-- The hostile-repository suite isn't built yet. It will run `fam` on hostile projects with the network and the rest of the disk denied by the operating system.
+
+## Hostile projects
+
+`tests/fam/attacks.rs` is the hostile-repository suite of Verification in `dev/design.md`.
+
+- It runs each command in `COMMANDS` on each hostile project, on a new copy of the project each time. After each run it checks that nothing beside the project changed.
+- A test that attacks a numbered guarantee of Security model starts with its number, as in `guarantee_8_links_are_reported_and_never_followed`.
+- On Linux in CI, the `attacks` job runs each `fam` in a jail, through `scripts/jail.sh`. The jail has no network. It holds nothing of the host's files but the project, `fam` and the three files Docker mounts in `/etc`, and only the project can be written. It has 1 GiB of memory, and `fam` is stopped at 10 seconds.
+- A pass in the jail shows that no connection could succeed, not that none was tried. A read or a write outside the project shows up as a tool error, which fails the test.
+- To run it in the jail, on Linux with Docker: `bash scripts/jail.sh --pull`, then `FAM_JAIL=1 cargo test --locked --test fam attacks:: -- --include-ignored`.
+- Without `FAM_JAIL`, as on Windows and in the gate, the same tests run with no jail. A run past 10 seconds is killed, and fails its test.
+- A change that adds a command adds it to `COMMANDS`.
+- A change that reads a new form adds the hostile project that the hostile-repository list in Verification in `dev/design.md` gives for it, if there is one.
+- A command that runs a project's code joins once its runs have budgets. The change that adds the first such command also adds a list of the commands left out, each with its reason.
 
 ## The one format
 
@@ -41,7 +54,7 @@ What `fam` prints for people and as `--json` is pinned by golden files, so a cha
 
 - Goldens are `insta` snapshots in `tests/fam/snapshots/`. A golden is one named snapshot of the stream that carries the output: stdout for a report, stderr for a tool error. Beside it, the test asserts the exit code and that the other stream is empty. The snapshot is the test's only check on its own stream.
 - Update them with `INSTA_UPDATE=always cargo test --locked`, then read each changed `.snap` before commit. CI never writes them.
-- insta turns CR LF into LF, drops leading blank lines and drops all trailing whitespace. So the runner, `fam` in `tests/fam/common.rs`, checks raw stdout and stderr itself, as its doc comment says. A test that needs how a run ended, such as by a signal, has its own runner beside it, and compares the streams exactly.
+- insta turns CR LF into LF, drops leading blank lines and drops all trailing whitespace. So `Run::new` in `tests/fam/common.rs`, which the runner `fam` there and the attack runner call, checks raw stdout and stderr itself, as its doc comment says. A test that needs how a run ended, such as by a signal, has its own runner beside it, and compares the streams exactly.
 - A golden file changes only in the commit that changes the rule behind it, and the commit body says why.
 - Each problem code that `fam` reports has a golden in `tests/fam/check.rs`, which pins its title, its reason and the layout. The JSON form has a golden for a problem with a position, one for a problem about a whole file, one for a format problem, and one for the report `check_reads_a_project_end_to_end` gives. A new code adds no JSON golden unless it brings a field of its own, since both forms render from the same fields.
 - `--json` is rendered from the same fields as the text for people, and has a schema file in the repo: `schemas/check.schema.json` for `check`. `schemars` generates it from the report types, so their doc comments are its descriptions.
@@ -51,6 +64,8 @@ What `fam` prints for people and as `--json` is pinned by golden files, so a cha
 ## Determinism
 
 - Tests never touch the live network or the real clock. The clock and randomness are passed in.
+- A bound that stops a test waiting on a child process or a thread that hangs is the one use of the real clock.
+- The jail's test tries one connection, which the jail refuses.
 - A flaky test is a bug. Quarantine it with an issue. Never rerun until green.
 
 ## Names and data
@@ -62,7 +77,7 @@ What `fam` prints for people and as `--json` is pinned by golden files, so a cha
 
 - `bash scripts/gate.sh` runs format, lint, tests and the text checks, and fails when no test ran.
 - Some tests make a file link, take away read or write access to a file or a folder, or give a file another group. On Windows a file link needs Developer Mode or an elevated shell. Without either, on a run where `CI` isn't set, a test that needs a file link prints why and skips its link cases, as Cargo's own tests do. `cargo test -- --show-output` shows the lines. CI sets `CI`, so there every link test runs. On Linux the tests that take away access or give another group need a user that isn't root and is in a second group, such as with `--group-add` in Docker. Tests that give a file an access list need a temporary folder on a file system that keeps them, such as ext4. Any other test that needs one of these fails without it, and says why.
-- CI runs the gate on both platforms, plus the dependency audit, the coverage floor and a short run of each fuzz target.
+- CI runs the gate on both platforms, plus the dependency audit, the coverage floor, a short run of each fuzz target and the hostile-repository suite in its jail, in the `attacks` job.
 - Long runs, such as fuzz campaigns, run on demand.
 - Tools beyond the Rust toolchain, such as cargo-fuzz, are pinned in the CI workflow. A local run installs the same version with `cargo install --locked --version`.
 - A PR that adds a check shows it failing once: the PR gives the bad change and the failing output. The bad change is a real past mistake when there is one.
