@@ -1,6 +1,8 @@
 use std::path::Path;
 
-use crate::common::{FILE_LIMIT, Run, UNFORMATTED, codes, fam, link_file, link_folder, project};
+use crate::common::{
+    FILE_LIMIT, Run, UNFORMATTED, codes, fam, link_file, link_folder, problems, project,
+};
 
 #[test]
 fn a_bad_project_file_prints_its_problem_and_exits_1() {
@@ -320,21 +322,8 @@ say hello
     let run = fam_in_root_and_notes(root, &["check", "--json"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
     let report: serde_json::Value = serde_json::from_str(&run.stdout).unwrap();
-    let problems: Vec<_> = report["problems"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|problem| {
-            let location = &problem["location"];
-            (
-                problem["code"].as_str().unwrap(),
-                location["path"].as_str().unwrap(),
-                location.get("line").map(|line| line.as_u64().unwrap()),
-            )
-        })
-        .collect();
     assert_eq!(
-        problems,
+        problems(&report),
         [
             ("FAM0001", "bad.fam", Some(1)),
             ("FAM0004", "broken.fam", Some(1)),
