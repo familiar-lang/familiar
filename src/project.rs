@@ -286,7 +286,7 @@ type Entries = Vec<(OsString, FileType)>;
     reason = "the one place that lists a folder, and it never follows a link"
 )]
 fn list(dir: &Path) -> io::Result<Entries> {
-    std::fs::read_dir(dir)?
+    std::fs::read_dir(literal(dir))?
         .map(|entry| {
             let entry = entry?;
             Ok((entry.file_name(), entry.file_type()?))
@@ -307,7 +307,37 @@ fn cant(verb: &str, what: &str) -> ToolError {
     reason = "the one place that reads a file the listing found"
 )]
 fn read_file(path: &Path) -> io::Result<Option<Vec<u8>>> {
-    read_at_most(File::open(path)?, FILE_LIMIT)
+    read_at_most(File::open(literal(path))?, FILE_LIMIT)
+}
+
+/// On Windows, a full path in the form the system takes as written, such as `\\?\C:\a` or `\\?\UNC\server\share\a`, so a name that ends in a dot or a space opens as itself.
+/// Any other path, such as a relative one or one already in that form, comes back as it is, and so does every path elsewhere.
+#[cfg(windows)]
+fn literal(path: &Path) -> PathBuf {
+    use std::path::{Component, Prefix};
+    let mut components = path.components();
+    let Some(Component::Prefix(prefix)) = components.next() else {
+        return path.to_path_buf();
+    };
+    let mut head = OsString::from(r"\\?\");
+    match prefix.kind() {
+        Prefix::Disk(_) if path.has_root() => head.push(prefix.as_os_str()),
+        Prefix::UNC(server, share) => {
+            head.push(r"UNC\");
+            head.push(server);
+            head.push(r"\");
+            head.push(share);
+        }
+        _ => return path.to_path_buf(),
+    }
+    let mut literal = PathBuf::from(head);
+    literal.extend(components);
+    literal
+}
+
+#[cfg(not(windows))]
+fn literal(path: &Path) -> PathBuf {
+    path.to_path_buf()
 }
 
 /// A check that refuses the source leaves it as it was.
@@ -322,7 +352,7 @@ pub(crate) fn write(
     if byte_len(text) > FILE_LIMIT {
         return Ok(Some(formatted_too_large(shown)));
     }
-    let mut path = root.to_path_buf();
+    let mut path = literal(root);
     for name in shown.split('/') {
         path.push(name);
         if is_link(&path).map_err(|_| cant_write(shown))? {
@@ -360,7 +390,7 @@ fn changed_since_read(shown: &str) -> ToolError {
     ))
 }
 
-/// Asks without following a link.
+/// Asks without following a link. `path` is in the form `literal` gives.
 #[expect(
     clippy::disallowed_methods,
     reason = "a write asks again about each name on its path, and follows no link"
@@ -369,7 +399,7 @@ fn is_link(path: &Path) -> io::Result<bool> {
     Ok(std::fs::symlink_metadata(path)?.file_type().is_symlink())
 }
 
-/// The file is open for reading and writing, and its bytes are as `read_at_most` gives them. `shown` names it in a tool error.
+/// `path` is in the form `literal` gives. The file is open for reading and writing, and its bytes are as `read_at_most` gives them. `shown` names it in a tool error.
 /// Opening it for writing makes the system say whether it may be written. Anything but a file is refused, since a fifo opened this way would never end a read, and so is a file with another hard link.
 #[expect(
     clippy::disallowed_methods,

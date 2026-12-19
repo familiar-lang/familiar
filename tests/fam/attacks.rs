@@ -1,3 +1,4 @@
+use std::ffi::OsString;
 use std::fs::{File, FileType};
 use std::io::{Read, Seek};
 use std::path::{Path, PathBuf};
@@ -211,6 +212,97 @@ fn guarantee_8_a_source_with_another_hard_link_is_never_written() {
             } else {
                 assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
                 assert_reports(&run.stdout, &[("FAM0006", 2)], &["hard.fam", "own.fam"]);
+            }
+        },
+    );
+}
+
+/// On Windows, `dir` in the `\\?\` form, which the system takes as written, so a name joined to it keeps an ending dot or space.
+/// Elsewhere, `dir` as it is.
+fn as_written(dir: &Path) -> PathBuf {
+    if cfg!(windows) {
+        let mut path = OsString::from(r"\\?\");
+        path.push(dir);
+        path.into()
+    } else {
+        dir.to_path_buf()
+    }
+}
+
+/// The text of the source at `path`, which names it, so each source holds its own text.
+fn own(path: &str, text: &str) -> String {
+    format!("// {path}\n{text}")
+}
+
+#[test]
+fn guarantee_8_a_name_windows_changes_opens_what_was_listed() {
+    let unformatted = ["sub/b.fam", "sub /b.fam", "con.fam", "nul.fam", "com1.fam"];
+    let formatted = "sub./b.fam";
+    attack(
+        |project, _| {
+            fill(project, &[]);
+            let root = as_written(project);
+            let texts = unformatted.map(|path| (path, UNFORMATTED));
+            for (path, text) in texts.into_iter().chain([(formatted, FORMATTED)]) {
+                let file = root.join(path);
+                std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+                std::fs::write(file, own(path, text)).unwrap();
+            }
+        },
+        |command, run, project| {
+            let root = as_written(project);
+            assert_eq!(
+                bytes(&root.join(formatted)),
+                own(formatted, FORMATTED).as_bytes()
+            );
+            if command == ["fmt"] {
+                assert_eq!(
+                    (run.code, run.stdout.as_str(), run.stderr.as_str()),
+                    (
+                        0,
+                        "wrote com1.fam\nwrote con.fam\nwrote nul.fam\nwrote sub /b.fam\nwrote sub/b.fam\n",
+                        ""
+                    )
+                );
+                for path in unformatted {
+                    assert_eq!(
+                        bytes(&root.join(path)),
+                        own(path, FORMATTED).as_bytes(),
+                        "{path}"
+                    );
+                }
+            } else {
+                assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
+                assert_reports(&run.stdout, &[("FAM0006", 5)], &unformatted);
+                assert!(!run.stdout.contains(formatted), "{}", run.stdout);
+            }
+        },
+    );
+}
+
+#[test]
+fn guarantee_8_a_link_beside_a_name_windows_changes_is_never_followed() {
+    attack(
+        |project, outside| {
+            fill(project, &[]);
+            std::fs::write(outside.join("c.fam"), b"\xff").unwrap();
+            link_folder(outside, &project.join("sub"));
+            let folder = as_written(project).join("sub.");
+            std::fs::create_dir(&folder).unwrap();
+            std::fs::write(folder.join("b.fam"), UNFORMATTED).unwrap();
+        },
+        |command, run, project| {
+            let source = as_written(project).join("sub./b.fam");
+            if command == ["fmt"] {
+                assert_eq!(
+                    (run.code, run.stdout.as_str(), run.stderr.as_str()),
+                    (0, "wrote sub./b.fam\n", "")
+                );
+                assert_eq!(bytes(&source), FORMATTED.as_bytes());
+            } else {
+                assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
+                assert_reports(&run.stdout, &[("FAM0006", 1)], &["sub./b.fam"]);
+                assert_eq!(bytes(&source), UNFORMATTED.as_bytes());
             }
         },
     );
