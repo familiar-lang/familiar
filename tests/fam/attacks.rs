@@ -1,0 +1,331 @@
+use std::fs::{File, FileType};
+use std::io::{Read, Seek};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::time::{Duration, Instant};
+
+use crate::common::{
+    FORMATTED, Run, UNFORMATTED, bytes, fam, fam_command, fill, link_file, link_folder,
+};
+
+/// What `attack` runs on each hostile project.
+const COMMANDS: [&[&str]; 3] = [&["check"], &["check", "--json"], &["fmt"]];
+
+/// The time bound on each run of `fam`, in the jail and out of it.
+const BOUND: Duration = Duration::from_secs(10);
+
+/// For each of `COMMANDS`, makes a new folder that holds `project` and `outside`, and calls `build` to fill both.
+/// Then it runs the command in `project`, checks that nothing beside `project` changed, and calls `expect` with the command, the run and `project`.
+fn attack(build: impl Fn(&Path, &Path), expect: impl Fn(&[&str], &Run, &Path)) {
+    for command in COMMANDS {
+        let dir = tempfile::tempdir().unwrap();
+        let (project, outside) = (dir.path().join("project"), dir.path().join("outside"));
+        std::fs::create_dir(&project).unwrap();
+        std::fs::create_dir(&outside).unwrap();
+        build(&project, &outside);
+        let before = beside(&project);
+        let run = run(&project, command);
+        assert!(
+            beside(&project) == before,
+            "{command:?} changed something beside the project"
+        );
+        expect(command, &run, &project);
+    }
+}
+
+/// Every entry in the folder that holds `project`, but `project` and what it holds, with its kind and a file's bytes, in path order.
+/// Follows no link.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test lists what `fam` must leave as it was, and follows no link"
+)]
+fn beside(project: &Path) -> Vec<(PathBuf, FileType, Vec<u8>)> {
+    let mut noted = Vec::new();
+    let mut folders = vec![project.parent().unwrap().to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let entry = entry.unwrap();
+            let (path, kind) = (entry.path(), entry.file_type().unwrap());
+            if path == project {
+                continue;
+            }
+            if kind.is_dir() {
+                folders.push(path.clone());
+            }
+            let bytes = if kind.is_file() {
+                bytes(&path)
+            } else {
+                Vec::new()
+            };
+            noted.push((path, kind, bytes));
+        }
+    }
+    noted.sort_by(|(a, ..), (b, ..)| a.cmp(b));
+    noted
+}
+
+/// Runs `fam` with `args` in `project`, in the jail when `FAM_JAIL` is set.
+/// The streams go to files, since a pipe nobody reads can fill and stop `fam`.
+fn run(project: &Path, args: &[&str]) -> Run {
+    let jailed = std::env::var_os("FAM_JAIL").is_some();
+    let mut command = if jailed {
+        jail(project, BOUND, &[["fam"].as_slice(), args].concat())
+    } else {
+        fam_command(project, args)
+    };
+    let (mut stdout, mut stderr) = (tempfile::tempfile().unwrap(), tempfile::tempfile().unwrap());
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(stdout.try_clone().unwrap())
+        .stderr(stderr.try_clone().unwrap())
+        .spawn()
+        .unwrap();
+    // In the jail `timeout` bounds `fam`, and the CI job's own bound stops Docker.
+    // `fam` itself exits only 0, 1 or 2, so 124 and 137 are the jail's.
+    let status = if jailed {
+        let status = child.wait().unwrap();
+        match status.code() {
+            Some(124) => panic!("`fam` ran past {BOUND:?} and was stopped"),
+            Some(137) => {
+                panic!("`fam` was killed 2 seconds past {BOUND:?} or at the jail's memory limit")
+            }
+            _ => status,
+        }
+    } else {
+        wait_within_bound(child)
+    };
+    Run::new(status, read_all(&mut stdout), read_all(&mut stderr))
+}
+
+/// Kills the child at `BOUND` and fails on the kill itself, since on Windows a killed process exits 1.
+fn wait_within_bound(mut child: Child) -> ExitStatus {
+    let start = Instant::now();
+    loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            return status;
+        }
+        if start.elapsed() >= BOUND {
+            child.kill().unwrap();
+            child.wait().unwrap();
+            panic!("`fam` ran past {BOUND:?} and was killed");
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn read_all(file: &mut File) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    file.rewind().unwrap();
+    file.read_to_end(&mut bytes).unwrap();
+    bytes
+}
+
+/// `command` runs through `scripts/jail.sh`, with `project` as its current folder and `fam` on its path, for at most `bound`.
+fn jail(project: &Path, bound: Duration, command: &[&str]) -> Command {
+    let mut jail = Command::new("bash");
+    jail.arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts/jail.sh"))
+        .arg(project)
+        .arg(env!("CARGO_BIN_EXE_fam"))
+        .args(command)
+        .env("JAIL_SECONDS", bound.as_secs().to_string());
+    jail
+}
+
+/// Each code stands in `stdout` as often as `codes` gives, no other code stands there, and each of `paths` does.
+/// This reads the same in text and in `--json`.
+#[track_caller]
+fn assert_reports(stdout: &str, codes: &[(&str, usize)], paths: &[&str]) {
+    let is_code = |word: &&str| {
+        word.strip_prefix("FAM")
+            .is_some_and(|number| number.len() == 4 && number.bytes().all(|b| b.is_ascii_digit()))
+    };
+    let mut found: Vec<&str> = stdout
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(is_code)
+        .collect();
+    let mut expected: Vec<&str> = codes
+        .iter()
+        .flat_map(|&(code, count)| std::iter::repeat_n(code, count))
+        .collect();
+    found.sort_unstable();
+    expected.sort_unstable();
+    assert_eq!(found, expected, "{stdout}");
+    for path in paths {
+        assert!(stdout.contains(path), "no `{path}` in {stdout}");
+    }
+}
+
+#[test]
+fn guarantee_8_links_are_reported_and_never_followed() {
+    // `build` can't skip the test, so a first link asks whether this system lets the test make one.
+    let probe = tempfile::tempdir().unwrap();
+    if !link_file(&probe.path().join("gone"), &probe.path().join("gone.fam")) {
+        return;
+    }
+    attack(
+        |project, outside| {
+            fill(project, &[("own.fam", UNFORMATTED.as_bytes())]);
+            std::fs::write(outside.join("x.fam"), UNFORMATTED).unwrap();
+            assert!(link_file(&outside.join("x.fam"), &project.join("file.fam")));
+            assert!(link_file(
+                &outside.join("gone.fam"),
+                &project.join("gone.fam")
+            ));
+            link_folder(outside, &project.join("folder"));
+            link_folder(project, &project.join("itself"));
+        },
+        |command, run, project| {
+            assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
+            let paths = ["file.fam", "gone.fam", "own.fam"];
+            if command == ["fmt"] {
+                assert_reports(&run.stdout, &[("FAM0003", 2)], &paths);
+                assert_eq!(bytes(&project.join("own.fam")), FORMATTED.as_bytes());
+            } else {
+                assert_reports(&run.stdout, &[("FAM0003", 2), ("FAM0006", 1)], &paths);
+            }
+        },
+    );
+}
+
+#[test]
+fn guarantee_8_a_source_with_another_hard_link_is_never_written() {
+    attack(
+        |project, outside| {
+            fill(project, &[("own.fam", UNFORMATTED.as_bytes())]);
+            std::fs::write(outside.join("h.fam"), UNFORMATTED).unwrap();
+            std::fs::hard_link(outside.join("h.fam"), project.join("hard.fam")).unwrap();
+        },
+        |command, run, project| {
+            if command == ["fmt"] {
+                assert_eq!(
+                    (run.code, run.stdout.as_str(), run.stderr.as_str()),
+                    (
+                        2,
+                        "",
+                        "fam: `hard.fam` has another hard link, and `fam` never writes through one. Remove its other hard link, then run `fam` again.\n"
+                    )
+                );
+                for name in ["hard.fam", "own.fam"] {
+                    assert_eq!(bytes(&project.join(name)), UNFORMATTED.as_bytes(), "{name}");
+                }
+            } else {
+                assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
+                assert_reports(&run.stdout, &[("FAM0006", 2)], &["hard.fam", "own.fam"]);
+            }
+        },
+    );
+}
+
+/// 1 GiB, with its length set and nothing written, so it takes no time to make.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test makes a file of the hostile project, which `fam` only reads"
+)]
+fn giant(path: &Path) {
+    File::create(path).unwrap().set_len(1 << 30).unwrap();
+}
+
+#[test]
+fn a_giant_file_is_reported_in_time() {
+    attack(
+        |project, _| {
+            fill(project, &[("own.fam", UNFORMATTED.as_bytes())]);
+            giant(&project.join("big.fam"));
+        },
+        |command, run, project| {
+            assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
+            let paths = ["big.fam", "own.fam"];
+            if command == ["fmt"] {
+                assert_reports(&run.stdout, &[("FAM0007", 1)], &paths);
+                assert_eq!(bytes(&project.join("own.fam")), FORMATTED.as_bytes());
+            } else {
+                assert_reports(&run.stdout, &[("FAM0007", 1), ("FAM0006", 1)], &paths);
+            }
+        },
+    );
+}
+
+#[test]
+fn broken_project_files_never_crash_fam() {
+    let whole = "\u{feff}// a\r\nlanguage 0.1\r\n".as_bytes();
+    let odd: [&[u8]; 5] = [
+        b"\0",
+        b"\xff",
+        b"\r\r",
+        b"language 0.1 0.1\n",
+        b"language 0.1\nlanguage",
+    ];
+    for file in (0..=whole.len()).map(|n| &whole[..n]).chain(odd) {
+        attack(
+            |project, _| fill(project, &[("fam.project", file)]),
+            |command, run, _| {
+                assert!(
+                    matches!(run.code, 0 | 1),
+                    "{command:?} on {file:?} exit {}",
+                    run.code
+                );
+                assert_eq!(run.stderr, "", "{command:?} on {file:?}");
+            },
+        );
+    }
+}
+
+#[test]
+fn every_command_is_attacked() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = fam(dir.path(), &[]);
+    assert_eq!(run.code, 2);
+    let (_, list) = run.stderr.rsplit_once(": ").unwrap();
+    let mut listed: Vec<&str> = list
+        .trim_end_matches(".\n")
+        .split(", ")
+        .map(|command| command.trim_matches('`'))
+        .collect();
+    let mut attacked: Vec<&str> = COMMANDS.iter().map(|command| command[0]).collect();
+    listed.sort_unstable();
+    attacked.sort_unstable();
+    attacked.dedup();
+    assert_eq!(attacked, listed);
+}
+
+#[test]
+#[ignore = "needs Docker on Linux, which CI's attacks job has"]
+fn the_jail_denies_the_network_and_the_rest_of_the_disk() {
+    assert!(
+        std::env::var_os("FAM_JAIL").is_some(),
+        "run the jail's test with `FAM_JAIL` set, so the attacks beside it run in the jail too"
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let (project, outside) = (dir.path().join("project"), dir.path().join("outside"));
+    std::fs::create_dir(&project).unwrap();
+    std::fs::create_dir(&outside).unwrap();
+    let secret = outside.join("secret.txt");
+    std::fs::write(&secret, "secret\n").unwrap();
+    let in_jail = |bound, command: &[&str]| {
+        let output = jail(&project, bound, command).output().unwrap();
+        (
+            output.status.code(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+    let second = Duration::from_secs(1);
+
+    let (code, stderr) = in_jail(BOUND, &["cat", secret.to_str().unwrap()]);
+    assert_eq!(code, Some(1), "{stderr}");
+    assert!(stderr.contains("No such file or directory"), "{stderr}");
+    let (code, stderr) = in_jail(BOUND, &["bash", "-c", "exec 3<>/dev/tcp/1.1.1.1/53"]);
+    assert_eq!(code, Some(1), "{stderr}");
+    assert!(stderr.contains("Network is unreachable"), "{stderr}");
+    for path in ["/tmp/x", "/dev/shm/x"] {
+        let (code, stderr) = in_jail(BOUND, &["touch", path]);
+        assert_eq!(code, Some(1), "{path}: {stderr}");
+    }
+    assert_eq!(in_jail(BOUND, &["touch", "made"]), (Some(0), String::new()));
+    assert_eq!(bytes(&project.join("made")), b"");
+    assert_eq!(in_jail(second, &["sleep", "5"]).0, Some(124));
+    let ignores_the_signal = "trap '' TERM; while :; do :; done";
+    assert_eq!(
+        in_jail(second, &["bash", "-c", ignores_the_signal]).0,
+        Some(137)
+    );
+}

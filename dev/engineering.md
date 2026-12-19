@@ -57,7 +57,7 @@ How Familiar's own code is written. The first code sets the pattern for all code
 
 ## Scope
 
-- Every criterion has a failing test in its own PR, at a level that exists today. Only an extra level, such as the hostile-repository suite or a fuzz target, moves to the issue that builds its harness, with a note there and under "Not verified" in the PR.
+- Every criterion has a failing test in its own PR, at a level that exists today. Only an extra level, such as the ways-in conformance suite, moves to the issue that builds its harness, with a note there and under "Not verified" in the PR.
 - When a decision settles, update every doc it touches in the same PR. Never leave a stale doc beside a new one.
 
 ## Tooling
