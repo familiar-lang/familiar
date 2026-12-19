@@ -81,8 +81,14 @@ fn run(project: &Path, args: &[&str]) -> Run {
         .spawn()
         .unwrap();
     // In the jail `timeout` bounds `fam`, and the CI job's own bound stops Docker.
+    // `fam` itself exits only 0, 1 or 2, so 124 and 137 are the jail's.
     let status = if jailed {
-        child.wait().unwrap()
+        let status = child.wait().unwrap();
+        assert!(
+            !matches!(status.code(), Some(124 | 137)),
+            "`fam` ran past {BOUND:?} and was killed"
+        );
+        status
     } else {
         wait_within_bound(child)
     };
@@ -283,6 +289,10 @@ fn every_command_is_attacked() {
 #[test]
 #[ignore = "needs Docker on Linux, which CI's attacks job has"]
 fn the_jail_denies_the_network_and_the_rest_of_the_disk() {
+    assert!(
+        std::env::var_os("FAM_JAIL").is_some(),
+        "run the jail's test with `FAM_JAIL` set, so the attacks beside it run in the jail too"
+    );
     let dir = tempfile::tempdir().unwrap();
     let (project, outside) = (dir.path().join("project"), dir.path().join("outside"));
     std::fs::create_dir(&project).unwrap();
