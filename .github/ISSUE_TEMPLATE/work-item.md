@@ -32,7 +32,7 @@ Sections of `dev/design.md` with the words that matter quoted, decision records,
 
 ## Beaten path
 
-How two or three established tools that do the same job do it, each with a link to its source line or docs at a fixed version. "none" when no tool does this job.
+How established tools that do the same job do it, as "The smallest thing that works" in `dev/engineering.md` asks, each with a link to its source line or docs at a fixed version. "none" when no tool does this job.
 
 ## Known limits
 
