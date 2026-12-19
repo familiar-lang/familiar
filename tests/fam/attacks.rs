@@ -285,7 +285,7 @@ fn guarantee_8_a_link_beside_a_name_windows_changes_is_never_followed() {
     attack(
         |project, outside| {
             fill(project, &[]);
-            std::fs::write(outside.join("b.fam"), b"\xff").unwrap();
+            std::fs::write(outside.join("c.fam"), b"\xff").unwrap();
             link_folder(outside, &project.join("sub"));
             let folder = as_written(project).join("sub.");
             std::fs::create_dir(&folder).unwrap();
