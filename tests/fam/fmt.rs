@@ -293,7 +293,7 @@ fn fmt_formats_a_project_end_to_end() {
     let report: serde_json::Value = serde_json::from_str(&run.stdout).unwrap();
     assert_eq!(problems(&report), [("FAM0005", "broken.fam", Some(2))]);
 
-    // CR LF kept, so the next `fmt` has a file to write.
+    // The mended source keeps its CR LF, so `fmt` has it to write.
     std::fs::write(root.join("broken.fam"), broken.replace("greet(", "greet()")).unwrap();
     let run = fam(root, &["fmt"]);
     assert_eq!(
