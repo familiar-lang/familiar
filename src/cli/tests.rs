@@ -116,6 +116,31 @@ fn a_failed_write_exits_2() {
 }
 
 #[test]
+fn help_and_version_exit_2_when_stdout_is_closed() {
+    let dir = project(&[]);
+    for args in [
+        &["--help"][..],
+        &["--version"],
+        &["check", "--help"],
+        &["fmt", "--help"],
+    ] {
+        let args: Vec<OsString> = args.iter().map(OsString::from).collect();
+        let mut err = Vec::new();
+        assert_eq!(
+            (
+                run(&args, dir.path(), &mut Closed, &mut err),
+                String::from_utf8(err).unwrap().as_str()
+            ),
+            (
+                2,
+                "fam: can't write to stdout. Check that it is open, then run `fam` again.\n"
+            ),
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
 fn a_failed_flush_exits_2() {
     let dir = project(&[]);
     let mut err = Vec::new();

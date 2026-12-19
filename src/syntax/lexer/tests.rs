@@ -35,7 +35,7 @@ fn lexing_keeps_every_character() {
 }
 
 #[test]
-fn foreign_tokens_stay_whole() {
+fn habit_tokens_stay_whole() {
     assert_lexes(";", &[(Semicolon, ";")]);
     assert_lexes("'a b'", &[(SingleQuoted, "'a b'")]);
     assert_lexes("'open", &[(SingleQuoted, "'open")]);

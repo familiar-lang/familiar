@@ -35,6 +35,17 @@ fn make_read_only(path: &Path) {
 }
 
 #[test]
+fn fmt_writes_a_source_that_starts_with_a_byte_order_mark() {
+    let dir = project(&[("a.fam", format!("\u{feff}{UNFORMATTED}").as_bytes())]);
+    let run = fam(dir.path(), &["fmt"]);
+    assert_eq!(
+        (run.code, run.stdout.as_str(), run.stderr.as_str()),
+        (0, "wrote a.fam\n", "")
+    );
+    assert!(bytes(&dir.path().join("a.fam")).ends_with(FORMATTED.as_bytes()));
+}
+
+#[test]
 fn fmt_writes_every_source_and_names_each() {
     let dir = project(&[
         ("b.fam", UNFORMATTED.as_bytes()),
