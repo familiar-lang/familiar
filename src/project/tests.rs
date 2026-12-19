@@ -569,25 +569,24 @@ fn a_fifo_named_fam_is_skipped_and_never_opened() {
     assert_eq!(walked(dir.path()), ["FAM0001 bad.fam"]);
 }
 
-/// `dir` in the `\\?\` form, which Windows takes as written, so a name joined to it may end in a dot or a space.
+/// A handle that shares nothing stands for a file the system won't open, such as a socket file.
 #[cfg(windows)]
-fn as_written(dir: &Path) -> std::path::PathBuf {
-    let mut path = std::ffi::OsString::from(r"\\?\");
-    path.push(dir);
-    path.into()
-}
-
-/// A project, with each file written through `as_written`.
-#[cfg(windows)]
-fn project_as_written(files: &[(&str, &[u8])]) -> TempDir {
-    let dir = project(&[]);
-    let root = as_written(dir.path());
-    for (path, bytes) in files {
-        let path = root.join(path);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, bytes).unwrap();
-    }
-    dir
+#[test]
+fn a_source_the_system_wont_open_is_a_tool_error() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let dir = project(&[("a.fam", OLD)]);
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test holds the source open so that nothing else can open it"
+    )]
+    let held = std::fs::File::options()
+        .read(true)
+        .share_mode(0)
+        .open(dir.path().join("a.fam"))
+        .unwrap();
+    let error = read_error(dir.path());
+    drop(held);
+    assert_eq!(error, Some(cant("read", "a.fam")));
 }
 
 #[cfg(windows)]
@@ -604,6 +603,26 @@ fn a_drive_path_and_a_share_become_literal() {
             "{path}"
         );
     }
+}
+
+/// `dir` in the `\\?\` form, which Windows takes as written, so a name joined to it may end in a dot or a space.
+#[cfg(windows)]
+fn as_written(dir: &Path) -> std::path::PathBuf {
+    let mut path = std::ffi::OsString::from(r"\\?\");
+    path.push(dir);
+    path.into()
+}
+
+#[cfg(windows)]
+fn project_as_written(files: &[(&str, &[u8])]) -> TempDir {
+    let dir = project(&[]);
+    let root = as_written(dir.path());
+    for (path, bytes) in files {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, bytes).unwrap();
+    }
+    dir
 }
 
 #[cfg(windows)]
@@ -632,26 +651,6 @@ fn a_device_name_with_an_extension_is_a_plain_file() {
         walked(dir.path()),
         ["FAM0001 com1.fam", "FAM0001 con.fam", "FAM0001 nul.fam"]
     );
-}
-
-/// A handle that shares nothing stands for a file the system won't open, such as a socket file.
-#[cfg(windows)]
-#[test]
-fn a_source_the_system_wont_open_is_a_tool_error() {
-    use std::os::windows::fs::OpenOptionsExt;
-    let dir = project(&[("a.fam", OLD)]);
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test holds the source open so that nothing else can open it"
-    )]
-    let held = std::fs::File::options()
-        .read(true)
-        .share_mode(0)
-        .open(dir.path().join("a.fam"))
-        .unwrap();
-    let error = read_error(dir.path());
-    drop(held);
-    assert_eq!(error, Some(cant("read", "a.fam")));
 }
 
 const OLD: &[u8] = b"// old\n";

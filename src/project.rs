@@ -319,18 +319,18 @@ fn literal(path: &Path) -> PathBuf {
     let Some(Component::Prefix(prefix)) = components.next() else {
         return path.to_path_buf();
     };
-    let mut literal = OsString::from(r"\\?\");
+    let mut head = OsString::from(r"\\?\");
     match prefix.kind() {
-        Prefix::Disk(_) if path.has_root() => literal.push(prefix.as_os_str()),
+        Prefix::Disk(_) if path.has_root() => head.push(prefix.as_os_str()),
         Prefix::UNC(server, share) => {
-            literal.push(r"UNC\");
-            literal.push(server);
-            literal.push(r"\");
-            literal.push(share);
+            head.push(r"UNC\");
+            head.push(server);
+            head.push(r"\");
+            head.push(share);
         }
         _ => return path.to_path_buf(),
     }
-    let mut literal = PathBuf::from(literal);
+    let mut literal = PathBuf::from(head);
     literal.extend(components);
     literal
 }
