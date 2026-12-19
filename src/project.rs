@@ -310,6 +310,32 @@ fn read_file(path: &Path) -> io::Result<Option<Vec<u8>>> {
     read_at_most(File::open(literal(path))?, FILE_LIMIT)
 }
 
+/// On Windows, a full path in the form the system takes as written, such as `\\?\C:\a` or `\\?\UNC\server\share\a`, so a name that ends in a dot or a space opens as itself.
+/// Any other path, such as a relative one or one already in that form, comes back as it is, and so does every path elsewhere.
+#[cfg(windows)]
+fn literal(path: &Path) -> PathBuf {
+    use std::path::{Component, Prefix};
+    let mut components = path.components();
+    let Some(Component::Prefix(prefix)) = components.next() else {
+        return path.to_path_buf();
+    };
+    let mut literal = OsString::from(r"\\?\");
+    match prefix.kind() {
+        Prefix::Disk(_) if path.has_root() => literal.push(prefix.as_os_str()),
+        Prefix::UNC(server, share) => {
+            literal.push(r"UNC\");
+            literal.push(server);
+            literal.push(r"\");
+            literal.push(share);
+        }
+        _ => return path.to_path_buf(),
+    }
+    let mut literal = PathBuf::from(literal);
+    literal.extend(components);
+    literal
+}
+
+#[cfg(not(windows))]
 fn literal(path: &Path) -> PathBuf {
     path.to_path_buf()
 }
