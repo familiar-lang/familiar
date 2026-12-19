@@ -3,9 +3,11 @@
 #
 # Marks the PR ready, waits for every check on its head commit, and squash
 # merges with that commit pinned. A pass ends with the PR merged. A failure
-# names the reason and leaves the PR open: an em dash in the title or body,
-# no checks on the head commit, or a check that did not pass. A skipped,
-# pending or cancelled check counts as not passed.
+# names the reason and leaves the PR open: an em dash in the title or body, a
+# body that still holds a template placeholder, a review row with no verdict, a
+# gate line that doesn't name the head commit, no checks on the head commit, or
+# a check that did not pass. A skipped, pending or cancelled check counts as not
+# passed.
 # Never land a PR before the reviews dev/workflow.md asks for, and never merge
 # with a raw gh pr merge.
 set -euo pipefail
@@ -18,6 +20,19 @@ text=$(gh pr view "$pr" --json title,body --jq '.title + "\n" + .body')
 em_dash=$'\xe2\x80\x94'
 if grep -qF "$em_dash" <<<"$text"; then
     fail "the title or body has an em dash. Use a comma, period or hyphen."
+fi
+for placeholder in '<model>' 'abc123..def456' 'Closes #N'; do
+    if grep -qF -- "$placeholder" <<<"$text"; then
+        fail "the body still holds the template's \`$placeholder\`. Fill it in."
+    fi
+done
+rows=$(grep -E '^\| (Fresh|Cross-provider|Lead):' <<<"$text") || true
+if [[ -n "$rows" ]] && grep -qvE '\| (APPROVE|CHANGES REQUIRED)[^|]*\|[[:space:]]*$' <<<"$rows"; then
+    fail "a row of the reviews table has no verdict. Give each reviewer's last one."
+fi
+gate=$(sed -n 's/^Gate green at \([0-9a-f]\{7,40\}\).*/\1/p' <<<"$text")
+if [[ -z "$gate" || "$head" != "$gate"* ]]; then
+    fail "the body's gate line doesn't name the head commit, $head. Run the gate there and update the line."
 fi
 
 gh pr ready "$pr"
