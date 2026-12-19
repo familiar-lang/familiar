@@ -49,6 +49,23 @@ pub(crate) fn codes(stdout: &str) -> Vec<&str> {
         .collect()
 }
 
+/// Each problem's code, path and line in a `--json` report, in the report's order.
+pub(crate) fn problems(report: &serde_json::Value) -> Vec<(&str, &str, Option<u64>)> {
+    report["problems"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|problem| {
+            let location = &problem["location"];
+            (
+                problem["code"].as_str().unwrap(),
+                location["path"].as_str().unwrap(),
+                location.get("line").map(|line| line.as_u64().unwrap()),
+            )
+        })
+        .collect()
+}
+
 /// A new folder, filled as `fill` says.
 pub(crate) fn project(files: &[(&str, &[u8])]) -> TempDir {
     let dir = tempfile::tempdir().unwrap();
@@ -127,21 +144,4 @@ pub(crate) fn link_folder(target: &Path, link: &Path) {
         .output()
         .unwrap();
     assert!(output.status.success(), "mklink /J failed: {output:?}");
-}
-
-/// Each problem's code, path and line in a `--json` report, in the report's order.
-pub(crate) fn problems(report: &serde_json::Value) -> Vec<(&str, &str, Option<u64>)> {
-    report["problems"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|problem| {
-            let location = &problem["location"];
-            (
-                problem["code"].as_str().unwrap(),
-                location["path"].as_str().unwrap(),
-                location.get("line").map(|line| line.as_u64().unwrap()),
-            )
-        })
-        .collect()
 }

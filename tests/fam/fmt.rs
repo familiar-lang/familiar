@@ -259,7 +259,6 @@ fn a_short_source_fmt_grows_past_the_limit_keeps_its_old_text() {
     assert_eq!(bytes(&dir.path().join("x.fam")), old.as_bytes());
 }
 
-/// Stage 1.02's end program: `fam check` finds a source, `fam fmt` fixes it, and a broken source and a linked one stay as they were.
 #[test]
 fn fmt_formats_a_project_end_to_end() {
     let hello = "// Says hello.\r\nfunction hello() -> String {\r\n  return \"Hello, world\"\r\n}";
@@ -294,7 +293,7 @@ fn fmt_formats_a_project_end_to_end() {
     let report: serde_json::Value = serde_json::from_str(&run.stdout).unwrap();
     assert_eq!(problems(&report), [("FAM0005", "broken.fam", Some(2))]);
 
-    // Mended with CR LF kept, so the first `fmt` has a file to write.
+    // CR LF kept, so the next `fmt` has a file to write.
     std::fs::write(root.join("broken.fam"), broken.replace("greet(", "greet()")).unwrap();
     let run = fam(root, &["fmt"]);
     assert_eq!(
