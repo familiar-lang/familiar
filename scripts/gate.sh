@@ -3,11 +3,11 @@
 #
 # Runs, in order: the format check of the package and of the fuzz crate,
 # clippy with warnings as errors, clippy again on the library built with
-# `--cfg fuzzing`, the tests, a search for the em dash and for markers of
-# unfinished work in every file git tracks or doesn't ignore, and the length
-# limits on AGENTS.md and CLAUDE.md. A pass prints "gate: green, <n> tests".
-# A failure prints "gate: <check>" and exits 1, and so does a test run where no
-# test passed.
+# `--cfg fuzzing`, clippy for the other system's target, the tests, a search
+# for the em dash and for markers of unfinished work in every file git tracks
+# or doesn't ignore, and the length limits on AGENTS.md and CLAUDE.md. A pass
+# prints "gate: green, <n> tests". A failure prints "gate: <check>" and exits 1,
+# and so does a test run where no test passed.
 # Never skip or weaken a check to get green, and never report green from a run
 # you didn't see.
 set -euo pipefail
@@ -21,6 +21,13 @@ cargo fmt --manifest-path fuzz/Cargo.toml --check || fail "format"
 cargo clippy --locked --all-targets -- -D warnings || fail "clippy"
 # Flags after `--` reach only `fam`, so the dependencies aren't rebuilt for `cfg(fuzzing)`.
 cargo clippy --locked --lib -- --cfg fuzzing -D warnings || fail "clippy"
+# A build for this system never compiles the code for the other one.
+case "$(rustc -vV | sed -n 's/^host: //p')" in
+    x86_64-pc-windows-msvc) other=x86_64-unknown-linux-gnu ;;
+    x86_64-unknown-linux-gnu) other=x86_64-pc-windows-msvc ;;
+    *) fail "no other system to check from this host" ;;
+esac
+cargo clippy --locked --all-targets --target "$other" -- -D warnings || fail "clippy for $other"
 
 # The copy for the count goes to a file. tee /dev/stderr would reopen stderr and truncate it when it is a file.
 log=$(mktemp)
