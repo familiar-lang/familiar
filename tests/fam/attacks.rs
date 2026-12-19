@@ -4,7 +4,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
-use crate::common::{FORMATTED, Run, UNFORMATTED, bytes, fam, fill, link_file, link_folder};
+use crate::common::{
+    FORMATTED, Run, UNFORMATTED, bytes, fam, fam_command, fill, link_file, link_folder,
+};
 
 /// What `attack` runs on each hostile project.
 const COMMANDS: [&[&str]; 3] = [&["check"], &["check", "--json"], &["fmt"]];
@@ -69,9 +71,7 @@ fn run(project: &Path, args: &[&str]) -> Run {
     let mut command = if jailed {
         jail(project, BOUND, &[["fam"].as_slice(), args].concat())
     } else {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_fam"));
-        command.args(args).current_dir(project);
-        command
+        fam_command(project, args)
     };
     let (mut stdout, mut stderr) = (tempfile::tempfile().unwrap(), tempfile::tempfile().unwrap());
     let mut child = command

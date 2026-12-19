@@ -6,10 +6,11 @@
 #
 # The first form downloads the jail's image. The second runs <command...> in a
 # container with no network, with <fam> on its path as `fam` and <project> as
-# its current folder and the one place it can write, for at most JAIL_SECONDS
-# seconds. It exits with the command's code: 124 when the command ran past the
-# bound, and 137 when it was killed 2 seconds after that. It fails when
-# JAIL_SECONDS isn't set, and exits 125 when Docker can't start the container.
+# its current folder and the one place on a disk it can write, for at most
+# JAIL_SECONDS seconds. It exits with the command's code: 124 when the command
+# ran past the bound, and 137 when it was killed 2 seconds after that. It fails
+# when JAIL_SECONDS isn't set, and exits 125 when Docker can't start the
+# container.
 # Never mount more, drop a flag or add a capability to make a test pass.
 set -euo pipefail
 

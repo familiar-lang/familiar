@@ -30,10 +30,10 @@ Test each rule once, at the lowest level that can see it break.
 
 - It runs each command in `COMMANDS` on each hostile project, on a new copy of the project each time. After each run it checks that nothing beside the project changed.
 - A test that attacks a numbered guarantee of Security model starts with its number, as in `guarantee_8_links_are_reported_and_never_followed`.
-- On Linux in CI, the `attacks` job runs each `fam` in a jail, through `scripts/jail.sh`. The jail has no network. It holds nothing of the host's files but the project, `fam` and the three files Docker mounts in `/etc`, and only the project can be written. It has 1 GiB of memory, and `fam` is stopped at 10 seconds.
+- On Linux in CI, the `attacks` job runs each `fam` in a jail, through `scripts/jail.sh`. The jail has no network. It holds nothing of the host's files but the project, `fam` and the three files Docker mounts in `/etc`, and nothing on a disk but the project can be written. It has 1 GiB of memory, and `fam` is stopped at 10 seconds.
 - A pass in the jail shows that no connection could succeed, not that none was tried. A read or a write outside the project shows up as a tool error, which fails the test.
 - To run it in the jail, on Linux with Docker: `bash scripts/jail.sh --pull`, then `FAM_JAIL=1 cargo test --locked --test fam attacks:: -- --include-ignored`.
-- Without `FAM_JAIL`, as on Windows and in the gate, the same tests run with no jail. A run past 10 seconds is killed, and fails its test.
+- Without `FAM_JAIL`, as on Windows and in the gate, the same attacks run with no jail. A run past 10 seconds is killed, and fails its test.
 - A change that adds a command adds it to `COMMANDS`.
 - A change that reads a new form adds the hostile project that the hostile-repository list in Verification in `dev/design.md` gives for it, if there is one.
 - A command that runs a project's code joins once its runs have budgets. The change that adds the first such command also adds a list of the commands left out, each with its reason.
@@ -54,7 +54,7 @@ What `fam` prints for people and as `--json` is pinned by golden files, so a cha
 
 - Goldens are `insta` snapshots in `tests/fam/snapshots/`. A golden is one named snapshot of the stream that carries the output: stdout for a report, stderr for a tool error. Beside it, the test asserts the exit code and that the other stream is empty. The snapshot is the test's only check on its own stream.
 - Update them with `INSTA_UPDATE=always cargo test --locked`, then read each changed `.snap` before commit. CI never writes them.
-- insta turns CR LF into LF, drops leading blank lines and drops all trailing whitespace. So `Run::new` in `tests/fam/common.rs`, which the runner `fam` there and the attack runner call, checks raw stdout and stderr itself, as its doc comment says. A test that needs how a run ended, such as by a signal, has its own runner beside it, and compares the streams exactly.
+- insta turns CR LF into LF, drops leading blank lines and drops all trailing whitespace. So `Run::new` in `tests/fam/common.rs` checks raw stdout and stderr itself, as its doc comment says. A test that needs how a run ended, such as by a signal, has its own runner beside it, and compares the streams exactly.
 - A golden file changes only in the commit that changes the rule behind it, and the commit body says why.
 - Each problem code that `fam` reports has a golden in `tests/fam/check.rs`, which pins its title, its reason and the layout. The JSON form has a golden for a problem with a position, one for a problem about a whole file, one for a format problem, and one for the report `check_reads_a_project_end_to_end` gives. A new code adds no JSON golden unless it brings a field of its own, since both forms render from the same fields.
 - `--json` is rendered from the same fields as the text for people, and has a schema file in the repo: `schemas/check.schema.json` for `check`. `schemars` generates it from the report types, so their doc comments are its descriptions.
