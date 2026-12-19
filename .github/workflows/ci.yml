@@ -62,7 +62,7 @@ jobs:
           key: attacks-${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - run: bash scripts/jail.sh --pull
       - run: |
-          FAM_JAIL=1 cargo test --locked --test fam attack:: -- --include-ignored | tee attacks.log
+          FAM_JAIL=1 cargo test --locked --test fam attacks:: -- --include-ignored | tee attacks.log
           passed=$(awk '/^test result:/ { n += $4 } END { print n + 0 }' attacks.log)
           [ "$passed" -gt 0 ]
 
