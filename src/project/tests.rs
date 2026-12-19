@@ -65,6 +65,12 @@ fn fam_project_matches_its_name_exactly() {
 }
 
 #[test]
+fn a_name_that_starts_with_fam_project_makes_no_nested_project() {
+    let dir = project(&[("a/fam.project.bak", b""), ("a/bad.fam", b"\xff")]);
+    assert_eq!(walked(dir.path()), ["FAM0001 a/bad.fam"]);
+}
+
+#[test]
 fn a_dangling_link_named_fam_project_makes_a_project() {
     let dir = layout(&["a"], &["fam.project"]);
     let a = dir.path().join("a");
@@ -276,10 +282,36 @@ fn a_name_is_a_source_by_its_exact_extension() {
         ("a.xfam", false),
         ("A.FAM", false),
         ("README.md", false),
+        ("a.famx", false),
+        ("x.fam2", false),
     ] {
         let name = OsStr::new(name);
         assert_eq!(is_source(name), source, "{name:?}");
     }
+}
+
+#[test]
+fn the_walk_takes_names_in_byte_order_so_capitals_come_first() {
+    let dir = project(&[("a/x.fam", b"// a\n"), ("B/x.fam", b"// b\n")]);
+    let paths: Vec<_> = read(dir.path())
+        .unwrap()
+        .sources
+        .into_iter()
+        .map(|source| source.path)
+        .collect();
+    assert_eq!(paths, ["B/x.fam", "a/x.fam"]);
+}
+
+#[test]
+fn the_walk_reads_every_folder_of_a_wide_tree() {
+    let names: Vec<_> = (0..100).map(|n| format!("f{n:03}/bad.fam")).collect();
+    let files: Vec<(&str, &[u8])> = names
+        .iter()
+        .map(|name| (name.as_str(), &b"\xff"[..]))
+        .collect();
+    let dir = project(&files);
+    let expected: Vec<_> = names.iter().map(|name| format!("FAM0001 {name}")).collect();
+    assert_eq!(walked(dir.path()), expected);
 }
 
 #[test]
@@ -343,6 +375,22 @@ fn links_are_judged_by_name_and_never_followed() {
     link_file(&out.join("out.fam"), &root.join("README.md"));
     link_file(&root.join("missing"), &root.join("gone"));
     assert_eq!(walked(root), ["FAM0001 bad.fam", "FAM0003 src.fam"]);
+}
+
+#[test]
+fn a_link_in_a_folder_is_named_by_its_path() {
+    let outside = outside_project();
+    let dir = project(&[("sub/bad.fam", b"\xff")]);
+    if !link_file(
+        &outside.path().join("out.fam"),
+        &dir.path().join("sub/src.fam"),
+    ) {
+        return;
+    }
+    assert_eq!(
+        walked(dir.path()),
+        ["FAM0001 sub/bad.fam", "FAM0003 sub/src.fam"]
+    );
 }
 
 #[test]
@@ -438,6 +486,12 @@ fn a_file_at_the_limit_is_read_and_one_byte_more_is_a_problem() {
         read_sources(project_over.path(), small),
         [("small.fam".to_owned(), true)]
     );
+}
+
+#[test]
+fn a_file_over_the_limit_in_a_folder_is_named_by_its_path() {
+    let dir = project(&[("sub/a.fam", &vec![b'\n'; FILE_LIMIT + 1])]);
+    assert_eq!(walked(dir.path()), ["FAM0007 sub/a.fam"]);
 }
 
 /// `name` needn't be valid UTF-8.
@@ -566,7 +620,14 @@ fn a_fifo_named_fam_is_skipped_and_never_opened() {
         .status()
         .unwrap();
     assert!(made.success(), "mkfifo failed");
-    assert_eq!(walked(dir.path()), ["FAM0001 bad.fam"]);
+    let (sent, got) = std::sync::mpsc::channel();
+    let root = dir.path().to_owned();
+    std::thread::spawn(move || sent.send(walked(&root)).unwrap());
+    // Opening a fifo waits for a writer, so a walk that opens it never ends.
+    let codes = got
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .expect("the walk opened the fifo");
+    assert_eq!(codes, ["FAM0001 bad.fam"]);
 }
 
 /// A handle that shares nothing stands for a file the system won't open, such as a socket file.

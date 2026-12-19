@@ -4,9 +4,9 @@ What changed and why, in plain prose. This body becomes the commit on `main`.
 
 | Reviewer | Range | Verdict |
 | --- | --- | --- |
-| Fresh: <model> | abc123..def456 | APPROVE |
-| Cross-provider: <model> | abc123..def456 | APPROVE |
-| Lead: <model> | abc123..def456 | APPROVE |
+| Fresh: <model> | abc123..def456 | pending |
+| Cross-provider: <model> | abc123..def456 | pending |
+| Lead: <model> | abc123..def456 | pending |
 
 Red first: each new test, and the run that showed it failing.
 

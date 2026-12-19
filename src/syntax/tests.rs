@@ -76,6 +76,9 @@ fn declaration_start_reads_a_keyword_then_a_name_or_string() {
         ("export private export function f", Start::None),
         ("export private private function f", Start::None),
         ("\u{feff}function f", Start::None),
+        ("\u{a0}function f", Start::None),
+        ("function\u{a0}f", Start::Keyword),
+        ("export\u{a0}function f", Start::None),
     ] {
         assert_eq!(declaration_start(line), start, "{line:?}");
     }

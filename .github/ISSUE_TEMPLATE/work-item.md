@@ -10,7 +10,8 @@ labels: []
 Only when this issue needs a call from someone. Delete otherwise.
 ### 1. Short title
 The question, in one or two plain lines.
-- Default: what happens if you say yes.
+- Default: what happens if you say yes, shown as an input and what `fam` does with it.
+- Spec text: the exact new line, when the call changes `dev/design.md`.
 - Why: one sentence.
 - Change later: hours, or a rewrite.
 
@@ -27,7 +28,15 @@ What a user of `fam` can do when this is done. One or two sentences.
 
 ## Spec source
 
-Sections of `dev/design.md`, decision records, comment permalinks.
+Sections of `dev/design.md` with the words that matter quoted, decision records, comment permalinks.
+
+## Beaten path
+
+How established tools that do the same job do it, as "The smallest thing that works" in `dev/engineering.md` asks, each with a link to its source line or docs at a fixed version. "none" when no tool does this job.
+
+## Known limits
+
+Cases this leaves as they are, each with its reason and the spec line that says so. "none" when there are none.
 
 ## Out of scope
 

@@ -578,6 +578,20 @@ fn a_return_type_goes_on_inside_brackets() {
 }
 
 #[test]
+fn a_brace_inside_a_return_types_open_bracket_doesnt_close_it() {
+    assert_function(
+        "function f() -> T(a }\nx\n{\n}\n",
+        &[
+            (2, Parameters, "()"),
+            (2, ReturnType, "-> T(a }\nx"),
+            (3, Unread, "(a }\nx"),
+            (2, Body, "{\n}"),
+        ],
+        &[(at(1, 18), "`fam` doesn't read this return type yet.")],
+    );
+}
+
+#[test]
 fn an_open_bracket_in_a_return_type_doesnt_hide_the_body() {
     assert_function(
         "function f() -> Map[A\n{\n}\n",

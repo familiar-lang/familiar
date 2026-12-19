@@ -3,11 +3,11 @@
 #
 # Runs, in order: the format check of the package and of the fuzz crate,
 # clippy with warnings as errors, clippy again on the library built with
-# `--cfg fuzzing`, the tests, a search for the em dash and for markers of
-# unfinished work in every file git tracks or doesn't ignore, and the length
-# limits on AGENTS.md and CLAUDE.md. A pass prints "gate: green, <n> tests".
-# A failure prints "gate: <check>" and exits 1, and so does a test run where no
-# test passed.
+# `--cfg fuzzing`, clippy for each supported target but the host, the tests,
+# a search for the em dash and for markers of unfinished work in every file git
+# tracks or doesn't ignore, and the length limits on AGENTS.md and CLAUDE.md. A
+# pass prints "gate: green, <n> tests". A failure prints "gate: <check>" and
+# exits 1, and so does a test run where no test passed.
 # Never skip or weaken a check to get green, and never report green from a run
 # you didn't see.
 set -euo pipefail
@@ -21,6 +21,15 @@ cargo fmt --manifest-path fuzz/Cargo.toml --check || fail "format"
 cargo clippy --locked --all-targets -- -D warnings || fail "clippy"
 # Flags after `--` reach only `fam`, so the dependencies aren't rebuilt for `cfg(fuzzing)`.
 cargo clippy --locked --lib -- --cfg fuzzing -D warnings || fail "clippy"
+# A build for one system never compiles the code for the other, so each target
+# in rust-toolchain.toml that isn't this host is checked too.
+host=$(rustc -vV | sed -n 's/^host: //p')
+targets=$(sed -n 's/^targets = \[\(.*\)\]$/\1/p' rust-toolchain.toml | tr -d '",')
+[ -n "$targets" ] || fail "no targets in rust-toolchain.toml"
+for target in $targets; do
+    [ "$target" = "$host" ] ||
+        cargo clippy --locked --all-targets --target "$target" -- -D warnings || fail "clippy for $target"
+done
 
 # The copy for the count goes to a file. tee /dev/stderr would reopen stderr and truncate it when it is a file.
 log=$(mktemp)

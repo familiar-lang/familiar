@@ -112,6 +112,13 @@ fn a_source_with_any_problem_has_no_format() {
 }
 
 #[test]
+fn the_properties_refuse_a_text_with_a_problem() {
+    for text in ["say hello\r\n", "function f( {}\r\n"] {
+        assert!(!check(text), "{text:?}");
+    }
+}
+
+#[test]
 fn a_format_problem_sits_at_the_first_line_fmt_would_change() {
     for (text, line, shown) in [
         (FORMATTED.replace('\n', "\r\n"), 1, "// Says hello."),
