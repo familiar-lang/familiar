@@ -82,6 +82,17 @@ fn declaration_start_reads_a_keyword_then_a_name_or_string() {
 }
 
 #[test]
+fn only_a_space_or_a_tab_spaces_a_declaration_line() {
+    for (line, start) in [
+        ("\u{a0}function f", Start::None),
+        ("function\u{a0}f", Start::Keyword),
+        ("export\u{a0}function f", Start::None),
+    ] {
+        assert_eq!(declaration_start(line), start, "{line:?}");
+    }
+}
+
+#[test]
 fn parsing_any_prefix_never_fails_and_prints_back_exactly() {
     let prefixes = SAMPLE
         .char_indices()

@@ -181,6 +181,13 @@ fn a_unicode_space_is_unknown() {
 }
 
 #[test]
+fn a_form_feed_or_a_vertical_tab_is_unknown() {
+    for space in ["\u{c}", "\u{b}"] {
+        assert_lexes(space, &[(Unknown, space)]);
+    }
+}
+
+#[test]
 fn a_byte_order_mark_is_a_token_only_at_the_start() {
     assert_lexes("\u{feff}x", &[(ByteOrderMark, "\u{feff}"), (Name, "x")]);
     assert_lexes("x\u{feff}", &[(Name, "x"), (Unknown, "\u{feff}")]);
