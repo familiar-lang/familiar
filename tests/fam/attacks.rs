@@ -84,11 +84,13 @@ fn run(project: &Path, args: &[&str]) -> Run {
     // `fam` itself exits only 0, 1 or 2, so 124 and 137 are the jail's.
     let status = if jailed {
         let status = child.wait().unwrap();
-        assert!(
-            !matches!(status.code(), Some(124 | 137)),
-            "`fam` ran past {BOUND:?} and was killed"
-        );
-        status
+        match status.code() {
+            Some(124) => panic!("`fam` ran past {BOUND:?} and was stopped"),
+            Some(137) => {
+                panic!("`fam` was killed 2 seconds past {BOUND:?} or at the jail's memory limit")
+            }
+            _ => status,
+        }
     } else {
         wait_within_bound(child)
     };

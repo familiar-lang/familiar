@@ -65,7 +65,8 @@ jobs:
           FAM_JAIL=1 cargo test --locked --test fam attacks:: -- --include-ignored | tee attacks.log
           passed=$(awk '/^test result:/ { n += $4 } END { print n + 0 }' attacks.log)
           ignored=$(awk '/^test result:/ { n += $8 } END { print n + 0 }' attacks.log)
-          [ "$passed" -gt 0 ] && [ "$ignored" -eq 0 ]
+          [ "$passed" -gt 0 ] || { echo "::error::no attack test ran"; exit 1; }
+          [ "$ignored" -eq 0 ] || { echo "::error::an attack test was ignored"; exit 1; }
 
   deny:
     timeout-minutes: 15

@@ -30,10 +30,10 @@ Test each rule once, at the lowest level that can see it break.
 
 - It runs each command in `COMMANDS` on each hostile project, on a new copy of the project each time. After each run it checks that nothing beside the project changed.
 - A test that attacks a numbered guarantee of Security model starts with its number, as in `guarantee_8_links_are_reported_and_never_followed`.
-- On Linux in CI, the `attacks` job runs each `fam` in a jail, through `scripts/jail.sh`. The jail has no network. It holds nothing of the host's files but the project, `fam` and the three files Docker mounts in `/etc`, and nothing on a disk but the project can be written. It has 1 GiB of memory, and `fam` is stopped at 10 seconds.
+- On Linux in CI, the `attacks` job runs each `fam` in a jail, through `scripts/jail.sh`. The jail has no network. It holds nothing of the host's files but the project, `fam` and the three files Docker mounts in `/etc`, and nothing on a disk but the project can be written. It has the memory `scripts/jail.sh` gives it, and `fam` is stopped at `BOUND` in `tests/fam/attacks.rs`.
 - A pass in the jail shows that no connection could succeed, not that none was tried. A read or a write outside the project fails in the jail. It fails the test when `fam` reports it.
 - To run it in the jail, on Linux with Docker, run the steps of the `attacks` job in `.github/workflows/ci.yml`. The job fails when no test ran or one was ignored, and the jail's test fails without `FAM_JAIL`.
-- Without `FAM_JAIL`, as on Windows and in the gate, the same attacks run with no jail. A run past 10 seconds is killed, and fails its test.
+- Without `FAM_JAIL`, as on Windows and in the gate, the same attacks run with no jail. A run past `BOUND` is killed, and fails its test.
 - A change that adds a command adds it to `COMMANDS`.
 - A change that reads a new form adds the hostile project that the hostile-repository list in Verification in `dev/design.md` gives for it, if there is one.
 - A command that runs a project's code joins once its runs have budgets. The change that adds the first such command also adds a list of the commands left out, each with its reason.
