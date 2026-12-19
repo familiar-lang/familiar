@@ -25,7 +25,7 @@ project=$1
 fam=$2
 shift 2
 : "${JAIL_SECONDS:?set it to the time bound in seconds}"
-exec docker run --rm --pull never --network none --ipc none --read-only --cap-drop ALL \
+exec docker run --rm --pull never --ipc none --read-only --cap-drop ALL \
     --security-opt no-new-privileges --pids-limit 64 --memory 1g --memory-swap 1g \
     --user "$(id -u):$(id -g)" -v "$project:/project" -v "$fam:/usr/local/bin/fam:ro" \
     -w /project "$IMAGE" timeout -k 2 "$JAIL_SECONDS" "$@"
