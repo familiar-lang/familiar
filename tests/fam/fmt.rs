@@ -1,6 +1,8 @@
 use std::path::Path;
 
-use crate::common::{FILE_LIMIT, FORMATTED, UNFORMATTED, bytes, codes, fam, link_file, project};
+use crate::common::{
+    FILE_LIMIT, FORMATTED, UNFORMATTED, bytes, codes, fam, link_file, problems, project,
+};
 
 const BROKEN: &str =
     "// Says hello.\nfunction hello( -> String\n{\n    return \"Hello, world!\"\n}\n";
@@ -255,4 +257,75 @@ fn a_short_source_fmt_grows_past_the_limit_keeps_its_old_text() {
         )
     );
     assert_eq!(bytes(&dir.path().join("x.fam")), old.as_bytes());
+}
+
+/// Stage 1.02's end program: `fam check` finds a source, `fam fmt` fixes it, and a broken source and a linked one stay as they were.
+#[test]
+fn fmt_formats_a_project_end_to_end() {
+    let hello = "// Says hello.\r\nfunction hello() -> String {\r\n  return \"Hello, world\"\r\n}";
+    let dir = project(&[("hello.fam", hello.as_bytes())]);
+    let root = dir.path();
+
+    let run = fam(root, &["check", "--json"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    let report: serde_json::Value = serde_json::from_str(&run.stdout).unwrap();
+    assert_eq!(problems(&report), [("FAM0006", "hello.fam", Some(1))]);
+    assert_eq!(report["problems"][0]["formatted"], "// Says hello.");
+
+    let broken = "// Greets.\r\nfunction greet( -> String\r\n{\r\n    return \"Hi\"\r\n}\r\n";
+    std::fs::write(root.join("broken.fam"), broken).unwrap();
+    let run = fam(root, &["fmt"]);
+    assert_eq!(
+        (run.code, run.stdout.as_str(), run.stderr.as_str()),
+        (
+            1,
+            "wrote hello.fam\n\nFAM0005  syntax problem                        broken.fam:2\n         Expected `)`, found `->`.\n\n1 problem\n",
+            ""
+        )
+    );
+    assert_eq!(bytes(&root.join("broken.fam")), broken.as_bytes());
+    assert_eq!(
+        bytes(&root.join("hello.fam")),
+        b"// Says hello.\nfunction hello() -> String\n{\n    return \"Hello, world\"\n}\n"
+    );
+
+    let run = fam(root, &["check", "--json"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    let report: serde_json::Value = serde_json::from_str(&run.stdout).unwrap();
+    assert_eq!(problems(&report), [("FAM0005", "broken.fam", Some(2))]);
+
+    // Mended with CR LF kept, so the first `fmt` has a file to write.
+    std::fs::write(root.join("broken.fam"), broken.replace("greet(", "greet()")).unwrap();
+    let run = fam(root, &["fmt"]);
+    assert_eq!(
+        (run.code, run.stdout.as_str(), run.stderr.as_str()),
+        (0, "wrote broken.fam\n", "")
+    );
+    let run = fam(root, &["check"]);
+    assert_eq!(
+        (run.code, run.stdout.as_str(), run.stderr.as_str()),
+        (0, "no problems\n", "")
+    );
+    let run = fam(root, &["fmt"]);
+    assert_eq!(
+        (run.code, run.stdout.as_str(), run.stderr.as_str()),
+        (0, "nothing to write\n", "")
+    );
+
+    let outside = tempfile::tempdir().unwrap();
+    let target = outside.path().join("shared.fam");
+    std::fs::write(&target, UNFORMATTED).unwrap();
+    if !link_file(&target, &root.join("shared.fam")) {
+        return;
+    }
+    let run = fam(root, &["fmt"]);
+    assert_eq!(
+        (run.code, run.stdout.as_str(), run.stderr.as_str()),
+        (
+            1,
+            "FAM0003  linked source                         shared.fam\n         `fam` never follows a link. Put the file or folder itself here.\n\n1 problem\n",
+            ""
+        )
+    );
+    assert_eq!(bytes(&target), UNFORMATTED.as_bytes());
 }
