@@ -2,4 +2,4 @@
 source: tests/fam/check.rs
 expression: run.stdout
 ---
-{"formatVersion":1,"positionEncoding":"utf-8","problems":[{"code":"FAM0003","title":"linked source","location":{"path":"hello.fam"},"reason":"`fam` never follows a link. Put the file or folder itself here."}]}
+{"formatVersion":1,"positionEncoding":"utf-8","problems":[{"code":"FAM0003","title":"link","location":{"path":"hello.fam"},"reason":"`fam` never follows a link. Put the file or folder itself here."}]}

@@ -35,7 +35,7 @@ fn example(code: Code) -> Option<Build> {
             let text = format!("{}.0\n", language_line());
             Some(project(&[("fam.project", text.as_bytes())]))
         }),
-        Code::LinkedSource => Some(|| {
+        Code::Link => Some(|| {
             let dir = project(&[]);
             link_file(&dir.path().join("gone"), &dir.path().join("hello.fam")).then_some(dir)
         }),
@@ -64,7 +64,7 @@ fn corrected(code: Code) -> Option<Build> {
             Some(project(&[("fam.project", text.as_bytes())]))
         }),
         Code::LanguageLine => Some(|| Some(project(&[]))),
-        Code::LinkedSource => Some(|| Some(project(&[("hello.fam", b"// Says hello.\n")]))),
+        Code::Link => Some(|| Some(project(&[("hello.fam", b"// Says hello.\n")]))),
         Code::NotADeclaration | Code::Syntax | Code::Format => {
             Some(|| Some(project(&[("hello.fam", FORMATTED.as_bytes())])))
         }

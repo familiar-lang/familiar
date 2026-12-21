@@ -394,7 +394,7 @@ fn a_link_in_a_folder_is_named_by_its_path() {
 }
 
 #[test]
-fn a_linked_folder_that_holds_fam_project_is_still_a_linked_source() {
+fn a_linked_folder_that_holds_fam_project_is_still_a_problem() {
     let elsewhere = project(&[("bad.fam", b"\xff")]);
     let dir = project(&[("bad.fam", b"\xff")]);
     link_folder(elsewhere.path(), &dir.path().join("pkg.fam"));

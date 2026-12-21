@@ -31,7 +31,7 @@ pub(crate) fn find(start: &Path) -> Result<Option<PathBuf>, ToolError> {
 }
 
 pub(crate) struct Project {
-    /// In walk order. Each is UTF-8 and at most `FILE_LIMIT_MIB` MiB.
+    /// In walk order. Each is at most `FILE_LIMIT_MIB` MiB.
     pub(crate) sources: Vec<Source>,
     pub(crate) problems: Vec<Problem>,
 }
@@ -61,7 +61,7 @@ pub(crate) fn read(root: &Path) -> Result<Project, ToolError> {
         .find_map(|(name, kind)| (name == PROJECT_FILE).then_some(*kind));
     let unreadable = || cant("read", "`fam.project`");
     let problems = match kind {
-        Some(kind) if kind.is_symlink() => vec![linked_source(PROJECT_FILE)],
+        Some(kind) if kind.is_symlink() => vec![linked(PROJECT_FILE)],
         Some(kind) if kind.is_file() => {
             match read_file(&root.join(PROJECT_FILE)).map_err(|_| unreadable())? {
                 Some(bytes) => check_project_file(&bytes),
@@ -142,7 +142,7 @@ fn take(
         }
         if kind.is_symlink() {
             if is_source(&name) {
-                project.problems.push(linked_source(&folder.child(&name)?));
+                project.problems.push(linked(&folder.child(&name)?));
             }
         } else if kind.is_dir() {
             subfolders.push(Folder {
@@ -175,9 +175,9 @@ fn is_source(name: &OsStr) -> bool {
     Path::new(name).extension() == Some(OsStr::new("fam"))
 }
 
-fn linked_source(path: &str) -> Problem {
+fn linked(path: &str) -> Problem {
     Problem::new(
-        Code::LinkedSource,
+        Code::Link,
         Location::file(path),
         "`fam` never follows a link. Put the file or folder itself here.",
     )
@@ -450,7 +450,8 @@ fn read_at_most(reader: impl io::Read, limit: u64) -> io::Result<Option<Vec<u8>>
     Ok((reader.limit() > 0).then_some(bytes))
 }
 
-/// The length is set after the text is written, so a reader at the same moment never sees an empty file.
+/// The length is set after the text, so a write that stops partway leaves the old bytes past that point.
+/// If putting the old text back stops there too, the file still holds the old text whole.
 fn rewrite(file: &mut File, text: &str) -> io::Result<()> {
     file.seek(SeekFrom::Start(0))?;
     file.write_all(text.as_bytes())?;
