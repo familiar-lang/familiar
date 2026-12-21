@@ -32,7 +32,7 @@ pub(crate) fn after_byte_order_mark(bytes: &[u8]) -> (usize, &[u8]) {
 pub(crate) enum Code {
     NotUtf8 = 1,
     LanguageLine = 2,
-    LinkedSource = 3,
+    Link = 3,
     NotADeclaration = 4,
     Syntax = 5,
     Format = 6,
@@ -53,7 +53,7 @@ impl Code {
         match self {
             Code::NotUtf8 => "not UTF-8",
             Code::LanguageLine => "language line",
-            Code::LinkedSource => "linked source",
+            Code::Link => "link",
             Code::NotADeclaration => "not a declaration",
             Code::Syntax => "syntax problem",
             Code::Format => "format problem",

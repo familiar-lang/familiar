@@ -246,7 +246,7 @@ fn json_output_matches_the_schema() {
     let parse = |json: &str| -> Value { serde_json::from_str(json).unwrap() };
     let clean = Report::new(Vec::new()).json();
     let positioned = Report::new(vec![problem(Code::NotUtf8, "a.fam", true)]).json();
-    let whole_file = Report::new(vec![problem(Code::LinkedSource, "a.fam", false)]).json();
+    let whole_file = Report::new(vec![problem(Code::Link, "a.fam", false)]).json();
     let format = Report::new(vec![Problem::format(Location::line("a.fam", 1), "a")]).json();
     for json in [&clean, &positioned, &whole_file, &format] {
         let instance = parse(json);

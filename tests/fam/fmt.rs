@@ -333,7 +333,7 @@ fn fmt_formats_a_project_end_to_end() {
         (run.code, run.stdout.as_str(), run.stderr.as_str()),
         (
             1,
-            "FAM0003  linked source                         shared.fam\n         `fam` never follows a link. Put the file or folder itself here.\n\n1 problem\n",
+            "FAM0003  link                                  shared.fam\n         `fam` never follows a link. Put the file or folder itself here.\n\n1 problem\n",
             ""
         )
     );
