@@ -8,7 +8,7 @@ mod tests;
 
 const INDENT: &str = "    ";
 
-/// `None` when the source has any problem.
+/// `None` when the source has a problem from parsing.
 pub(crate) fn format(parse: &Parse) -> Option<String> {
     if !parse.problems.is_empty() {
         return None;
@@ -22,12 +22,12 @@ pub(crate) fn format(parse: &Parse) -> Option<String> {
     Some(text)
 }
 
-/// The text `fam fmt` would write, or `None` when the source has a problem or is already in the one format.
+/// The text `fam fmt` would write, or `None` when the source has a problem from parsing or is already in the one format.
 pub(crate) fn rewrite(text: &str, parse: &Parse) -> Option<String> {
     format(parse).filter(|formatted| formatted != text)
 }
 
-/// `None` when the source has a problem or is already in the one format.
+/// `None` when the source has a problem from parsing or is already in the one format.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "a text held in memory has fewer than `usize::MAX` lines"
