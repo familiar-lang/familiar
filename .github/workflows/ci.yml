@@ -16,6 +16,7 @@ concurrency:
 env:
   CARGO_DENY_VERSION: 0.22.3
   CARGO_LLVM_COV_VERSION: 0.9.3
+  CARGO_INSTA_VERSION: 1.49.0
   CARGO_FUZZ_VERSION: 0.13.2
   FUZZ_TOOLCHAIN: nightly-2026-12-01
 
@@ -100,6 +101,23 @@ jobs:
       - run: cargo install --locked --version "$CARGO_LLVM_COV_VERSION" --root ~/tools/cargo-llvm-cov cargo-llvm-cov
       - run: echo "$HOME/tools/cargo-llvm-cov/bin" >> "$GITHUB_PATH"
       - run: cargo llvm-cov --locked --fail-under-lines 85
+
+  snapshots:
+    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/tools/cargo-insta
+          key: cargo-insta-${{ env.CARGO_INSTA_VERSION }}
+      - run: cargo install --locked --version "$CARGO_INSTA_VERSION" --root ~/tools/cargo-insta cargo-insta
+      - run: echo "$HOME/tools/cargo-insta/bin" >> "$GITHUB_PATH"
+      # `cargo insta test` has no --locked. The gate fails on a stale lock.
+      - run: cargo insta test --check --unreferenced=reject
 
   fuzz:
     timeout-minutes: 20
