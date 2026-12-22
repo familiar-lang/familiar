@@ -66,7 +66,7 @@ Just do it:
 
 - Issues: https://github.com/familiar-lang/familiar/issues. One epic per stage, with its work items as sub-issues. At most two issues in flight.
 - Queue: the pinned issue named Queue. `dev/workflow.md` says which item is next.
-- Workbench: `../.workbench/familiar/`. The build sequence is `plan/sequence/stages.md` there. Each stage's task plan, reviews and ledger go in `stages/<stage>/` there. A ledger's last `Next:` line is its resume point.
+- Workbench: `../.workbench/familiar/`. The build sequence is `plan/sequence/stages.md` there. Each stage's task plan, issues, reviews and ledger go in `stages/<stage>/` there. A ledger's last `Next:` line is its resume point.
 
 ## Routing
 

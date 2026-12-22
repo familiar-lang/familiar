@@ -26,6 +26,14 @@ What a user of `fam` can do when this is done. One or two sentences.
 
 1. A statement a failing test can be written from.
 
+## Tests
+
+The new tests, and each frozen test that changes, with its reason.
+
+## Names other issues use
+
+The modules and functions that a later issue builds on. "none" when there are none.
+
 ## Spec source
 
 Sections of `dev/design.md` with the words that matter quoted, decision records, comment permalinks.

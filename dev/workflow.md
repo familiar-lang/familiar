@@ -6,8 +6,8 @@ How a stage goes from the build sequence to merged code. The sequence and each s
 
 Docs name roles, not models, since models change fast. `../.workbench/familiar/machine.md` says which model fills each role today, and gives the commands that run the reviews and the workbench scripts. Every review and ledger line names the real model it used.
 
-- Writer: a frontier coding model. It writes task plans, code and tests.
-- Fresh reviewer: a frontier coding model, which may be the writer's. Each PR, plan, guess check and simplify angle gets a new agent that has seen none of the writing.
+- Writer: a frontier coding model. It writes prototypes, task plans, issues, code and tests.
+- Fresh reviewer: a frontier coding model, which may be the writer's. Each PR, each step of a plan's or a spec PR's review, each guess check and each simplify angle gets a new agent that has seen none of the writing.
 - Lead reviewer: the strongest model available, never a model that wrote the work, the simplify changes included. It gives the last read and rules on disputed findings.
 - Cross-provider reviewer: the strongest model from a different provider than the writer, at its highest reasoning setting. It catches what one provider's models miss together.
 - Collector: a fast model for search, fetch and lists. It cites sources and says NOT FOUND rather than guess.
@@ -22,11 +22,16 @@ Docs name roles, not models, since models change fast. `../.workbench/familiar/m
     - `dev/architecture.md` for the code's layout
     - `plan/sequence/decisions.md`, where the stage pins output
     - the design lines those cite
-2. The writer writes the task plan in `stages/<stage>/plan.md`, against the code as it is: small tasks, each with its failing test first, exact files and commands. It follows the stage's "For the task plan" line or says why not.
-3. The plan is reviewed before any code, as Reviews says.
-4. Open the stage's epic, holding the stage's goal and end program in the glossary's words with the design sections as its source, and one issue per task from `.github/ISSUE_TEMPLATE/work-item.md`. A shape the stage asks for, such as one table of problem codes, goes in the issue as a criterion, so reviewers can see it. Run the guess check of "An issue" on each issue. Then add the issues to the Queue in order.
-5. Build each issue as below. The stage is done when its end program runs as the stage says, and stays in the repo green from then on.
-6. At the stage's close:
+    - the open `debt` issues on anything the stage changes
+
+    Then set the stage's size, with the reason in the ledger. A stage is full when it sets a shape that later stages copy, or touches files, the network, or who may do what. It is light when it only adds more of a kind that is already there. In doubt it is full.
+2. Find the spec's gaps before planning. For each form, command or request the stage adds, the writer tries the ways people really use it: other line breaks, comments, a last comma, a missing part, habits from other languages. In a full stage the writer tries them in a throwaway prototype that goes no further than those tries need, and in a light one by reading. What the spec doesn't answer goes to the maintainer in one message, each with a default and what proven tools do. The answers land as one spec PR before the plan's first review. A question that comes up later, before the issues open, gets one test: does an issue of this stage depend on the answer? If not, it becomes a line in `plan/sequence/stages.md` at the stage that needs it, with no PR. If so, the plan uses the default, the maintainer is asked, and these answers go in one more spec PR before the issues open.
+3. The writer writes the task plan in `stages/<stage>/plan.md`, against the code as it is. It holds what spans issues: the approach, the next best one and why not, how proven tools do it, how the parts fit together, the calls with their reasons, the order of the issues, and the rows each one covers. In a light stage it holds only the calls, the order and the rows. A light stage that turns out to set a shape, or whose approach a review changes, becomes full. The plan says what holds now, and what changed goes in the ledger. It follows the stage's "For the task plan" line or says why not. A full stage's plan gets its approach review next, as Reviews says.
+4. The writer drafts the epic, and one issue for each entry in the plan's order, in `stages/<stage>/issues/`. In a full stage the writer first builds the prototype out, with one commit for each issue in order, and drafts each issue from its commit. The epic holds the stage's goal and end program in the glossary's words, with the design sections and their commit as its source, the rules every issue keeps, what the stage leaves out, and the issues in order. From then on that list is the order. Each issue is written from `.github/ISSUE_TEMPLATE/work-item.md`. It owns its behavior, messages, tests and names, and the plan doesn't repeat them. A shape the stage asks for, such as one table of problem codes, goes in the issue as a criterion, so reviewers can see it. A spec PR's examples become cases in the issue that builds them. The script that checks the issues passes before anyone reads them, and again before they open.
+5. The issues and the plan are reviewed before the issues open, as Reviews says.
+6. Open the epic and its issues, and add the issues to the Queue in order.
+7. Build each issue as below. The stage is done when its end program runs as the stage says, and stays in the repo green from then on.
+8. At the stage's close:
     - Fix or delete stale docs, and cut files over budget.
     - Find the mistakes that happened twice in the stage's accepted review findings, reverts and the maintainer's corrections, which the ledger records as they come. Two count as one mistake when one fix would have stopped both. Also find each rule that changed twice. Fix each at the highest level that works: the design, then a type, then a check, then a test. Prose comes last, with the reason in the ledger. A change to `dev/design.md` is the maintainer's call. A fix too big for the close PR becomes an issue.
     - Recheck each upstream ignore (`dev/testing.md`).
@@ -43,21 +48,46 @@ Docs name roles, not models, since models change fast. `../.workbench/familiar/m
 ## An issue
 
 - One branch and one PR per issue, named `<issue>-<slug>`, as in `12-check-reads-a-project`. Open the PR as a draft.
-- Before the code, the guess check: a fresh reviewer reads only the issue, against the current tree, and lists what it would have to guess, with no verdict. The main session rules on each guess in the ledger and updates the issue. A guess that needs a product or spec call parks the issue for the maintainer. The guess check also runs each example of the behavior the issue changes against `main`'s `fam`, where each must show the old behavior, and lists one that doesn't with the guesses. It also searches the tracked files and open issues for the words of the behavior that changes, so the issue names each place to update. When the issue adds or changes a rule in `dev/design.md`, it names the one line that owns the rule. Every other line there that states the rule keeps only what is its own and points to the owner, as Reading CSV points to The tool for a near name. A guarantee in Security model or a definition in Terms still states the rule itself. A PR with no issue has no guess check.
+- Before the code, the guess check: a fresh reviewer reads only the issue and its epic, against the current tree, and lists what it would have to guess, with no verdict. The main session rules on each guess in the ledger and updates the issue. A guess that needs a product or spec call parks the issue for the maintainer. The guess check also runs each example of the behavior the issue changes against `main`'s `fam`, where each must show the old behavior, and lists one that doesn't with the guesses. It also searches the tracked files and open issues for the words of the behavior that changes, so the issue names each place to update. When the issue adds or changes a rule in `dev/design.md`, it names the one line that owns the rule. Every other line there that states the rule keeps only what is its own and points to the owner, as Reading CSV points to The tool for a near name. A guarantee in Security model or a definition in Terms still states the rule itself. A PR with no issue has no guess check.
 - The writer writes the code, test first (`dev/testing.md`).
 - When the gate is green on a change to product code, test code or a script, run a simplify pass on the diff. Four fresh reviewers read it, one angle each: reuse, simplification, efficiency, and whether each piece sits in the right place. They change nothing and give no verdict. The main session takes what makes the code plainer and makes those changes itself, and runs the gate again. It makes a change to a test seen red only as a respelling (`dev/testing.md`), and the next round's prompt names it. A change that only edits comments, renames or deletes gets no simplify pass. The ledger says what it left and why.
 - Then the reviews, below. Mark the PR ready only when it would ship.
 
 ## Reviews
 
-A PR and a stage's task plan are reviewed in the same two steps:
+Each review has one job, and its prompt says which.
 
-1. Early rounds. In the first round only the fresh reviewer reads the diff or plan. When it asks for changes and a round is left, the second round has two reads: the fresh reviewer reads the changed work against the first round's findings, and the cross-provider reviewer reads the whole of it cold. Through stage 1.08 there are up to two early rounds, since the early code is the pattern for the rest. Later stages get one.
-2. The last read. The lead reviewer and the cross-provider reviewer read the finished work cold, each as a new agent. The lead reviewer must approve before a PR lands or a plan's issues open. When a PR changes code, both also answer: is this the code every later PR should copy?
+### A stage's plan and issues
 
-A PR that changes only a check that the gate or CI runs, and the docs that describe it, gets one early round, read by both the fresh and the cross-provider reviewer, and no last read. A PR that only updates dependency versions gets no review: see "Commits and PRs". Every other PR gets both steps, and so does any PR that changes product code, test code, the spec or this page. For a change to the spec, the lead reviewer also does the security read of `dev/security-read.md`.
+Each step has two readers from different providers, each a new agent. Both get the same questions and the same material, and neither sees the other's answer. In a full stage each also gets a build of the prototype to run.
 
-Keep each prompt in `stages/<stage>/reviews/`. Give reviewers the spec sections. For a PR, add the issue and the diff. For a plan, add the stage's section and rows. Never give them the author's reasoning. For the last read, and for the cross-provider reviewer in the second round, leave out the earlier reviews too. The squash takes the PR's title and body, so no review judges the wording of the branch's commit messages, though they stay public and keep `AGENTS.md`'s rules for public text. A PR outside a stage's issues counts as part of the stage being built.
+1. Approach: a full stage's plan, before its issues are drafted. The fresh reviewer and the cross-provider reviewer each first write down how proven tools do this job, from the stage's section, its rows and the spec alone. Then each reads the plan and answers: is this the right way to build it?
+
+    A plan whose approach changes before the last read starts again at this step, once its prototype and any drafted issues have changed with it, and takes the later steps again. Correcting a part of the plan is no change of approach. A second change, or one that the last read asks for, goes to the maintainer.
+2. Details: the issues first, then the plan. The fresh reviewer and the cross-provider reviewer answer: Does it do what the spec says? Could someone build each issue from the issue, its epic and the repo alone? Would a test catch a mistake? Do the issues fit together, so that each builds only on earlier ones, no two disagree, and none needs a call from the maintainer? In a light stage, does it set a shape after all?
+3. The last read. The lead reviewer and the cross-provider reviewer answer: should every later stage copy this? In a light stage the lead reviewer reads alone. The lead reviewer must approve before the issues open.
+
+When only one reader asks for another approach, the lead reviewer rules before anything changes. A finding about behavior becomes a case in its issue. In a full stage the case also runs on the prototype, red before the fix where the prototype has the fault, and green after. The main session checks each fix, and no reviewer reads one again before the last read.
+
+### A PR that changes the spec and no code
+
+It changes no product code, test code, script or check. It may change `GLOSSARY.md` and the docs that follow from the spec.
+
+1. Is it clear? The main session writes a list of short examples from the change, each a source, a command or a request, with what each should give. It shows its answers to neither reader. The fresh reviewer and the cross-provider reviewer, both cold, each write down what the new words say about every example, and give no verdict. Where an answer differs from the other reader's or from the main session's, the words change. Both also name any case a real user reaches that the words leave open, and search `dev/design.md` for lines that disagree. A change that no example can show has none. The main session checks each fix.
+2. The last read. The lead reviewer alone reads the final words, answers the same examples without seeing anyone's answers, and does the security read of `dev/security-read.md`. It must approve before the PR lands.
+
+### Any other PR
+
+1. Early rounds. In the first round only the fresh reviewer reads the diff. When it asks for changes and a round is left, the second round has two reads: the fresh reviewer reads the changed work against the first round's findings, and the cross-provider reviewer reads the whole of it cold. Through stage 1.08 there are up to two early rounds, since the early code is the pattern for the rest. Later stages get one.
+2. The last read. The lead reviewer and the cross-provider reviewer read the finished work cold, each as a new agent. The lead reviewer must approve before a PR lands. When a PR changes code, both also answer: is this the code every later PR should copy?
+
+A PR that changes only a check that the gate or CI runs, and the docs that describe it, gets one early round, read by both the fresh and the cross-provider reviewer, and no last read. A PR that only updates dependency versions gets no review: see "Commits and PRs". Every other PR gets both steps, and so does any PR that changes product code, test code or this page. When a PR changes the spec, the lead reviewer also does the security read.
+
+When the last early round or the last read finds something, or the lead reviewer upholds a finding: the main session checks a minor fix against its finding. An important or critical fix goes back to the reviewer that raised it, which reads the fix and not the whole work again.
+
+### Every review
+
+Keep each prompt in `stages/<stage>/reviews/`. Give reviewers the spec sections. For a PR, add the issue and the diff. For a plan, add its issues, once drafted, and the stage's section and rows. Never give them the author's reasoning beyond what the plan holds. Leave out the earlier reviews too in each step of a plan or a spec PR, in any last read, and for the cross-provider reviewer in a second round. The squash takes the PR's title and body, so no review judges the wording of the branch's commit messages, though they stay public and keep `AGENTS.md`'s rules for public text. A PR outside a stage's issues counts as part of the stage being built.
 
 A PR's prompt also lists what in the range bears on a check. Each reviewer says whether each is justified, and looks in the diff for any the list missed.
 
@@ -67,7 +97,7 @@ A PR's prompt also lists what in the range bears on a check. Each reviewer says 
 - each change to `AGENTS.md`, `CLAUDE.md` or `.claude/`
 - each CI file or script added, changed or deleted
 
-Each review is read-only, quotes the lines it read, rates each finding critical, important or minor, lists what it couldn't verify, and ends with `Verdict: APPROVE` or `Verdict: CHANGES REQUIRED`. One whose findings are all minor ends with APPROVE. Every reviewer looks for:
+Each review is read-only, quotes the lines it read, rates each finding critical, important or minor, lists what it couldn't verify, and ends with `Verdict: APPROVE` or `Verdict: CHANGES REQUIRED`. One whose findings are all minor ends with APPROVE. But for a plan's approach and the first step of a spec PR, which have their own questions, every reviewer looks for:
 
 - behavior that differs from the cited spec sections
 - tests that stay green when the rule they name breaks
@@ -80,13 +110,11 @@ The main session adjudicates a round's reviews together and checks every cited l
 
 A finding that asks for code or a test for a case names how a real user reaches that case, when that isn't plain. A main session that sees such a path itself may rule on it with that path. With no such path the finding needs no run and is REJECT, with that reason, even when a run shows the behavior. It doesn't widen the issue, and it becomes no DEBT and no follow-up issue. When the spec promises the case anyway, the ruling is OWNER, so the maintainer can make it a known limit. None of this covers a finding that input makes `fam` panic.
 
-The writer, the fresh reviewer and the main session may all be one model. So on an important or critical finding, any finding on a change the main session made, or a finding that repeats one the main session set aside earlier, a REJECT, a DEBT, or an ACCEPT-MOD that drops part of it isn't final. The lead reviewer gets the finding as its reviewer wrote it, with the ruling and the reason, and rules on it. When the work has a last read, it rules right after that read. A finding it upholds is fixed like any other.
+The writer, the fresh reviewer and the main session may all be one model. So on an important or critical finding, any finding on a change the main session made, or a finding that repeats one the main session set aside earlier, a REJECT, a DEBT, or an ACCEPT-MOD that drops part of it isn't final. The lead reviewer gets the finding as its reviewer wrote it, with the ruling and the reason, and rules on it. When the work has a last read, it rules right after that read. On a plan's approach it rules before the issues are drafted, as an agent that doesn't give the last read. A finding it upholds is fixed like any other.
 
 When a ruling changes what an issue asks for, or a name it uses, the main session updates the issue, whoever made the ruling.
 
-When the last early round or the last read finds something, or the lead reviewer upholds a finding: the main session checks a minor fix against its finding. An important or critical fix goes back to the reviewer that raised it, which reads the fix and not the whole work again. A finding still open after that parks the work for the maintainer.
-
-After the last read, every change but a fix for a minor finding also goes to the lead reviewer, such as an important fix, a fix for red CI or a rebase with conflicts. The lead reviewer ends each ruling and each check with a verdict, so its approval covers what lands. A new last read never replaces one that asked for changes.
+After the last read, every change but a fix for a minor finding also goes to the lead reviewer, such as an important fix, a fix for red CI or a rebase with conflicts. The lead reviewer ends each ruling and each check with a verdict, so its approval covers what lands. A new last read never replaces one that asked for changes. A finding still open after its check parks the work for the maintainer.
 
 The PR's reviews table shows each reviewer's last verdict and the range it covers, with no lead row when there was no last read. A change that no reviewer read, such as a fix for a minor finding, is named under "Not verified".
 
