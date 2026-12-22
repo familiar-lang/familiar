@@ -6,7 +6,7 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 use crate::common::{
-    FORMATTED, Run, UNFORMATTED, bytes, fam, fam_command, fill, is_code, link_file, link_folder,
+    FORMATTED, Run, UNFORMATTED, bytes, fam, fam_command, fill, link_file, link_folder,
 };
 
 /// What `attack` runs on each hostile project.
@@ -136,9 +136,13 @@ fn jail(project: &Path, bound: Duration, command: &[&str]) -> Command {
 /// This reads the same in text and in `--json`.
 #[track_caller]
 fn assert_reports(stdout: &str, codes: &[(&str, usize)], paths: &[&str]) {
+    let is_code = |word: &&str| {
+        word.strip_prefix("FAM")
+            .is_some_and(|number| number.len() == 4 && number.bytes().all(|b| b.is_ascii_digit()))
+    };
     let mut found: Vec<&str> = stdout
         .split(|c: char| !c.is_ascii_alphanumeric())
-        .filter(|word| is_code(word))
+        .filter(is_code)
         .collect();
     let mut expected: Vec<&str> = codes
         .iter()

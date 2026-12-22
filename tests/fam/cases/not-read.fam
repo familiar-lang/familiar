@@ -1,4 +1,4 @@
-// Lines that `fam` doesn't read, or that break off. Each is one problem, and what follows it is read.
+// Text that `fam` doesn't read, or that breaks off. Each piece is one problem, and what follows it is read.
 
 say hello // FAM0004
 

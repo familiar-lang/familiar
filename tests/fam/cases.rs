@@ -2,7 +2,7 @@ use std::fmt::Write;
 use std::panic::catch_unwind;
 use std::path::Path;
 
-use crate::common::{fam, is_code, problems, project};
+use crate::common::{fam, problems, project};
 
 #[test]
 fn each_case_gives_the_problems_it_expects_and_no_other() {
@@ -49,9 +49,15 @@ fn check(name: &str, source: &str) {
         .map(|(code, _, line)| (line.unwrap(), code.to_owned()))
         .collect();
     reported.sort_unstable();
+    let same = reported
+        .iter()
+        .zip(&marked)
+        .take_while(|(reported, marked)| reported == marked)
+        .count();
     assert_eq!(
-        reported, marked,
-        "reported on the left, marked on the right"
+        reported[same..],
+        marked[same..],
+        "reported on the left, marked on the right, from the first that differs"
     );
     assert_eq!(run.code, i32::from(!marked.is_empty()));
     let golden = with_columns(&run.stdout, &report);
@@ -62,17 +68,15 @@ fn check(name: &str, source: &str) {
 fn marks(source: &str) -> Vec<(u64, String)> {
     let mut marks = Vec::new();
     for (number, line) in (1..).zip(source.lines()) {
-        if let Some((_, mark)) = line.split_once("// FAM")
-            && mark.starts_with(|c: char| c.is_ascii_digit())
-        {
-            for code in format!("FAM{mark}").split(' ') {
-                assert!(
-                    is_code(code),
-                    "line {number}: a mark holds only codes, with one space between: {line}"
-                );
-                marks.push((number, code.to_owned()));
-            }
-        }
+        let codes: Vec<&str> = line
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .filter(|word| word.starts_with("FAM"))
+            .collect();
+        assert!(
+            codes.is_empty() || line.ends_with(&format!("// {}", codes.join(" "))),
+            "line {number}: a code stands only in a mark that ends its line, as in `// FAM0005 FAM0005`: {line:?}"
+        );
+        marks.extend(codes.into_iter().map(|code| (number, code.to_owned())));
     }
     marks.sort_unstable();
     marks

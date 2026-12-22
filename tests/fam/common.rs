@@ -40,12 +40,6 @@ impl Run {
     }
 }
 
-/// `FAM` and four digits.
-pub(crate) fn is_code(word: &str) -> bool {
-    word.strip_prefix("FAM")
-        .is_some_and(|number| number.len() == 4 && number.bytes().all(|b| b.is_ascii_digit()))
-}
-
 /// In the order the report printed them.
 pub(crate) fn codes(stdout: &str) -> Vec<&str> {
     stdout
