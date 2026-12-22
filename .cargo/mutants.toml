@@ -7,5 +7,5 @@ exclude_re = [
     # The job runs on Linux, which doesn't compile the `literal` for Windows. The one for Linux has the same name, so this leaves it out too.
     '^src/project\.rs:.*(replace literal ->| in literal$)',
     # `place_token` starts a line for the first token anyway. Without the arm, `starts_line` would say that it doesn't.
-    '^src/fmt\.rs:.*delete match arm \(None, _\) in .*starts_line$',
+    '^src/fmt\.rs:.*delete match arm \(None, _\) in Layout<.*>::starts_line$',
 ]

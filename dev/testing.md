@@ -67,11 +67,11 @@ What `fam` prints for people and as `--json` is pinned by golden files, so a cha
 A mutant is the code with one small change, such as `<` to `<=`, a `match` arm deleted or a function's body replaced with a fixed value. CI's `mutants` job uses cargo-mutants to run the tests on each mutant that overlaps a PR's diff. It fails when one is missed, which means that every test passed on it. The log names it, and so does a warning on its line.
 
 - A missed mutant is a clause with no failing test. Write the test, or take out the code that makes no difference.
-- A mutant that never ends is listed as a timeout. It counts as caught, since the tests ran it and didn't pass.
-- Skip a mutant only when no test can tell it from the code and the code reads worse without the part it changes, or when the job doesn't compile it. The job runs on Linux, and lists a mutant in code for Windows as missed. The skip is a line in `.cargo/mutants.toml` that matches as little else as it can, with its reason in a comment above it. Such a line doesn't weaken the check: each review says whether it is justified (`dev/workflow.md`). Any other skip does.
-- cargo-mutants never reorders or deletes a statement, so a clause about the order of steps stays with review. It also changes no number or text in the code, and nothing in a function named `new`.
-- The job sees only code that the diff touches, so a PR that changes only tests runs no mutants.
-- Run cargo-mutants yourself only under the memory limit the job sets, since a mutant that never ends can take all the memory there is.
+- A mutant whose tests run past the time limit is listed as a timeout, and counts as caught. Nearly always it never ends. One that is only slow counts too.
+- Skip a mutant only when no test can tell it from the code and the code reads worse without the part it changes, or when the job doesn't compile it. The job runs on Linux, and lists a mutant in code for Windows as missed. The skip is a line in `.cargo/mutants.toml` that matches as little else as it can, with its reason in a comment above it. A line that no longer matches anything goes unseen, so it goes out with the code it names. A new line doesn't weaken the check: each review says whether it is justified (`dev/workflow.md`). Any other skip does.
+- cargo-mutants never reorders or deletes a statement, so a clause about the order of steps stays with review. It also changes no number or text in the code, and nothing in a method named `new`.
+- The job sees only code that the diff touches, so a PR that changes only tests, or only a function's signature, runs no mutants.
+- Run cargo-mutants yourself only after the `ulimit` the job sets, since a mutant that never ends can take all the memory there is. Git Bash on Windows keeps to it too.
 
 ## Determinism
 
