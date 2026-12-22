@@ -207,7 +207,7 @@ These two files are the acceptance app for the first release.
 
 **Line breaks**
 
-- Indentation and spacing never change meaning, except inside a `"""` literal (see Strings in Types). When code is parsed, a line break ends a statement, field or clause. Comments and blank lines don't count in how a line ends or how the next one starts. The line continues when:
+- Indentation and spacing never change meaning, except inside a `"""` literal (see Strings in Types). When code is parsed, a line break ends a statement, field or clause. Comments and blank lines before a `{`, before the `else` of an `if`, or after an `=` or a compound form make no difference. The line continues when:
     - it is inside parentheses or square brackets
     - it ends with a comma, with an `=` or a compound form such as `+=`, or with an operator in an expression, including the `?` and `:` of a ternary
     - the next line starts with `.`, `?.` or `{`, or with the `else` of an `if`
