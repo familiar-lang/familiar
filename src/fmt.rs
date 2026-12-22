@@ -64,7 +64,7 @@ struct Line<'a> {
     pieces: Vec<&'a str>,
 }
 
-/// Only for the walk of a source with no problem, whose brackets match.
+/// Only for the walk of a source with no problem from parsing, whose brackets match.
 #[derive(Default)]
 struct Layout<'a> {
     /// Empty when the source has none. It is in no line.
@@ -122,14 +122,14 @@ impl<'a> Layout<'a> {
     )]
     #[expect(
         clippy::expect_used,
-        reason = "a source with no problem closes only what it opened"
+        reason = "a source with no problem from parsing closes only what it opened"
     )]
     fn place_token(&mut self, kind: TokenKind, text: &'a str) {
         if matches!(kind, TokenKind::CloseParen | TokenKind::CloseBrace) {
             self.depth = self
                 .depth
                 .checked_sub(1)
-                .expect("a source with no problem closes only what it opened");
+                .expect("a source with no problem from parsing closes only what it opened");
         }
         let starts_line = self.starts_line(kind);
         match (self.last, self.lines.last_mut()) {
@@ -141,7 +141,7 @@ impl<'a> Layout<'a> {
             }
             _ => self.lines.push(Line {
                 depth: self.depth,
-                blank_above: self.keeps_blank(kind),
+                blank_above: self.blank_above(kind),
                 pieces: vec![text],
             }),
         }
@@ -166,8 +166,8 @@ impl<'a> Layout<'a> {
     }
 
     /// `next` starts a line.
-    fn keeps_blank(&self, next: TokenKind) -> bool {
-        self.breaks > 1
+    fn blank_above(&self, next: TokenKind) -> bool {
+        (self.breaks > 1 || (self.starts_item && self.depth == 0))
             && !matches!(next, TokenKind::OpenBrace | TokenKind::CloseBrace)
             && (self.starts_item || self.holds_items())
             && self
