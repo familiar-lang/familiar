@@ -1,7 +1,8 @@
+use std::fmt::Write;
 use std::panic::catch_unwind;
 use std::path::Path;
 
-use crate::common::{fam, problems, project};
+use crate::common::{fam, is_code, problems, project};
 
 #[test]
 fn each_case_gives_the_problems_it_expects_and_no_other() {
@@ -10,6 +11,7 @@ fn each_case_gives_the_problems_it_expects_and_no_other() {
     let mut failed = Vec::new();
     for (name, source) in &cases {
         if catch_unwind(|| check(name, source)).is_err() {
+            eprintln!("in `{name}`");
             failed.push(name);
         }
     }
@@ -36,10 +38,10 @@ fn cases() -> Vec<(String, String)> {
 }
 
 fn check(name: &str, source: &str) {
-    let marked = marks(name, source);
+    let marked = marks(source);
     let dir = project(&[("case.fam", source.as_bytes())]);
     let run = fam(dir.path(), &["check"]);
-    assert_eq!(run.stderr, "", "{name}");
+    assert_eq!(run.stderr, "");
     let json = fam(dir.path(), &["check", "--json"]);
     let report: serde_json::Value = serde_json::from_str(&json.stdout).unwrap();
     let mut reported: Vec<(u64, String)> = problems(&report)
@@ -49,30 +51,27 @@ fn check(name: &str, source: &str) {
     reported.sort_unstable();
     assert_eq!(
         reported, marked,
-        "{name}: reported on the left, marked on the right"
+        "reported on the left, marked on the right"
     );
-    assert_eq!(run.code, i32::from(!marked.is_empty()), "{name}");
+    assert_eq!(run.code, i32::from(!marked.is_empty()));
     let golden = with_columns(&run.stdout, &report);
     insta::assert_snapshot!(format!("case_{name}"), golden);
 }
 
 /// The line and the code of each problem that `source` marks, sorted.
-/// A mark is read from the line's text, so it can stand in a string with no closing quote.
-fn marks(name: &str, source: &str) -> Vec<(u64, String)> {
+fn marks(source: &str) -> Vec<(u64, String)> {
     let mut marks = Vec::new();
     for (number, line) in (1..).zip(source.lines()) {
-        let Some((_, mark)) = line.split_once("// FAM") else {
-            continue;
-        };
-        if !mark.starts_with(|c: char| c.is_ascii_digit()) {
-            continue;
-        }
-        for digits in mark.split(" FAM") {
-            assert!(
-                digits.len() == 4 && digits.bytes().all(|b| b.is_ascii_digit()),
-                "{name}, line {number}: a mark holds only codes, with one space between: {line}"
-            );
-            marks.push((number, format!("FAM{digits}")));
+        if let Some((_, mark)) = line.split_once("// FAM")
+            && mark.starts_with(|c: char| c.is_ascii_digit())
+        {
+            for code in format!("FAM{mark}").split(' ') {
+                assert!(
+                    is_code(code),
+                    "line {number}: a mark holds only codes, with one space between: {line}"
+                );
+                marks.push((number, code.to_owned()));
+            }
         }
     }
     marks.sort_unstable();
@@ -82,16 +81,14 @@ fn marks(name: &str, source: &str) -> Vec<(u64, String)> {
 /// `stdout` with each problem's column after its line. `report` holds the same problems in the same order.
 fn with_columns(stdout: &str, report: &serde_json::Value) -> String {
     let mut problems = report["problems"].as_array().unwrap().iter();
-    let lines: Vec<String> = stdout
-        .lines()
-        .map(|line| {
-            if line.starts_with("FAM") {
-                let column = &problems.next().unwrap()["location"]["column"];
-                format!("{line}:{column}")
-            } else {
-                line.to_owned()
-            }
-        })
-        .collect();
-    lines.join("\n")
+    let mut golden = String::new();
+    for line in stdout.lines() {
+        golden.push_str(line);
+        if line.starts_with("FAM") {
+            let column = &problems.next().unwrap()["location"]["column"];
+            write!(golden, ":{column}").unwrap();
+        }
+        golden.push('\n');
+    }
+    golden
 }
