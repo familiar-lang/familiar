@@ -8,6 +8,7 @@ Familiar's own words, from `dev/design.md`, which owns their full meaning. Use t
 | tool error | `fam` itself couldn't do what was asked, such as an unknown command. It exits 2 | problem, failure |
 | problem code | A problem's fixed id, as in `FAM0031` | error code |
 | source | A `.fam` file below the project that `fam check` reads | |
+| case file | A source in `tests/fam/cases/` that marks the problems each of its lines has | |
 | syntax tree | The tree `fam` parses a source into. It keeps every character, so it prints back the source exactly | AST |
 | the one format | How every source is laid out, computed from its syntax tree. `fam fmt` writes it | style |
 | format problem | The problem a source has when its text isn't what `fam fmt` would write | |

@@ -1,0 +1,26 @@
+---
+source: tests/fam/cases.rs
+expression: golden
+---
+FAM0004  not a declaration                     case.fam:3:1
+         A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
+
+FAM0005  syntax problem                        case.fam:5:1
+         `fam` doesn't read `type` declarations yet.
+
+FAM0005  syntax problem                        case.fam:7:25
+         Expected `)`, found `->`.
+
+FAM0005  syntax problem                        case.fam:12:19
+         `fam` doesn't read parameters yet.
+
+FAM0005  syntax problem                        case.fam:12:35
+         `fam` doesn't read this return type yet.
+
+FAM0005  syntax problem                        case.fam:19:5
+         `fam` doesn't read statements other than `return` yet.
+
+FAM0005  syntax problem                        case.fam:20:5
+         `fam` doesn't read statements other than `return` yet.
+
+7 problems
