@@ -200,7 +200,7 @@ These two files are the acceptance app for the first release.
     - in Data, an `external` with a reach kind, as in `external Reports: Folder`: `target`, then for a `Program` (Jobs) `exits` and `timeout`
     - in Data, an `external` with a model contract, as in `external Answerer: Model`: `target`
 - Braces mark blocks, and blocks indent four spaces.
-- The opening brace goes on its own line for a `function`, a `provide`, an operation in a `provide`, an `api` (which always has header lines), an `mcp` (Data), a `main` (Jobs), and an `external` or `data` that has header lines. It ends its line everywhere else.
+- The opening brace goes on its own line for a `function`, a `provide`, an operation in a `provide`, an `api` (which always has header lines), an `mcp` (Data), a `main` (Jobs), and an `external` or `data` that has header lines. It ends its line everywhere else, and an `else` goes on the line of the `}` before it.
 - An empty block, such as a `match` arm that does nothing, is `{}` on its line. An `enum` that fits on one line stays on one line. An `external` with a reach kind or a model contract has no body and no braces.
 - In `api` and `test` blocks, the keyword that starts each line, `on` included, is padded to six characters, the length of `DELETE` and `expect`, then one space follows. With Jobs, in a `main` block it is padded to three, the length of `run`, then one space follows. So a line added to a block never moves the others. A serving main's one `serve` line (Jobs) and an `mcp` block's `tool` lines (Data) take one space after the keyword instead. A continuation line isn't padded, whether it continues a route, a `tool` line, a `run` line or a line of a test. In an `api` or `main` block, `on` lines come after the routes or `run` lines, sorted by failure name.
 - Beyond the margin and the padded keywords, nothing is aligned, so a name a person chose never moves other lines. A `match` arm has one space on each side of its `=>`, and never breaks before it. A long arm breaks inside its expression.
@@ -209,8 +209,8 @@ These two files are the acceptance app for the first release.
 
 - Indentation and spacing never change meaning, except inside a `"""` literal (see Strings in Types). When code is parsed, a line break ends a statement, field or clause. The line continues when:
     - it is inside parentheses or square brackets
-    - it ends with a comma, or with an operator in an expression, including the `?` and `:` of a ternary
-    - the next line starts with `.` or `?.`
+    - it ends with a comma, with an `=` or a compound form such as `+=`, or with an operator in an expression, including the `?` and `:` of a ternary
+    - the next line starts with `.`, `?.` or `{`, or with the `else` of an `if`
     - the next line starts with the `=>` of a route, a `tool` line (Data) or a `run` line (Jobs), or the `|` of a union
     - in an `api` block, the next line starts with a route's `query`, `with` or `accept` (Jobs), as a route test's may, or with one of its trailing words (see Terms)
     - in Data, in an `mcp` block, the next line starts with a `tool` line's `scope`
@@ -261,7 +261,7 @@ fails    Conflict
     - in an `expect`, its `fails`, its `within` (Data), or a run test's `exits` and `stdout` (Jobs)
 - A `uses`, `fails` or `gives` list too long for its line breaks after each comma, one name per line, each name after the first indented nine spaces to line up after the margin.
 - A long union breaks before each `|`, one member per line, each indented four more spaces than the line the union starts on.
-- A comment inside brackets stays where it is, on a line of its own or after its item, and the list around it breaks one item per line. When a declaration's `{` goes on its own line, a comment on its own line between the first line and the `{`, outside brackets, stays there, at column one. `fam fmt` drops any spaces and CRs at the end of a comment, and never rewraps one, so a long comment, like a single token that can't break, may pass 100. A line inside a `"""` literal may pass 100 too (see Strings in Types).
+- A comment inside brackets stays where it is, on a line of its own or after its item, and the list around it breaks one item per line. When a declaration's `{` goes on its own line, a comment on its own line between the first line and the `{`, outside brackets, stays there, at column one. A comment between a statement and its `{`, between a `}` and its `else`, or between an `=` and its value stays there too, and what comes after it starts the next line. `fam fmt` drops any spaces and CRs at the end of a comment, and never rewraps one, so a long comment, like a single token that can't break, may pass 100. A line inside a `"""` literal may pass 100 too (see Strings in Types).
 
 **Source text**
 
