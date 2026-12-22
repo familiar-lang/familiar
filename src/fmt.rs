@@ -167,7 +167,8 @@ impl<'a> Layout<'a> {
 
     /// `next` starts a line.
     fn blank_above(&self, next: TokenKind) -> bool {
-        (self.breaks > 1 || (self.starts_item && self.depth == 0))
+        let starts_declaration = self.starts_item && self.depth == 0;
+        (self.breaks > 1 || starts_declaration)
             && !matches!(next, TokenKind::OpenBrace | TokenKind::CloseBrace)
             && (self.starts_item || self.holds_items())
             && self
