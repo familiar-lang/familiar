@@ -54,7 +54,7 @@ pub(crate) const GAPS: [&str; 10] = [
     "\n\n// c\r\r\n\n",
 ];
 
-/// Whether `text` has no problem from parsing. When it has none, asserts the formatter's properties in Verification in `dev/design.md`, and that the formatted text has no problem.
+/// Whether `text` has no problem from parsing. When it has none, asserts the formatter's properties in Verification in `dev/design.md`, and that the formatted text has no problem from parsing.
 pub(crate) fn check(text: &str) -> bool {
     let parsed = parse(PATH, text);
     let Some(formatted) = format(&parsed) else {
@@ -68,7 +68,7 @@ pub(crate) fn check(text: &str) -> bool {
     true
 }
 
-/// Also asserts that `text` has no problem.
+/// Also asserts that `text` has no problem from parsing.
 pub(super) fn assert_program_and_format(text: &str, expected: &[Step], formatted: &str) {
     let parsed = parse(PATH, text);
     assert_eq!(program(&parsed.tree), expected, "the program of {text:?}");

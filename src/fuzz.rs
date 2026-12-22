@@ -7,7 +7,7 @@ use crate::{problems, project, syntax};
 ///
 /// # Panics
 ///
-/// Only when the tree doesn't print back the text, `Tree::check_ranges` fails, or the formatter finds a source with no problem that closes what it didn't open.
+/// Only when the tree doesn't print back the text, `Tree::check_ranges` fails, or the formatter finds a source with no problem from parsing that closes what it didn't open.
 pub fn source(bytes: &[u8]) {
     let path = "fuzz.fam";
     let problems = match project::decode(path, bytes) {

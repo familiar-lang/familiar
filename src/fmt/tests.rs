@@ -11,7 +11,7 @@ use crate::tests::FORMATTED;
 
 const PATH: &str = "test.fam";
 
-/// `None` when `text` has a problem.
+/// `None` when `text` has a problem from parsing.
 fn formatted(text: &str) -> Option<String> {
     format(&parse(PATH, text))
 }
@@ -72,7 +72,20 @@ fn format_writes_the_one_format() {
         ),
         (
             "function f()\n{\n}\nfunction g()\n{\n}",
-            "function f()\n{}\nfunction g()\n{}\n",
+            "function f()\n{}\n\nfunction g()\n{}\n",
+        ),
+        (
+            "function f() {}\n// Says g.\nfunction g() {}",
+            "function f()\n{}\n\n// Says g.\nfunction g()\n{}\n",
+        ),
+        (
+            "function f() {} // x\nfunction g() {}",
+            "function f()\n{} // x\n\nfunction g()\n{}\n",
+        ),
+        // A comment between two functions that belongs to neither.
+        (
+            "function f() {}\n// free\n\nfunction g() {}",
+            "function f()\n{}\n// free\n\nfunction g()\n{}\n",
         ),
         // The end of a comment.
         ("// a  \r\r\n", "// a\n"),
@@ -102,7 +115,7 @@ fn format_writes_the_one_format() {
 }
 
 #[test]
-fn a_source_with_any_problem_has_no_format() {
+fn a_source_with_a_problem_from_parsing_has_no_format() {
     for (text, code) in [
         ("say hello\r\n", Code::NotADeclaration),
         ("function f( {}\r\n", Code::Syntax),
@@ -115,7 +128,7 @@ fn a_source_with_any_problem_has_no_format() {
 }
 
 #[test]
-fn the_properties_refuse_a_text_with_a_problem() {
+fn the_properties_refuse_a_text_with_a_problem_from_parsing() {
     for text in ["say hello\r\n", "function f( {}\r\n"] {
         assert!(!check(text), "{text:?}");
     }
@@ -145,6 +158,7 @@ fn a_format_problem_sits_at_the_first_line_fmt_would_change() {
             1,
             "function f() -> String",
         ),
+        ("function f()\n{}\nfunction g()\n{}\n".to_owned(), 3, ""),
         ("// a\n\n\n// b\n".to_owned(), 3, "// b"),
         ("// a\n  \n// b\n".to_owned(), 2, ""),
         ("\u{feff}// a\r\n".to_owned(), 1, "// a"),
@@ -221,7 +235,7 @@ fn other_gaps_between_tokens_keep_the_properties() {
             .map(|(kind, _)| kind)
             .filter(|&kind| !is_space_or_newline(kind))
             .collect();
-        // The picks that gave a text with no problem somewhere that isn't right after a comment.
+        // The picks that gave a text with no problem from parsing somewhere that isn't right after a comment.
         let mut held_anywhere = Vec::new();
         for (place, &kind) in kinds.iter().enumerate() {
             let kept = vec![0; place];
@@ -232,7 +246,7 @@ fn other_gaps_between_tokens_keep_the_properties() {
             if kind != TokenKind::Comment {
                 held_anywhere.extend(held);
             }
-            // `check` asserts the properties itself. A text with a problem gives `false`, which is fine here.
+            // `check` asserts the properties itself. A text with a problem from parsing gives `false`, which is fine here.
             for first in picks() {
                 for second in picks() {
                     check(&regapped(source, &[&kept[..], &[first, second]].concat()));
