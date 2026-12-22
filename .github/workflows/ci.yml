@@ -126,7 +126,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # A PR is checked out merged into its base, so the first parent is the code before the change. On main it is the commit before.
           fetch-depth: 2
           persist-credentials: false
       - run: rustup toolchain install
@@ -136,13 +135,14 @@ jobs:
           key: cargo-mutants-${{ env.CARGO_MUTANTS_VERSION }}
       - run: cargo install --locked --version "$CARGO_MUTANTS_VERSION" --root ~/tools/cargo-mutants cargo-mutants
       - run: echo "$HOME/tools/cargo-mutants/bin" >> "$GITHUB_PATH"
-      - run: git diff HEAD^1 HEAD > "$RUNNER_TEMP/pr.diff"
+      # A PR is checked out merged into its base, so on a PR, as on main, the first parent is the code before the change.
+      - run: git diff HEAD^1 HEAD > pr.diff
       - run: |
           # Some mutants never stop taking memory, which takes the runner down. cargo-mutants can't limit it: https://github.com/sourcefrog/cargo-mutants/issues/594
           ulimit -v 4194304
           # 3 means that one timed out, which counts as caught. It is 3 even when another was missed.
-          cargo mutants --in-place -vV --cargo-arg=--locked --in-diff "$RUNNER_TEMP/pr.diff" || [ $? -eq 3 ]
-          [ ! -s mutants.out/missed.txt ] || { echo "::error::a mutant was missed"; exit 1; }
+          cargo mutants --in-place --cargo-arg=--locked --in-diff pr.diff || [ $? -eq 3 ]
+          [ ! -s mutants.out/missed.txt ]
 
   fuzz:
     timeout-minutes: 20
