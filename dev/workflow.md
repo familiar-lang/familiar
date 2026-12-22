@@ -62,7 +62,7 @@ Keep each prompt in `stages/<stage>/reviews/`. Give reviewers the spec sections.
 A PR's prompt also lists what in the range bears on a check. Each reviewer says whether each is justified, and looks in the diff for any the list missed.
 
 - each test, golden or schema file changed or deleted, not new ones
-- each change to the lints in a `Cargo.toml`, or to `clippy.toml` or `deny.toml`
+- each change to the lints in a `Cargo.toml`, or to `clippy.toml`, `deny.toml` or `.cargo/mutants.toml`
 - each `#[expect]` or `#[allow]` added or changed, also inside `cfg_attr`
 - each change to `AGENTS.md`, `CLAUDE.md` or `.claude/`
 - each CI file or script added, changed or deleted

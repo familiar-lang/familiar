@@ -17,6 +17,7 @@ env:
   CARGO_DENY_VERSION: 0.22.3
   CARGO_LLVM_COV_VERSION: 0.9.3
   CARGO_INSTA_VERSION: 1.49.0
+  CARGO_MUTANTS_VERSION: 27.1.0
   CARGO_FUZZ_VERSION: 0.13.2
   FUZZ_TOOLCHAIN: nightly-2026-12-01
 
@@ -118,6 +119,30 @@ jobs:
       - run: echo "$HOME/tools/cargo-insta/bin" >> "$GITHUB_PATH"
       # `cargo insta test` has no --locked. The gate fails on a stale lock.
       - run: cargo insta test --check --unreferenced=reject
+
+  mutants:
+    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/tools/cargo-mutants
+          key: cargo-mutants-${{ env.CARGO_MUTANTS_VERSION }}
+      - run: cargo install --locked --version "$CARGO_MUTANTS_VERSION" --root ~/tools/cargo-mutants cargo-mutants
+      - run: echo "$HOME/tools/cargo-mutants/bin" >> "$GITHUB_PATH"
+      # A PR is checked out merged into its base, so on a PR, as on main, the first parent is the code before the change.
+      - run: git diff HEAD^1 HEAD > pr.diff
+      - run: |
+          # Some mutants never stop taking memory, which takes the runner down. cargo-mutants can't limit it: https://github.com/sourcefrog/cargo-mutants/issues/594
+          ulimit -v 4194304
+          # 3 means that one timed out, which counts as caught. It is 3 even when another was missed.
+          cargo mutants --in-place --cargo-arg=--locked --in-diff pr.diff || [ $? -eq 3 ]
+          [ ! -s mutants.out/missed.txt ]
 
   fuzz:
     timeout-minutes: 20

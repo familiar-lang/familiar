@@ -1,7 +1,10 @@
 use strum::IntoEnumIterator;
 
 use super::format;
-use super::properties::{GAPS, SOURCES, check, is_space_or_newline, regapped, respaced, tokens};
+use super::properties::{
+    GAPS, SOURCES, assert_program_and_format, check, is_space_or_newline, program, regapped,
+    respaced, tokens,
+};
 use crate::problems::{Code, Position, Problem};
 use crate::syntax::{NodeKind, Step, TokenKind, parse};
 use crate::tests::FORMATTED;
@@ -116,6 +119,14 @@ fn the_properties_refuse_a_text_with_a_problem() {
     for text in ["say hello\r\n", "function f( {}\r\n"] {
         assert!(!check(text), "{text:?}");
     }
+}
+
+#[test]
+#[should_panic(expected = "the program of")]
+fn the_properties_fail_on_a_text_that_says_something_else() {
+    let f = parse(PATH, "function f()\n{}\n").tree;
+    let g = "function g()\n{}\n";
+    assert_program_and_format(g, &program(&f), g);
 }
 
 #[test]
