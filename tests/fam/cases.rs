@@ -30,7 +30,9 @@ fn cases() -> Vec<(String, String)> {
         .map(|entry| {
             let path = entry.unwrap().path();
             let name = path.file_stem().unwrap().to_str().unwrap();
-            (name.to_owned(), std::fs::read_to_string(&path).unwrap())
+            let source = std::fs::read_to_string(&path)
+                .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+            (name.to_owned(), source)
         })
         .collect();
     cases.sort_unstable();
@@ -41,7 +43,7 @@ fn check(name: &str, source: &str) {
     let marked = marks(source);
     let dir = project(&[("case.fam", source.as_bytes())]);
     let run = fam(dir.path(), &["check"]);
-    assert_eq!(run.stderr, "");
+    assert_eq!(run.stderr, "", "stderr");
     let json = fam(dir.path(), &["check", "--json"]);
     let report: serde_json::Value = serde_json::from_str(&json.stdout).unwrap();
     let mut reported: Vec<(u64, String)> = problems(&report)
@@ -59,7 +61,7 @@ fn check(name: &str, source: &str) {
         marked[same..],
         "reported on the left, marked on the right, from the first that differs"
     );
-    assert_eq!(run.code, i32::from(!marked.is_empty()));
+    assert_eq!(run.code, i32::from(!marked.is_empty()), "exit code");
     let golden = with_columns(&run.stdout, &report);
     insta::assert_snapshot!(format!("case_{name}"), golden);
 }
