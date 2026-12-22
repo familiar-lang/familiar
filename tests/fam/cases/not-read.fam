@@ -1,0 +1,24 @@
+// Lines that `fam` doesn't read, or that break off. Each is one problem, and what follows it is read.
+
+say hello // FAM0004
+
+type Title = String // FAM0005
+
+function noParenthesis( -> String // FAM0005
+{
+    return "a"
+}
+
+function twoForms(a: Int?) -> Text? // FAM0005 FAM0005
+{
+    return "a"
+}
+
+function otherStatement() -> String
+{
+    var total = 0 // FAM0005
+    for item in items { // FAM0005
+        return 1
+    }
+    return "a"
+}

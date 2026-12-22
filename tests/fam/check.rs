@@ -32,24 +32,6 @@ fn a_linked_source_prints_its_problem_and_exits_1() {
 }
 
 #[test]
-fn a_line_that_isnt_a_declaration_prints_its_problem_and_exits_1() {
-    let text = "say hello\n\n// Says hello.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
-    let dir = project(&[("hello.fam", text.as_bytes())]);
-    let run = fam(dir.path(), &["check"]);
-    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    insta::assert_snapshot!("check_not_a_declaration", run.stdout);
-}
-
-#[test]
-fn a_broken_signature_prints_its_problem_and_exits_1() {
-    let text = "// Says hello.\nfunction hello( -> String\n{\n    return \"Hello, world!\"\n}\n";
-    let dir = project(&[("hello.fam", text.as_bytes())]);
-    let run = fam(dir.path(), &["check"]);
-    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    insta::assert_snapshot!("check_syntax_problem", run.stdout);
-}
-
-#[test]
 fn a_source_that_isnt_in_the_one_format_prints_its_problem_and_exits_1() {
     let dir = project(&[("hello.fam", UNFORMATTED.as_bytes())]);
     let run = fam(dir.path(), &["check"]);
