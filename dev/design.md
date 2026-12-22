@@ -675,7 +675,7 @@ return match status {
     - `+ - * / %` on `Int`, and on durations and, in Data, decimals and floats as Time and Numbers say
     - `== !=` on any two values of one type, including a `T?` and a `T`, as in `due == none`, `Url` (Data), `UrlPath` (Data), `Arg` (Jobs) and `FilePath` (Jobs) included. A `Regex` and a `RandomStream` have none. Two optionals can't be compared with each other (see Optionals).
     - `< <= > >=` on numbers, strings (by code point), `Duration`, `Instant`, `Date`, `Time` and `DateTime`, but never on a `T?` outside a `data`'s `where` (see Types)
-    - `&& || !`, `??`, `?.`, and `c ? a : b`
+    - `&& || !` on `Bool`, and `??`, `?.` and `c ? a : b`
 - A ternary can't sit inside another ternary, in parentheses or not, since a chain of choices reads more plainly as `if` and `else if` with a `return` in each, or, on one value, as a `match`, which the problem points to. There are no user-defined operators.
 - From tightest to loosest:
     1. member access (`.` and `?.`) and calls
