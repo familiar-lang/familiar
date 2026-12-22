@@ -66,7 +66,7 @@ Just do it:
 
 - Issues: https://github.com/familiar-lang/familiar/issues. One epic per stage, with its work items as sub-issues. At most two issues in flight.
 - Queue: the pinned issue named Queue. `dev/workflow.md` says which item is next.
-- Workbench: `../.workbench/familiar/`. The build sequence is `plan/sequence/stages.md` there. Each stage's task plan, issues, reviews and ledger go in `stages/<stage>/` there. A ledger's last `Next:` line is its resume point.
+- Workbench: `../.workbench/familiar/`. The build sequence is `plan/sequence/stages.md` there. Each stage's task plan, issue drafts, reviews and ledger go in `stages/<stage>/` there. A ledger's last `Next:` line is its resume point.
 
 ## Routing
 
@@ -81,5 +81,5 @@ Just do it:
 | Naming a domain thing | `GLOSSARY.md` |
 | Drafting a work item | `.github/ISSUE_TEMPLATE/work-item.md` |
 | Drafting a PR body | `.github/pull_request_template.md` |
-| A change to the spec, or a release | `dev/security-read.md` |
+| A change to the spec, or a release | `dev/security-read.md`, and for the spec also Reviews in `dev/workflow.md` |
 | Recording a call that is costly to reverse | `dev/decisions/`, one `NNNN-title.md` each |
