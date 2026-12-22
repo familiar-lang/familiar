@@ -69,7 +69,7 @@ pub(crate) fn check(text: &str) -> bool {
 }
 
 /// Also asserts that `text` has no problem.
-fn assert_program_and_format(text: &str, expected: &[Step], formatted: &str) {
+pub(super) fn assert_program_and_format(text: &str, expected: &[Step], formatted: &str) {
     let parsed = parse(PATH, text);
     assert_eq!(program(&parsed.tree), expected, "the program of {text:?}");
     assert_eq!(
@@ -80,7 +80,7 @@ fn assert_program_and_format(text: &str, expected: &[Step], formatted: &str) {
 }
 
 /// What a tree's source says: the steps of its walk without the spaces and the line breaks, and each comment without what the format drops at its end.
-fn program(tree: &Tree) -> Vec<Step<'_>> {
+pub(super) fn program(tree: &Tree) -> Vec<Step<'_>> {
     tree.walk()
         .filter_map(|step| match step {
             Step::Token(kind, _) if is_space_or_newline(kind) => None,

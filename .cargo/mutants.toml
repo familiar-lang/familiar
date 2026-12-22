@@ -1,0 +1,12 @@
+# What CI's `mutants` job leaves out. "Mutants" in dev/testing.md says when a line may go here.
+
+# Only the fuzz build compiles it, so no test can catch a mutant in it.
+exclude_globs = ["src/fuzz.rs"]
+
+# Each matches names that `cargo mutants --list` prints.
+exclude_re = [
+    # The job runs on Linux, which doesn't compile the `literal` for Windows. The one for Linux has the same name.
+    '^src/project\.rs:.* literal\b',
+    # Equivalent: `place_token` starts a line for the first token whatever `starts_line` says.
+    '^src/fmt\.rs:.*delete match arm \(None, _\) in .*starts_line$',
+]

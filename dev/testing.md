@@ -62,6 +62,17 @@ What `fam` prints for people and as `--json` is pinned by golden files, so a cha
 - A unit test fails when the schema file differs from the generated schema, and prints the generated schema. Copy that into the file and read the diff in review, as for a golden. Another unit test validates real output against the file with `jsonschema`.
 - Bytes that git or an editor would normalize, such as CR LF, a byte order mark, tabs, a missing final newline or invalid UTF-8, are built in test code, never stored as fixture files.
 
+## Mutants
+
+A mutant is the code with one small change, such as `<` to `<=`, a `match` arm deleted or a function's body replaced with a fixed value. CI's `mutants` job uses cargo-mutants to run the tests on each mutant that overlaps a PR's diff. It fails when one is missed, which means that every test passed on it. The log names it, and so does a warning on its line.
+
+- A missed mutant is a clause with no failing test. Write the test, or take out the code that makes no difference.
+- A mutant that never ends is listed as a timeout. It counts as caught, since the tests ran it and didn't pass.
+- Skip a mutant only when no test can tell it from the code, or when the job doesn't compile it. The skip is a line in `.cargo/mutants.toml` that matches as little else as it can, with its reason in a comment above it. Such a line doesn't weaken the check: each review says whether it is justified (`dev/workflow.md`). Any other skip does.
+- cargo-mutants never reorders or deletes a statement, so a clause about the order of steps stays with review. It also changes no number or text in the code, and nothing in a function named `new`.
+- The job sees only code that the diff touches and that Linux compiles. A PR that changes only tests runs no mutants, so review looks at what a changed or deleted test held.
+- To see a mutant yourself, make the change the log names and run the tests. One that never ends can take all the memory there is.
+
 ## Determinism
 
 - Tests never touch the live network or the real clock. The clock and randomness are passed in.
@@ -78,7 +89,7 @@ What `fam` prints for people and as `--json` is pinned by golden files, so a cha
 
 - `bash scripts/gate.sh` runs format, lint on the code for both systems, tests and the text checks, and fails when no test ran.
 - Some tests make a file link, take away read or write access to a file or a folder, or give a file another group. On Windows a file link needs Developer Mode or an elevated shell. Without either, on a run where `CI` isn't set, a test that needs a file link prints why and skips its link cases, as Cargo's own tests do. `cargo test -- --show-output` shows the lines. CI sets `CI`, so there every link test runs. On Linux the tests that take away access or give another group need a user that isn't root and is in a second group, such as with `--group-add` in Docker. Tests that give a file an access list need a temporary folder on a file system that keeps them, such as ext4. Any other test that needs one of these fails without it, and says why.
-- CI runs the gate on both platforms, plus the dependency audit, the coverage floor, the check for snapshots no test reads, a short run of each fuzz target and the hostile-repository suite in its jail, in the `attacks` job. CodeQL checks the Rust code and the workflows too. It is set up in the repository's settings on GitHub, and `scripts/ship.sh` waits for it.
+- CI runs the gate on both platforms, plus the dependency audit, the coverage floor, the check for snapshots no test reads, the mutants of a PR's diff, a short run of each fuzz target and the hostile-repository suite in its jail, in the `attacks` job. CodeQL checks the Rust code and the workflows too. It is set up in the repository's settings on GitHub, and `scripts/ship.sh` waits for it.
 - Long runs, such as fuzz campaigns, run on demand.
 - Tools beyond the Rust toolchain, such as cargo-fuzz, are pinned in the CI workflow. A local run installs the same version with `cargo install --locked --version`.
 - A PR that adds a check shows it failing once: the PR gives the bad change and the failing output. The bad change is a real past mistake when there is one.
