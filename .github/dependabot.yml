@@ -1,3 +1,10 @@
+# A session that finds one of these PRs open reads the release notes and the
+# lock diff, takes the commit onto a branch of its own, and opens a PR with a
+# body from the template. CodeQL's default setup doesn't analyze a commit that
+# Dependabot pushes, so scripts/ship.sh refuses its PR, and Dependabot's text
+# isn't ours to edit. The new PR lands through ship.sh once CI passes, and
+# Dependabot's is closed with a link to it. An update that needs a code change,
+# or brings in a crate that owns a layer, is parked for the maintainer.
 version: 2
 updates:
   - package-ecosystem: cargo

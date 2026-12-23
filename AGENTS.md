@@ -2,15 +2,24 @@
 
 A general-purpose programming language for code that agents write and people read. The command is `fam` and source files end in `.fam`. Built in safe Rust. The design has a checker, bytecode for a virtual machine, and an HTTP runtime. Supported on Windows x64 and Linux x64.
 
-## Settings
+## What to read
 
-| Setting | Value |
+Read the page your task needs, when it needs it, and no other up front.
+
+| Task | Read |
 | --- | --- |
-| Checks | Every check a stock tool gives, each landing with the first code it can check. No custom check harness. |
-| Coverage | A floor on the product code. CI fails below it. |
-| Commit and merge | Agents commit, push, open PRs and merge on green. Red CI is the agent's to fix. |
-| Unattended runs | Allowed, with the safeguards in `dev/workflow.md`. |
-| External tools | The repo's own GitHub flow: branches, PRs, issues, comments, labels. Anything else is read-only unless the maintainer says so. Draft the write. |
+| Building, reviewing or landing an issue or a PR | `dev/workflow.md` |
+| Writing or reviewing any code | `dev/engineering.md` |
+| Writing or changing tests, adding a check, proving a change works | `dev/testing.md` |
+| The code's layout and its modules | `dev/architecture.md` |
+| What the language does, any rule | `dev/design.md`. It is about 3,700 lines: search for the section, never read it whole |
+| Naming a domain thing | `GLOSSARY.md` |
+| Opening an issue, or writing a PR's body | `.github/ISSUE_TEMPLATE/work-item.md`, `.github/pull_request_template.md` |
+| Changing the spec | `dev/spec-changes.md` and `dev/security-read.md` |
+| Planning or closing a stage | `dev/planning.md` |
+| Debugging the jail, the format checks, mutants, the schema or a fuzz target | `dev/test-suites.md` |
+| A release | `dev/security-read.md` |
+| Recording a call that is costly to reverse | `dev/decisions/`, one `NNNN-title.md` each |
 
 ## Verify
 
@@ -21,12 +30,13 @@ A general-purpose programming language for code that agents write and people rea
 
 ## Hard rules
 
-- The first code is the pattern for all code after it. Every PR should be clean, simple, written for a reason, readable and well organized. When in doubt, take the plainer option. How we write code is in `dev/engineering.md`, and the opening stages go slowly with the extra review in `dev/workflow.md`.
+- The first code is the pattern for all code after it. Every PR should be clean, simple, written for a reason, readable and well organized. When in doubt, take the plainer option.
 - Fix the cause, and never patch around it. When the right fix outgrows the issue, park the issue for the maintainer. See "Fixes" in `dev/engineering.md`.
 - `dev/design.md` is the spec. Never guess past it. A gap or a conflict is a call for the maintainer. Changing it changes a product decision.
-- Check an issue against the current code before building. Issues rot. See "An issue" in `dev/workflow.md`.
-- No agent approves its own work. See Reviews in `dev/workflow.md`.
-- Tests come first, and a test frozen after red changes only through review or the maintainer. See `dev/testing.md`.
+- Check an issue against the current code before building. Issues rot.
+- No agent approves its own work.
+- Tests come first, and a test frozen after red changes only through review or the maintainer.
+- Use every check a stock tool gives, each landing with the first code it can check. No custom check harness.
 - Use the words in `GLOSSARY.md` in code, issues and PRs.
 - Issue and PR text cites only repo files and URLs, never workbench paths or inventory row ids.
 - Pin tool versions in the repo, and install only the pinned version.
@@ -46,6 +56,7 @@ Never on your own. Park the item, add the `needs-maintainer` label, and say why 
 - Change org or repo settings, rulesets, Actions policy or secrets.
 - Weaken a check, rewrite history, or do anything destructive.
 - Contact anyone, including upstream projects. Publish a security advisory.
+- Write to any service but the repo's own GitHub: branches, PRs, issues, comments, labels. Draft the write instead.
 - A review finding you can't settle, or a product or spec call the issue and the plan don't answer.
 
 Do it, then flag it:
@@ -57,29 +68,12 @@ Do it, then flag it:
 
 Just do it:
 
-- Code, tests and docs for the issue in hand.
-- Reviews, the simplify pass and gate runs.
-- Commit, push, open and update PRs, and land green, reviewed work through `scripts/ship.sh`.
+- Code, tests and docs for the issue in hand, with its reviews, simplify pass and gate runs.
+- Commit, push, open and update PRs, and land green, reviewed work through `scripts/ship.sh`. Red CI is yours to fix.
 - Work issues, labels and the queue as `dev/workflow.md` says.
+- Run unattended, with the safeguards there.
 
 ## Where work lives
 
-- Issues: https://github.com/familiar-lang/familiar/issues. One epic per stage, with its work items as sub-issues. At most two issues in flight.
-- Queue: the pinned issue named Queue. `dev/workflow.md` says which item is next.
-- Workbench: `../.workbench/familiar/`. The build sequence is `plan/sequence/stages.md` there. Each stage's plan, issue drafts, reviews and ledger go in `stages/<stage>/` there. A ledger's last `Next:` line is its resume point.
-
-## Routing
-
-| Task | Read |
-| --- | --- |
-| Writing or reviewing any code | `dev/engineering.md` |
-| The code's layout and its modules | `dev/architecture.md` |
-| What the language does, any rule | `dev/design.md`. It is about 3,700 lines: search for the section, never read it whole |
-| Planning a stage | "A stage" in `dev/workflow.md` |
-| Writing or changing tests, adding a check, proving a change works | `dev/testing.md` |
-| Issues, reviews, branches, PRs, landing | `dev/workflow.md` |
-| Naming a domain thing | `GLOSSARY.md` |
-| Drafting a work item | `.github/ISSUE_TEMPLATE/work-item.md` |
-| Drafting a PR body | `.github/pull_request_template.md` |
-| A change to the spec, or a release | `dev/security-read.md`, and for the spec also Reviews in `dev/workflow.md` |
-| Recording a call that is costly to reverse | `dev/decisions/`, one `NNNN-title.md` each |
+- Issues: https://github.com/familiar-lang/familiar/issues. One epic per stage, with its work items as sub-issues. At most two issues in flight. The pinned issue named Queue gives the order.
+- Workbench: `../.workbench/familiar/`. Its `handoff.md` is where a session starts. Each stage's plan, issue drafts, reviews and ledger are in `stages/<stage>/` there.
