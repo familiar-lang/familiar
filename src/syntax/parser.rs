@@ -225,17 +225,18 @@ impl Parser<'_> {
         }
     }
 
-    /// Takes the name a declaration gives, and the spaces after it. `followed_by` is what comes after a name there.
+    /// Takes the name a declaration gives, and the spaces after it.
     /// A reserved word is taken too, and is a problem when `followed_by` comes next. When something else does, the caller finds that and reports it.
     fn name(&mut self, what: &str, followed_by: TokenKind) -> Result<(), Unexpected> {
         let index = self.next_token_index;
-        if !self.take(TokenKind::Reserved) {
+        let reserved = self.take(TokenKind::Reserved);
+        if !reserved {
             self.require(TokenKind::Name, what)?;
         }
         self.take(TokenKind::Space);
-        if self.peek() == Some(followed_by)
+        if reserved
+            && self.peek() == Some(followed_by)
             && let Some(word) = self.tree.tokens.get(index)
-            && word.kind == TokenKind::Reserved
         {
             let reason = format!(
                 "`{}` is a reserved word, so nothing can have it as its name.",
@@ -428,8 +429,8 @@ impl Parser<'_> {
 
     /// The next token that is code, on this line or below it. It may be the first word of a declaration line, which is past the text to read.
     fn next_code(&self) -> Option<&Token> {
-        let mut rest = self.tree.tokens.iter().skip(self.next_token_index);
-        rest.find(|token| is_code(token))
+        let index = self.find(self.next_token_index, is_code);
+        self.tree.tokens.get(index)
     }
 
     /// Takes the next token, which the caller has seen. Code that reads a function takes tokens only here.

@@ -402,6 +402,7 @@ fn text_that_goes_on_over_many_lines_is_checked_in_time() {
         "function f()\n{{\n    elif a {{}}\n{}}}\n",
         "    else {}\n".repeat(100_000)
     );
+    // No `else` is below any of these lines, so a search for one that doesn't stop at the next code is slow here.
     let no_else = format!("function g()\n{{\n{}}}\n", "    elif a {}\n".repeat(unread));
     attack(
         |project, _| {
