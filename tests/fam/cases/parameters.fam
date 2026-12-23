@@ -30,7 +30,7 @@ function typeFirst(String name) // FAM0005
 function noTypeName(Count:) // FAM0005
 {}
 
-function breaksOffLater(Count: Int, b) // FAM0009 FAM0005
+function breaksOffLater(Count: Text, b) // FAM0009 FAM0011 FAM0005
 {}
 
 // A type that isn't read ends with its parameter, so the one after it is read.

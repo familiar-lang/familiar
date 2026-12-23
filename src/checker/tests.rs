@@ -100,7 +100,7 @@ fn private_functions_clash_only_where_one_folder_can_call_both() {
 /// Each function but the one with a `)` on its next line takes three lines, so the second is at line 4 and the third at line 7.
 #[test]
 fn functions_clash_unless_each_may_be_a_dot_function() {
-    let rows: [(&[&str], &[&str]); 22] = [
+    let rows: [(&[&str], &[&str]); 23] = [
         (&["function f()", "function f()"], &["x.fam:4 sees x.fam:1"]),
         (
             &["function f()", "function f(a: Order)"],
@@ -169,6 +169,10 @@ fn functions_clash_unless_each_may_be_a_dot_function() {
             &["x.fam:4 sees x.fam:1"],
         ),
         (&["function f(a: Int?)", "function f(a: Order)"], &[]),
+        (
+            &["function f(a: Order, b: Int)", "function f(a: Invoice)"],
+            &[],
+        ),
         (&["function ()", "function ()"], &[]),
         (&["export function f()", "function f()"], &[]),
     ];

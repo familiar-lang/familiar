@@ -804,6 +804,15 @@ fn the_rest_of_a_type_is_unread_up_to_the_end_of_its_parameter() {
             &[(at(1, 17), reason)],
         );
     }
+    assert_list(
+        "(a: A\n    | B, b: Int)",
+        &[
+            (3, Parameter, "a: A\n    | B"),
+            (4, Unread, "| B"),
+            (3, Parameter, "b: Int"),
+        ],
+        &[(at(2, 5), reason)],
+    );
 }
 
 #[test]

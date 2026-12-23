@@ -316,7 +316,7 @@ impl Parser<'_> {
     fn parameter_type(&mut self, parameter: NodeId) -> Result<(), Unexpected> {
         self.require(TokenKind::Colon, "`:` and the parameter's type")?;
         self.take_until(is_code);
-        if !self.take(TokenKind::Name) && self.peek() != Some(TokenKind::OpenParen) {
+        if !self.type_start() {
             return Err(self.expected("a type name"));
         }
         self.take_until(is_code);
@@ -331,6 +331,11 @@ impl Parser<'_> {
         Ok(())
     }
 
+    /// Takes the name a type starts with, and leaves a `(` to the caller. Returns whether a type starts here.
+    fn type_start(&mut self) -> bool {
+        self.take(TokenKind::Name) || self.peek() == Some(TokenKind::OpenParen)
+    }
+
     /// The next token is the `->`.
     fn return_type(&mut self, function: NodeId) -> Result<(), Unexpected> {
         let node = self
@@ -338,7 +343,7 @@ impl Parser<'_> {
             .add(function, NodeKind::ReturnType, self.next_token_index);
         self.advance();
         self.take(TokenKind::Space);
-        if !self.take(TokenKind::Name) && self.peek() != Some(TokenKind::OpenParen) {
+        if !self.type_start() {
             self.end(node);
             return Err(self.expected("a type name after `->`"));
         }
