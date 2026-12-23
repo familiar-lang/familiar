@@ -148,11 +148,11 @@ impl Parser<'_> {
     /// The next token is the declaration's first word, and its node starts at the token `start`.
     /// Returns the node of a declaration `fam` doesn't read yet, since the lines below may stay in it.
     fn declaration(&mut self, start: usize) -> Option<NodeId> {
-        if self.next_name() == Some("private") {
+        if self.next_word() == Some("private") {
             self.advance();
             self.take(TokenKind::Space);
         }
-        let word = self.next_name();
+        let word = self.next_word();
         if word == Some("function") {
             self.function(start);
             return None;
@@ -191,7 +191,11 @@ impl Parser<'_> {
         if self.peek() == Some(TokenKind::OpenBrace) {
             self.body(node);
             if self.require_end(ends_line).is_err() {
-                self.skip(node, ends_line);
+                // Not `skip`: the function ends with this line, so the line below is a top-level line.
+                let start = self.next_token_index;
+                self.take_until(ends_line);
+                let skipped = self.tree.add(node, NodeKind::Skipped, start);
+                self.end(skipped);
             }
         }
         // `file` still has to read a declaration line that ended the function, and the comments above it.
@@ -203,8 +207,7 @@ impl Parser<'_> {
     /// Reads from the function's name up to the `{` of its body.
     fn signature(&mut self, function: NodeId) -> Result<(), Unexpected> {
         self.take(TokenKind::Space);
-        self.require(TokenKind::Name, "the function's name")?;
-        self.take(TokenKind::Space);
+        self.name("the function's name", TokenKind::OpenParen)?;
         self.parameters(function)?;
         self.take(TokenKind::Space);
         if self.peek() == Some(TokenKind::Arrow) {
@@ -212,8 +215,8 @@ impl Parser<'_> {
         }
         self.take_until(is_code);
         if self
-            .next_name()
-            .is_some_and(|name| HEADER_WORDS.contains(&name))
+            .next_word()
+            .is_some_and(|word| HEADER_WORDS.contains(&word))
         {
             self.unread(function, "header lines", |token| {
                 token.kind == TokenKind::OpenBrace
@@ -226,12 +229,36 @@ impl Parser<'_> {
         }
     }
 
+    /// Takes the name a declaration gives, and the spaces after it.
+    /// A reserved word is taken too, and is a problem when `followed_by` comes next. When something else does, the caller finds that and reports it.
+    fn name(&mut self, what: &str, followed_by: TokenKind) -> Result<(), Unexpected> {
+        let index = self.next_token_index;
+        let reserved = self
+            .next_token()
+            .filter(|token| token.kind == TokenKind::Reserved)
+            .map(|token| token.text.clone());
+        if reserved.is_some() {
+            self.advance();
+        } else {
+            self.require(TokenKind::Name, what)?;
+        }
+        self.take(TokenKind::Space);
+        if let Some(word) = reserved
+            && self.peek() == Some(followed_by)
+        {
+            let reason =
+                format!("`{word}` is a reserved word, so nothing can have it as its name.");
+            self.report(index, Code::ReservedWord, reason);
+        }
+        Ok(())
+    }
+
     fn parameters(&mut self, function: NodeId) -> Result<(), Unexpected> {
         let start = self.next_token_index;
         self.require(TokenKind::OpenParen, "`(`")?;
         let node = self.tree.add(function, NodeKind::Parameters, start);
         self.take_until(is_code);
-        if self.peek() == Some(TokenKind::Name) {
+        if self.next_word().is_some() {
             self.unread(node, "parameters", |token| {
                 matches!(
                     token.kind,
@@ -288,13 +315,15 @@ impl Parser<'_> {
 
     /// Returns whether the statement is a `return` with an unclosed string.
     fn statement(&mut self, body: NodeId) -> Result<bool, Unexpected> {
-        let unclosed = match self.next_name() {
+        let unclosed = match self.next_word() {
             Some("return") => self.return_statement(body),
+            Some("else" | "in" | "true" | "false" | "none") | None => {
+                return Err(self.expected("a statement"));
+            }
             Some(_) => {
                 self.unread_statement(body, "statements other than `return`");
                 false
             }
-            None => return Err(self.expected("a statement")),
         };
         self.require_end(statement_end())?;
         Ok(unclosed)
@@ -332,7 +361,7 @@ impl Parser<'_> {
     /// The caller has taken any spaces, line breaks and comments before the text, so the node starts with code.
     fn unread(&mut self, parent: NodeId, form: &str, ends: impl FnMut(&Token) -> bool) {
         let start = self.next_token_index;
-        self.take_until(ends);
+        self.take_text(ends);
         if start < self.next_token_index {
             self.report_unread(start, form);
             let node = self.tree.add(parent, NodeKind::Unread, start);
@@ -343,11 +372,24 @@ impl Parser<'_> {
     /// The `Skipped` node starts at the text's first code. Text with no code in it gets no node.
     fn skip(&mut self, parent: NodeId, ends: impl FnMut(&Token) -> bool) {
         let from = self.next_token_index;
-        self.take_until(ends);
+        self.take_text(ends);
         let start = self.find(from, is_code);
         if start < self.next_token_index {
             let node = self.tree.add(parent, NodeKind::Skipped, start);
             self.end(node);
+        }
+    }
+
+    /// Takes text that isn't read, which goes on over a line below it that starts with an `else`.
+    /// Text that ends at once is no text, so nothing goes on from it.
+    fn take_text(&mut self, mut ends: impl FnMut(&Token) -> bool) {
+        let start = self.next_token_index;
+        self.take_until(&mut ends);
+        while start < self.next_token_index
+            && self.next_code().is_some_and(|token| token.text == "else")
+        {
+            self.take_until(is_code);
+            self.take_until(&mut ends);
         }
     }
 
@@ -384,10 +426,17 @@ impl Parser<'_> {
         self.next_token().map(|token| token.kind)
     }
 
-    fn next_name(&self) -> Option<&str> {
+    /// The next token's text, when it is a name or a reserved word.
+    fn next_word(&self) -> Option<&str> {
         self.next_token()
-            .filter(|token| token.kind == TokenKind::Name)
+            .filter(|token| matches!(token.kind, TokenKind::Name | TokenKind::Reserved))
             .map(|token| token.text.as_str())
+    }
+
+    /// The next token that is code, on this line or below it. It may be the first word of a declaration line, which is past the text to read.
+    fn next_code(&self) -> Option<&Token> {
+        let index = self.find(self.next_token_index, is_code);
+        self.tree.tokens.get(index)
     }
 
     /// Takes the next token, which the caller has seen. Code that reads a function takes tokens only here.
@@ -511,6 +560,7 @@ fn statement_end() -> impl FnMut(&Token) -> bool {
 
 /// What ends text that may go on over several lines: a token of kind `closing`, or the end of a line.
 /// The text goes on over a line's end while a `(` or `[` is open, or when its last code is one of `goes_on_after`.
+/// It doesn't ask about the line below, which `Parser::take_text` does.
 /// It keeps the open brackets and the last code as it is asked, so each text needs a new one.
 #[expect(
     clippy::arithmetic_side_effects,
@@ -565,6 +615,7 @@ fn kind_name(kind: TokenKind) -> &'static str {
         TokenKind::Newline => "the end of the line",
         TokenKind::Comment => "a comment",
         TokenKind::Name => "a name",
+        TokenKind::Reserved => "a reserved word",
         TokenKind::String => "a string",
         TokenKind::UnclosedString => "an unclosed string",
         TokenKind::OpenParen => "`(`",

@@ -22,6 +22,26 @@ pub(super) const INPUTS: [&str; 10] = [
     "a\u{feff}b",
 ];
 
+/// Written apart from `RESERVED_WORDS` in `src/syntax/lexer.rs`, so a changed list turns the tests red.
+pub(super) const RESERVED: [&str; 16] = [
+    "let",
+    "var",
+    "return",
+    "fail",
+    "if",
+    "else",
+    "for",
+    "in",
+    "break",
+    "continue",
+    "match",
+    "try",
+    "unreachable",
+    "true",
+    "false",
+    "none",
+];
+
 /// A text that holds every kind of token, and `é`.
 const SAMPLE: &str = "\u{feff}// Says hello.\r\nfunction hello() -> String\n{\n\treturn \"Hello, é\";\n}\n/* a\n*/ x === 'c' $ _1\n\"open";
 
@@ -34,7 +54,7 @@ fn the_sample_holds_every_kind_of_token() {
 }
 
 #[test]
-fn declaration_start_reads_a_keyword_then_a_name_or_string() {
+fn declaration_start_reads_a_keyword_then_a_word_or_string() {
     for keyword in [
         "type", "data", "enum", "const", "external", "provide", "function", "api", "test",
     ] {
@@ -56,6 +76,7 @@ fn declaration_start_reads_a_keyword_then_a_name_or_string() {
         ("function\"a\"", Start::DeclarationLine),
         ("function é", Start::DeclarationLine),
         ("function _f", Start::DeclarationLine),
+        ("function match", Start::DeclarationLine),
         ("function (", Start::Keyword),
         ("type", Start::Keyword),
         ("function 'a'", Start::Keyword),

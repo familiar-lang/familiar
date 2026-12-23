@@ -1,0 +1,24 @@
+// Reserved words as the names of functions. Each is one problem at the word, and the rest of its function is read.
+
+function match() -> String // FAM0010
+{
+    return "a // FAM0005
+}
+
+function in() // FAM0010
+{}
+
+// Nothing has the name `match`, so this one doesn't clash with the first.
+function match() // FAM0010
+{}
+
+// These words are keywords only where one is expected, so each is a right name.
+
+function type()
+{}
+
+function data()
+{}
+
+function test()
+{}

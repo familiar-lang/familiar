@@ -122,6 +122,16 @@ fn fmt_leaves_a_file_with_a_syntax_problem_and_exits_1() {
 }
 
 #[test]
+fn fmt_leaves_a_file_with_any_problem_from_parsing() {
+    let text = "function match ( )\n{}\n";
+    let dir = project(&[("match.fam", text.as_bytes())]);
+    let run = fam(dir.path(), &["fmt"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    assert_eq!(codes(&run.stdout), ["FAM0010"], "{}", run.stdout);
+    assert_eq!(bytes(&dir.path().join("match.fam")), text.as_bytes());
+}
+
+#[test]
 fn fmt_leaves_a_file_too_large_and_exits_1() {
     let big = vec![b'\n'; FILE_LIMIT + 1];
     let dir = project(&[("big.fam", &big), ("hello.fam", UNFORMATTED.as_bytes())]);

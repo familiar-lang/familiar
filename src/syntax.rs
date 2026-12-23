@@ -15,7 +15,7 @@ pub(crate) const DECLARATION_KEYWORDS: [&str; 9] = [
 /// Unicode counts them as letters, but a reader can't see them.
 const HANGUL_FILLERS: [char; 4] = ['\u{115f}', '\u{1160}', '\u{3164}', '\u{ffa0}'];
 
-/// How a line starts a declaration: not at all, with a keyword and no name or string after it, or as a declaration line.
+/// How a line starts a declaration: not at all, with a keyword and no word or string after it, or as a declaration line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Start {
     None,
@@ -206,12 +206,13 @@ impl Tree {
             .filter(|token| is_code(token))
     }
 
-    /// `None` when no `(` follows the word on its line.
+    /// `None` when no `(` follows the word on its line, or when the word is a reserved one.
     pub(crate) fn function_name(&self, id: NodeId) -> Option<&Token> {
         self.child(id, NodeKind::Parameters)?;
         self.own(id)
             .skip_while(|token| token.text != "function")
             .nth(1)
+            .filter(|token| token.kind == TokenKind::Name)
     }
 
     /// Asks about the first word alone, since a function may be named `private`.
