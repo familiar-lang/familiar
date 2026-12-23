@@ -370,10 +370,10 @@ fn row(name: &str, value: &str) -> String {
 
 /// Each word in backticks, with `last` before the last one, as in "`a`, `b` or `c`".
 pub(crate) fn listed(words: &[&str], last: &str) -> String {
-    let words: Vec<_> = words.iter().map(|word| format!("`{word}`")).collect();
-    match words.as_slice() {
-        [rest @ .., end] if !rest.is_empty() => format!("{} {last} {end}", rest.join(", ")),
-        _ => words.concat(),
+    match words {
+        [] => String::new(),
+        [only] => format!("`{only}`"),
+        [rest @ .., end] => format!("`{}` {last} `{end}`", rest.join("`, `")),
     }
 }
 

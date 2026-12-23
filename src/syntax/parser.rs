@@ -279,22 +279,17 @@ impl Parser<'_> {
             .add(function, NodeKind::ReturnType, self.next_token_index);
         self.advance();
         self.take(TokenKind::Space);
-        let named = if self.peek() == Some(TokenKind::OpenParen) {
-            Ok(())
-        } else {
-            self.require(TokenKind::Name, "a type name after `->`")
-        };
-        if named.is_ok() {
-            self.take(TokenKind::Space);
-            let after_name = self.next_token_index;
-            if self.next_code().is_some_and(|token| token.text == "|") {
-                self.take_until(is_code);
-            }
-            let ends = text_end(TokenKind::OpenBrace, &[]);
-            self.unread(after_name, node, "this return type", ends);
+        if !self.take(TokenKind::Name) && self.peek() != Some(TokenKind::OpenParen) {
+            self.end(node);
+            return Err(self.expected("a type name after `->`"));
         }
+        self.take(TokenKind::Space);
+        let after_name = self.next_token_index;
+        self.take_to_code(|token| token.text == "|");
+        let ends = text_end(TokenKind::OpenBrace, &[]);
+        self.unread(after_name, node, "this return type", ends);
         self.end(node);
-        named
+        Ok(())
     }
 
     /// The next token is the `{`. A body with no `}` runs to the end of the text to read.
@@ -312,28 +307,23 @@ impl Parser<'_> {
                 }
                 break;
             }
-            let statement = self.statement(node);
-            if statement.is_err() {
-                self.skip(node, statement_end());
-            }
-            unclosed = statement.unwrap_or(false);
+            unclosed = self.statement(node);
             self.take_until(is_code);
         }
         self.end(node);
     }
 
     /// Returns whether the statement is a `return` with an unclosed string.
-    fn statement(&mut self, body: NodeId) -> Result<bool, Unexpected> {
+    fn statement(&mut self, body: NodeId) -> bool {
         match self.next_word() {
-            Some("return") => Ok(self.return_statement(body)),
+            Some("return") => return self.return_statement(body),
             Some("else" | "in" | "true" | "false" | "none") | None => {
-                Err(self.expected("a statement"))
+                self.expected("a statement");
+                self.skip(body, statement_end());
             }
-            Some(_) => {
-                self.unread_statement(body, "statements other than `return`");
-                Ok(false)
-            }
+            Some(_) => self.unread_statement(body, "statements other than `return`"),
         }
+        false
     }
 
     /// The next token is the `return`. Returns whether what it returns is an unclosed string.
@@ -365,10 +355,9 @@ impl Parser<'_> {
     /// The value is `parent`'s last child. Text that goes on from it, on its line or below, is one problem, and goes into one `Unread` node with the value.
     fn rest_of_value(&mut self, parent: NodeId) {
         if self.require_end(statement_end()).is_ok() {
-            if !self.next_code().is_some_and(starts_no_statement) {
+            if !self.take_to_code(starts_no_statement) {
                 return;
             }
-            self.take_until(is_code);
             let ahead = self.tree.tokens.iter().skip(self.next_token_index);
             let start = join(ahead.take(2));
             if start.starts_with('.') || start.starts_with("?.") {
@@ -417,11 +406,8 @@ impl Parser<'_> {
         let start = self.next_token_index;
         self.take_until(&mut ends);
         while start < self.next_token_index
-            && self
-                .next_code()
-                .is_some_and(|token| token.text == "else" || starts_no_statement(token))
+            && self.take_to_code(|token| token.text == "else" || starts_no_statement(token))
         {
-            self.take_until(is_code);
             self.take_until(&mut ends);
         }
     }
@@ -466,10 +452,15 @@ impl Parser<'_> {
             .map(|token| token.text.as_str())
     }
 
-    /// The next token that is code, on this line or below it. It may be the first word of a declaration line, which is past the text to read.
-    fn next_code(&self) -> Option<&Token> {
+    /// Takes the spaces, line breaks and comments before the next code, on this line or below it, when that code is `wanted`. Returns whether it is.
+    /// The code may be the first word of a declaration line, which is past the text to read.
+    fn take_to_code(&mut self, wanted: impl FnOnce(&Token) -> bool) -> bool {
         let index = self.find(self.next_token_index, is_code);
-        self.tree.tokens.get(index)
+        let found = self.tree.tokens.get(index).is_some_and(wanted);
+        if found {
+            self.take_until(is_code);
+        }
+        found
     }
 
     /// Takes the next token, which the caller has seen. Code that reads a function takes tokens only here.

@@ -43,41 +43,26 @@ fn example(code: Code) -> Option<Build> {
             let text = format!("say hello\n\n{FORMATTED}");
             Some(project(&[("hello.fam", text.as_bytes())]))
         }),
-        Code::Syntax => Some(|| {
-            let text = FORMATTED.replace("hello()", "hello(");
-            Some(project(&[("hello.fam", text.as_bytes())]))
-        }),
-        Code::Format => Some(|| {
-            let text = FORMATTED.replace("String\n{", "String {");
-            Some(project(&[("hello.fam", text.as_bytes())]))
-        }),
+        Code::Syntax => Some(|| Some(edited("hello()", "hello("))),
+        Code::Format => Some(|| Some(edited("String\n{", "String {"))),
         Code::TooLarge => Some(|| Some(project(&[("big.fam", &vec![b'\n'; FILE_LIMIT + 1])]))),
         Code::NameClash => Some(|| {
             let text = FORMATTED.as_bytes();
             Some(project(&[("a.fam", text), ("b.fam", text)]))
         }),
-        Code::NameStyle => Some(|| {
-            let text = FORMATTED.replace("hello()", "say_hello()");
-            Some(project(&[("hello.fam", text.as_bytes())]))
-        }),
-        Code::ReservedWord => Some(|| {
-            let text = FORMATTED.replace("hello()", "match()");
-            Some(project(&[("hello.fam", text.as_bytes())]))
-        }),
-        Code::UnknownName => Some(|| {
-            let text = FORMATTED.replace("-> String", "-> Text");
-            Some(project(&[("hello.fam", text.as_bytes())]))
-        }),
-        Code::WrongType => Some(|| {
-            let text = FORMATTED.replace("-> String", "-> Int");
-            Some(project(&[("hello.fam", text.as_bytes())]))
-        }),
-        Code::MissingReturn => Some(|| {
-            let text = FORMATTED.replace("{\n    return \"Hello, world!\"\n}", "{}");
-            Some(project(&[("hello.fam", text.as_bytes())]))
-        }),
+        Code::NameStyle => Some(|| Some(edited("hello()", "say_hello()"))),
+        Code::ReservedWord => Some(|| Some(edited("hello()", "match()"))),
+        Code::UnknownName => Some(|| Some(edited("-> String", "-> Text"))),
+        Code::WrongType => Some(|| Some(edited("-> String", "-> Int"))),
+        Code::MissingReturn => Some(|| Some(edited("{\n    return \"Hello, world!\"\n}", "{}"))),
         Code::UnhandledFailure => None,
     }
+}
+
+/// A project of `FORMATTED` alone, with `from` replaced by `to`.
+fn edited(from: &str, to: &str) -> TempDir {
+    let text = FORMATTED.replace(from, to);
+    project(&[("hello.fam", text.as_bytes())])
 }
 
 /// A project that triggers nothing, or `None` while the corrected example is owed.

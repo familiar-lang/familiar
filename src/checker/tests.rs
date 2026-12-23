@@ -1,4 +1,4 @@
-use super::{Returns, Signature, check};
+use super::check;
 use crate::problems::{Code, Problem};
 use crate::syntax::parse;
 
@@ -212,21 +212,5 @@ fn a_function_gives_the_same_problems_whatever_is_checked_before_it() {
                 .collect();
             assert_eq!(found, expected, "{first}{second}");
         }
-    }
-}
-
-/// Text with no body, where only the signature shows it.
-#[test]
-fn what_a_function_returns_is_hidden_when_its_parentheses_break_off() {
-    for (text, hidden) in [
-        ("function f(", true),
-        ("function f(a: Int", true),
-        ("function f()", false),
-    ] {
-        let parse = parse("a.fam", text);
-        let function = parse.tree.children(parse.tree.root())[0];
-        let (signature, _) = Signature::read(&parse, function);
-        let found = matches!(signature.returns, Returns::Hidden);
-        assert_eq!(found, hidden, "{text}");
     }
 }

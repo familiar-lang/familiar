@@ -129,7 +129,7 @@ pub(crate) enum NodeKind {
     String,
     /// An expression that breaks off, such as a string with no closing quote.
     Incomplete,
-    /// A form the design allows and `fam` doesn't read yet, or a value with the text that goes on from it, whose node is then its child.
+    /// A form the design allows and `fam` doesn't read yet, or a value and the text that goes on from it, with the value's node as its child.
     Unread,
     /// Text that recovery passed over, such as a run of top-level lines that aren't declarations.
     Skipped,

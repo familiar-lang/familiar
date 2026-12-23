@@ -44,7 +44,6 @@ impl Type {
     }
 }
 
-/// What a function's first lines say to the code that calls it.
 struct Signature {
     returns: Returns,
 }
@@ -130,11 +129,10 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
     problems
 }
 
-/// `node` is a return type, and the problem is as for `Signature::read`.
-fn read_type(parse: &Parse, node: NodeId) -> (Returns, Option<Problem>) {
+fn read_type(parse: &Parse, return_type: NodeId) -> (Returns, Option<Problem>) {
     let tree = &parse.tree;
-    let is_read = tree.child(node, NodeKind::Unread).is_none();
-    let Some(name) = tree.type_name(node).filter(|_| is_read) else {
+    let unread = tree.child(return_type, NodeKind::Unread);
+    let (Some(name), None) = (tree.type_name(return_type), unread) else {
         return (Returns::Hidden, None);
     };
     if let Some(known) = TYPES.into_iter().find(|known| known.name() == name.text) {
@@ -148,19 +146,13 @@ fn read_type(parse: &Parse, node: NodeId) -> (Returns, Option<Problem>) {
     (Returns::Hidden, Some(problem.naming(&name.text)))
 }
 
-/// Whether a function whose `->` wasn't read may have one: its `( )` isn't there or breaks off, text before its body was skipped, or its header lines hold an `->`.
+/// For a function whose `->` wasn't read. After a `( )` that breaks off, the text before the body was skipped.
 fn may_hide_an_arrow(tree: &Tree, function: NodeId) -> bool {
-    let closed = tree
-        .child(function, NodeKind::Parameters)
-        .is_some_and(|parameters| tree.closing(parameters, TokenKind::CloseParen).is_some());
     let children = tree.children(function).iter();
     let mut first_lines = children.take_while(|&&id| tree.kind(id) != NodeKind::Body);
-    !closed
-        || first_lines.any(|&id| match tree.kind(id) {
-            NodeKind::Skipped => true,
-            NodeKind::Unread => tree.holds(id, TokenKind::Arrow),
-            _ => false,
-        })
+    tree.child(function, NodeKind::Parameters).is_none()
+        || first_lines
+            .any(|&id| tree.kind(id) == NodeKind::Skipped || tree.holds(id, TokenKind::Arrow))
 }
 
 fn check_body(parse: &Parse, function: NodeId, signature: &Signature) -> Vec<Problem> {
@@ -196,35 +188,29 @@ fn check_body(parse: &Parse, function: NodeId, signature: &Signature) -> Vec<Pro
 
 fn check_return(parse: &Parse, id: NodeId, returns: Returns) -> Option<Problem> {
     let tree = &parse.tree;
-    let value = match tree.children(id).first() {
-        Some(&value) if tree.kind(value) == NodeKind::String => Some((value, Type::String)),
+    let value = tree.children(id).first().copied();
+    let found = match value.map(|value| tree.kind(value)) {
+        Some(NodeKind::String) => Some(Type::String),
         Some(_) => return None,
         None => None,
     };
-    let (place, reason) = match (returns, value) {
-        (Returns::Type(wanted), None) => (
-            id,
-            format!(
-                "This function returns `{}`, and this `return` has no value.",
-                wanted.name()
-            ),
+    let reason = match (returns, found) {
+        (Returns::Type(wanted), None) => format!(
+            "This function returns `{}`, and this `return` has no value.",
+            wanted.name()
         ),
-        (Returns::Type(wanted), Some((value, found))) if found != wanted => (
-            value,
-            format!(
-                "This function returns `{}`, and this is `{}`.",
-                wanted.name(),
-                found.name()
-            ),
+        (Returns::Type(wanted), Some(found)) if found != wanted => format!(
+            "This function returns `{}`, and this is `{}`.",
+            wanted.name(),
+            found.name()
         ),
-        (Returns::Nothing, Some((value, _))) => (
-            value,
+        (Returns::Nothing, Some(_)) => {
             "This function returns nothing, and this `return` has a value. A function's type goes after `->`."
-                .to_owned(),
-        ),
+                .to_owned()
+        }
         _ => return None,
     };
-    let location = parse.location(tree.first_token(place)?);
+    let location = parse.location(tree.first_token(value.unwrap_or(id))?);
     Some(Problem::new(Code::WrongType, location, reason))
 }
 

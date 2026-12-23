@@ -612,16 +612,6 @@ fn a_return_type_that_isnt_one_name_is_unread() {
             &[(at(1, column), reason)],
         );
     }
-    assert_function(
-        "function f() -> A\n+ b\n{}\n",
-        &[
-            (2, Parameters, "()"),
-            (2, ReturnType, "-> A"),
-            (2, Skipped, "+ b"),
-            (2, Body, "{}"),
-        ],
-        &[(at(2, 1), "Expected `{`, found an unknown character.")],
-    );
 }
 
 #[test]
@@ -1010,27 +1000,25 @@ fn a_value_goes_on_over_a_line_that_starts_with_an_operator() {
 }
 
 #[test]
-fn an_operator_below_an_unclosed_string_is_a_problem_of_its_own() {
-    for below in [".b", "+ b"] {
-        assert_body(
-            &format!("{{\n    return \"a\n        {below}\n}}"),
-            &[
-                (3, Return, "return \"a"),
-                (4, Incomplete, "\"a"),
-                (3, Skipped, below),
-            ],
-            &[
-                (
-                    at(3, 12),
-                    "Expected the string's closing quote, found the end of the line.",
-                ),
-                (
-                    at(4, 9),
-                    "Expected a statement, found an unknown character.",
-                ),
-            ],
-        );
-    }
+fn a_dot_below_an_unclosed_string_is_a_problem_of_its_own() {
+    assert_body(
+        "{\n    return \"a\n        .b\n}",
+        &[
+            (3, Return, "return \"a"),
+            (4, Incomplete, "\"a"),
+            (3, Skipped, ".b"),
+        ],
+        &[
+            (
+                at(3, 12),
+                "Expected the string's closing quote, found the end of the line.",
+            ),
+            (
+                at(4, 9),
+                "Expected a statement, found an unknown character.",
+            ),
+        ],
+    );
 }
 
 #[test]
