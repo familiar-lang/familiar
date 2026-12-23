@@ -27,6 +27,9 @@ function éclair() // FAM0009
 function area²() // FAM0009
 {}
 
+private function say_bye() // FAM0009
+{}
+
 function say_hello() // FAM0008 FAM0009
 {}
 
