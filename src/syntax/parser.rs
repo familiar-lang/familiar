@@ -191,7 +191,7 @@ impl Parser<'_> {
         if self.peek() == Some(TokenKind::OpenBrace) {
             self.body(node);
             if self.require_end(ends_line).is_err() {
-                // Not `skip`, whose text goes on over an `else`: no `if` is open here.
+                // Not `skip`: the function ends with this line, so the line below is a top-level line.
                 let start = self.next_token_index;
                 self.take_until(ends_line);
                 let skipped = self.tree.add(node, NodeKind::Skipped, start);

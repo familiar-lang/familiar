@@ -856,6 +856,7 @@ fn text_that_isnt_read_goes_on_over_a_line_that_starts_with_an_else() {
         "if a {\n    }\n    else {\n    }",
         "elif a {\n    }\n    else {\n    }",
         "if a {\n    } // why\n\n    // more\n    else {\n    }",
+        "if a {\n    }\n    else if b {\n    }\n    else {\n    }",
     ] {
         assert_one_unread(statement);
     }
@@ -903,20 +904,22 @@ fn text_that_isnt_read_goes_on_over_a_line_that_starts_with_an_else() {
             ],
         ),
         (
-            "elif a {}\n    true",
-            &[(3, Unread, "elif a {}"), (3, Skipped, "true")],
-            &[
-                (at(3, 5), unread),
-                (at(4, 5), "Expected a statement, found a reserved word."),
-            ],
-        ),
-        (
             "elif a {}\n    elsewhere()",
             &[(3, Unread, "elif a {}"), (3, Unread, "elsewhere()")],
             &[(at(3, 5), unread), (at(4, 5), unread)],
         ),
     ] {
         assert_body(&format!("{{\n    {lines}\n}}"), statements, problems);
+    }
+    for word in ["in", "true", "false", "none"] {
+        assert_body(
+            &format!("{{\n    elif a {{}}\n    {word}\n}}"),
+            &[(3, Unread, "elif a {}"), (3, Skipped, word)],
+            &[
+                (at(3, 5), unread),
+                (at(4, 5), "Expected a statement, found a reserved word."),
+            ],
+        );
     }
 }
 
@@ -1090,6 +1093,11 @@ fn a_reserved_word_is_a_name_only_with_what_follows_one() {
             &[(at(1, column), &format!("Expected `(`, found {found}."))],
         );
     }
+    assert_function(
+        "function match",
+        &[],
+        &[(at(1, 15), "Expected `(`, found the end of the file.")],
+    );
 }
 
 #[test]
