@@ -41,7 +41,7 @@ In the first two steps, when only one of the two readers asks for another approa
 
 ## The close
 
-- Fix or delete stale docs. Then look once at the whole: what no longer earns its place in the code, the tests, the docs and the workbench's tools, and whether the seams between the modules still sit right. Each cut has a reason, never a word count. Settle each line of the workbench's `tools/wanted.md`, where sessions note what a standard prompt or script lacked.
+- Fix or delete stale docs. Then look once at the whole: what no longer earns its place in the code, the tests, the docs and the workbench's tools, and whether the seams between the modules still sit right. Settle each line of the workbench's `tools/wanted.md`, where sessions note what a standard prompt or script lacked.
 - Find the mistakes that happened twice in the stage's accepted review findings, reverts and the maintainer's corrections. Two count as one mistake when one fix would have stopped both. Also find each rule that changed twice. Fix each at the highest level that works: the design, then a type, then a check, then a test. Prose comes last, with the reason in the ledger. A change to `dev/design.md` is the maintainer's call.
 - A fix or a cut too big for the close PR becomes an issue.
 - Recheck each upstream ignore (`dev/testing.md`).

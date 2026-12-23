@@ -43,7 +43,7 @@ One branch and one PR per issue, named `<issue>-<slug>`, as in `12-check-reads-a
 - A PR that changes the spec, and besides it only `GLOSSARY.md` and the docs that follow from the spec, takes the steps of `dev/spec-changes.md`.
 - Every other PR gets both steps. So does one of the first two kinds when it also changes product code, test code, the spec, this page, `dev/planning.md` or `dev/spec-changes.md`. When a PR changes the spec, the lead reviewer also does the security read of `dev/security-read.md`.
 
-When the last early round or the last read finds something, or the lead reviewer upholds a finding: the main session checks a minor fix against its finding. An important or critical fix goes back to the reviewer that raised it, which reads the fix and not the whole work again. A finding still open after that parks the work for the maintainer.
+When the last early round or the last read finds something, or the lead reviewer upholds a finding: the main session checks a minor fix against its finding. An important or critical fix goes back to the reviewer that raised it, which reads the fix and not the whole work again. The cross-provider reviewer reads only once, so the lead reviewer checks the fix of a finding it raised, or the fresh reviewer when there is no last read. A finding still open after that parks the work for the maintainer.
 
 A skill's own reviews don't run on top of these.
 
@@ -84,7 +84,7 @@ The PR's reviews table shows each reviewer's last verdict and the range it cover
 
 ## The ledger
 
-`stages/<stage>/ledger.md` records what isn't on GitHub or in a review's file. One event is one line, of a sentence or two, and the last line starts with `Next:`. A session reads it only when the one before stopped in the middle of an issue, and at the stage's close.
+`stages/<stage>/ledger.md` records what isn't on GitHub or in a review's file. One event is one line, of a sentence or two, and the last line starts with `Next:`. A session reads it when the one before stopped in the middle of an issue, while a stage is being planned, and at the stage's close.
 
 ```text
 - Ruling: problem codes are four digits. Reason: the design fixes FAM0031. If wrong: a rename across goldens, hours.
