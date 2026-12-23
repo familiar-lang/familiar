@@ -5,7 +5,7 @@ expression: run.stdout
 wrote c.fam
 
 FAM0005  syntax problem                        a.fam:2
-         Expected `)`, found `->`.
+         Expected a parameter's name or `)`, found `->`.
 
 FAM0004  not a declaration                     b.fam:1
          A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.

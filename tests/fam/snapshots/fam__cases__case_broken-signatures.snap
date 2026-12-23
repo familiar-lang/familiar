@@ -3,7 +3,7 @@ source: tests/fam/cases.rs
 expression: golden
 ---
 FAM0005  syntax problem                        case.fam:3:13
-         Expected `)`, found `->`.
+         Expected a parameter's name or `)`, found `->`.
 
 FAM0005  syntax problem                        case.fam:8:12
          Expected `(`, found `->`.

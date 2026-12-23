@@ -180,13 +180,8 @@ impl Parser<'_> {
         self.advance();
         if self.signature(node).is_err() {
             // The token found is never the body's `{`, so a `{` found is skipped with its block.
-            let mut first = true;
-            let opens_body = |token: &Token| {
-                let opens = token.kind == TokenKind::OpenBrace && !first;
-                first = false;
-                opens
-            };
-            self.skip(node, outside_braces(opens_body));
+            let found_brace = self.peek() == Some(TokenKind::OpenBrace);
+            self.skip(node, outside_braces(opens_body(!found_brace)));
         }
         if self.peek() == Some(TokenKind::OpenBrace) {
             self.body(node);
@@ -272,7 +267,7 @@ impl Parser<'_> {
         let closed = if has_parameter {
             self.parameter_list(node)
         } else {
-            self.require(TokenKind::CloseParen, "`)`")
+            self.require(TokenKind::CloseParen, "a parameter's name or `)`")
         };
         self.end(node);
         if has_parameter {
@@ -652,15 +647,35 @@ fn ends_line(token: &Token) -> bool {
     matches!(token.kind, TokenKind::Newline | TokenKind::Comment)
 }
 
-/// What ends the text of a parameter's type: the `,` or `)` after the parameter, a `{`, or an `->` that isn't right after a `)`.
-/// One right after a `)` is a function type's own.
+/// What opens a function's body in text that isn't read: a `{`, unless it is right after an open bracket or an operator, where it starts a value or a type.
+/// `may_open` says whether a `{` can open it before any other code.
+fn opens_body(mut may_open: bool) -> impl FnMut(&Token) -> bool {
+    move |token| {
+        let opens = may_open && token.kind == TokenKind::OpenBrace;
+        if is_code(token) {
+            may_open = match token.text.as_str() {
+                "(" | "[" => false,
+                // Either may end a type, and the `>` of an `=>` comes after its `=`.
+                ">" | "?" => may_open,
+                text => !GOES_ON_AFTER.contains(&text),
+            };
+        }
+        opens
+    }
+}
+
+/// What ends the text of a parameter's type: the `,` or `)` after the parameter, the `{` of the body, or an `->` that isn't right after a `)`.
+/// One right after a `)` is a function type's own. Its own blocks are taken whole.
 fn type_end() -> impl FnMut(&Token) -> bool {
     // What closes each `(`, `[` and `<` that is open, the innermost last.
     let mut closing = Vec::new();
     let mut after_parentheses = false;
-    move |token| {
+    let mut opens_body = opens_body(true);
+    outside_braces(move |token| {
+        if opens_body(token) {
+            return true;
+        }
         match token.text.as_str() {
-            "{" => return true,
             "->" if !after_parentheses => return true,
             "," | ")" if closing.is_empty() => return true,
             "(" => closing.push(")"),
@@ -674,7 +689,7 @@ fn type_end() -> impl FnMut(&Token) -> bool {
             after_parentheses = token.kind == TokenKind::CloseParen;
         }
         false
-    }
+    })
 }
 
 /// What ends a statement: a `}` it didn't open, or the end of a line it doesn't go on over. Its own blocks are taken whole.

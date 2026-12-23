@@ -685,17 +685,43 @@ fn a_parameter_that_breaks_off_ends_the_list() {
             &[first],
             "Expected `,` or `)`, found `===`.",
         ),
-        ("(", ", a: Int)", &[], "Expected `)`, found `,`."),
+        (
+            "(a: Int",
+            " /* x */, b: Int)",
+            &[first],
+            "Expected `,` or `)`, found a block comment.",
+        ),
+        (
+            "(",
+            ", a: Int)",
+            &[],
+            "Expected a parameter's name or `)`, found `,`.",
+        ),
         (
             "(",
             "*args: Int)",
             &[],
-            "Expected `)`, found an unknown character.",
+            "Expected a parameter's name or `)`, found an unknown character.",
         ),
     ] {
         let spaces = rest.len() - rest.trim_start().len();
         let position = at(1, "function f".len() + read.len() + spaces + 1);
         assert_broken_list(read, rest, parameters, &[(position, reason)]);
+    }
+}
+
+#[test]
+fn a_block_in_the_rest_of_a_list_isnt_the_body() {
+    let reason = "Expected `:` and the parameter's type, found `,`.";
+    for rest in [
+        ", b = {})",
+        ",\n    { b, c })",
+        ", b = () => {})",
+        ", b = c({}))",
+        ", b = [{ c: 1 }])",
+        ", b: { c: Int })",
+    ] {
+        assert_broken_list("(a", rest, &[(3, Parameter, "a")], &[(at(1, 13), reason)]);
     }
 }
 
@@ -748,12 +774,7 @@ fn the_rest_of_a_type_is_unread_up_to_the_end_of_its_parameter() {
     let reason = "`fam` doesn't read this parameter yet.";
     for unread in [
         "?",
-        "[Int]",
-        "<String, List<Int>>",
-        "= b > 1",
-        "= f(b > 1, 2)",
         "= b ? 1 : 2",
-        "(1, 2)",
         ".B",
         "| B",
         "[\n    B,\n    C\n]",
@@ -762,11 +783,15 @@ fn the_rest_of_a_type_is_unread_up_to_the_end_of_its_parameter() {
         // Only a bracket's own closes it, and only the innermost open one.
         "([b), c])",
         "[b), c]",
-        "[b>, c]",
         "(b], c)",
         "<b), c>",
         // A closing one that nothing opened is text.
         "] > b",
+        // A block that is no body is taken whole.
+        "= { b: { c: 1 }, d: 2 }",
+        "= () => {}",
+        "<{ b: B, c: C }>",
+        "| { b: B, c: C }",
     ] {
         let first = format!("a: A {unread}");
         assert_list(
@@ -776,11 +801,6 @@ fn the_rest_of_a_type_is_unread_up_to_the_end_of_its_parameter() {
                 (4, Unread, unread),
                 (3, Parameter, "b: Int"),
             ],
-            &[(at(1, 17), reason)],
-        );
-        assert_list(
-            &format!("({first})"),
-            &[(3, Parameter, &first), (4, Unread, unread)],
             &[(at(1, 17), reason)],
         );
     }
@@ -793,12 +813,6 @@ fn a_comma_after_the_last_item_is_unread_and_the_list_closes() {
     for (list, column) in [("(a: Int,)", 18), ("(a: Int , )", 19), ("(a: Int,\n)", 18)] {
         assert_list(list, &[first], &[(at(1, column), reason)]);
     }
-    let comment = "`fam` doesn't read a comment beside parameters yet.";
-    assert_list(
-        "(a: Int, // x\n)",
-        &[first],
-        &[(at(1, 18), reason), (at(1, 20), comment)],
-    );
 }
 
 #[test]
@@ -1502,12 +1516,12 @@ fn a_function_needs_its_parentheses() {
     assert_function(
         "function hello( -> String\n",
         &[(2, Parameters, "("), (2, Skipped, "-> String")],
-        &[(at(1, 17), "Expected `)`, found `->`.")],
+        &[(at(1, 17), "Expected a parameter's name or `)`, found `->`.")],
     );
     assert_function(
         "function hello(; ) -> String\n",
         &[(2, Parameters, "("), (2, Skipped, "; ) -> String")],
-        &[(at(1, 16), "Expected `)`, found `;`.")],
+        &[(at(1, 16), "Expected a parameter's name or `)`, found `;`.")],
     );
     assert_function(
         "function hello(a: Int -> String\n",
@@ -2091,7 +2105,7 @@ fn a_skip_compares_tokens() {
             (2, Skipped, skipped),
             (2, Body, "{\n}"),
         ],
-        &[(at(1, 13), "Expected `)`, found `->`.")],
+        &[(at(1, 13), "Expected a parameter's name or `)`, found `->`.")],
     );
 }
 
@@ -2115,7 +2129,7 @@ fn a_problem_in_the_first_lines_recovers_into_the_body() {
             "function f( -> String",
             &[(2, Parameters, "("), (2, Skipped, "-> String")],
             at(1, 13),
-            "Expected `)`, found `->`.",
+            "Expected a parameter's name or `)`, found `->`.",
         ),
         (
             "function f() -> ; x",
@@ -2128,6 +2142,25 @@ fn a_problem_in_the_first_lines_recovers_into_the_body() {
             &[parameters, (2, Skipped, "; x")],
             at(1, 14),
             "Expected `->` and a type, or `{`, found `;`.",
+        ),
+        // The `{` of a type doesn't open the body, and one after a type does.
+        (
+            "function f(): { a: Int }",
+            &[parameters, (2, Skipped, ": { a: Int }")],
+            at(1, 13),
+            "Expected `->` and a type, or `{`, found `:`.",
+        ),
+        (
+            "function f() : A?",
+            &[parameters, (2, Skipped, ": A?")],
+            at(1, 14),
+            "Expected `->` and a type, or `{`, found `:`.",
+        ),
+        (
+            "function f() : A<B, C>",
+            &[parameters, (2, Skipped, ": A<B, C>")],
+            at(1, 14),
+            "Expected `->` and a type, or `{`, found `:`.",
         ),
     ] {
         let body = [
@@ -2183,7 +2216,7 @@ fn a_closing_brace_in_the_first_lines_is_skipped_like_any_token() {
             (2, Skipped, "} -> String }"),
             (2, Body, "{}"),
         ],
-        &[(at(1, 12), "Expected `)`, found `}`.")],
+        &[(at(1, 12), "Expected a parameter's name or `)`, found `}`.")],
     );
 }
 
@@ -2318,7 +2351,12 @@ fn a_declaration_line_under_a_first_line_that_breaks_off_starts_a_new_declaratio
 
 #[test]
 fn a_declaration_line_inside_the_parentheses_starts_a_new_declaration() {
-    assert_cut_off("function f(\n", &[(2, Parameters, "(")], &[], Some("`)`"));
+    assert_cut_off(
+        "function f(\n",
+        &[(2, Parameters, "(")],
+        &[],
+        Some("a parameter's name or `)`"),
+    );
     assert_cut_off(
         "function f(\n    a: Int,\n",
         &[(2, Parameters, "(\n    a: Int,"), (3, Parameter, "a: Int")],
@@ -2332,13 +2370,13 @@ fn a_declaration_line_inside_skipped_first_lines_starts_a_new_declaration() {
     assert_cut_off(
         "function f( -> String\nsay x\n",
         &[(2, Parameters, "("), (2, Skipped, "-> String\nsay x")],
-        &[(at(1, 13), "Expected `)`, found `->`.")],
+        &[(at(1, 13), "Expected a parameter's name or `)`, found `->`.")],
         None,
     );
     assert_cut_off(
         "function f( {\n    return \"a\"\n",
         &[(2, Parameters, "("), (2, Skipped, "{\n    return \"a\"")],
-        &[(at(1, 13), "Expected `)`, found `{`.")],
+        &[(at(1, 13), "Expected a parameter's name or `)`, found `{`.")],
         None,
     );
 }

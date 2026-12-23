@@ -336,7 +336,7 @@ fn fmt_formats_a_project_end_to_end() {
         (run.code, run.stdout.as_str(), run.stderr.as_str()),
         (
             1,
-            "wrote hello.fam\n\nFAM0005  syntax problem                        broken.fam:2\n         Expected `)`, found `->`.\n\n1 problem\n",
+            "wrote hello.fam\n\nFAM0005  syntax problem                        broken.fam:2\n         Expected a parameter's name or `)`, found `->`.\n\n1 problem\n",
             ""
         )
     );

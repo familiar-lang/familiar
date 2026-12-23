@@ -44,6 +44,9 @@ function defaultValue(a: Int = b > 1, c: Text) // FAM0005 FAM0011
 function defaultCall(a: Int = f(b > 1, 2), c: Text) // FAM0005 FAM0011
 {}
 
+function defaultRecord(a: Options = { b: { c: 1 } }, d: Text) // FAM0005 FAM0011
+{}
+
 function sized(a: Int(1, 2), c: Text) // FAM0005 FAM0011
 {}
 
