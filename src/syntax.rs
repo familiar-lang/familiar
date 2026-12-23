@@ -120,6 +120,8 @@ pub(crate) enum NodeKind {
     Function,
     /// The parentheses after a function's name and what they hold.
     Parameters,
+    /// A parameter's name, and its `:` and its type when it has them.
+    Parameter,
     /// A function's `->` and the type after it.
     ReturnType,
     /// A function's braces and the statements in them.
@@ -237,6 +239,13 @@ impl Tree {
             .filter(|token| token.kind == TokenKind::Name)
     }
 
+    /// The first of the node's own tokens, when it is a name. A function's name is `function_name`.
+    pub(crate) fn name(&self, id: NodeId) -> Option<&Token> {
+        self.own(id)
+            .next()
+            .filter(|token| token.kind == TokenKind::Name)
+    }
+
     /// Asks about the first word alone, since a function may be named `private`.
     pub(crate) fn is_private(&self, id: NodeId) -> bool {
         self.own(id)
@@ -254,9 +263,11 @@ impl Tree {
         self.own(id).any(|token| token.kind == kind)
     }
 
-    /// The name after a return type's `->`. When the type isn't one name, an `Unread` child of the node says so.
+    /// The name after a return type's `->` or a parameter's `:`. When the type isn't one name, an `Unread` child of the node says so.
     pub(crate) fn type_name(&self, id: NodeId) -> Option<&Token> {
-        self.own(id).nth(1)
+        self.own(id)
+            .skip_while(|token| !matches!(token.kind, TokenKind::Arrow | TokenKind::Colon))
+            .nth(1)
     }
 
     /// Where a statement or a value starts. The token may be a child's.

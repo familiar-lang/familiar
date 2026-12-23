@@ -6,13 +6,10 @@ use crate::syntax::{NodeId, NodeKind, Parse, Token, TokenKind, Tree, Visit};
 #[cfg(test)]
 mod tests;
 
-#[derive(Clone, Copy)]
 struct Function<'a> {
     parse: &'a Parse,
-    name: &'a Token,
-    /// The one top folder that can call it, or `None` when every folder can.
-    private_in: Option<&'a str>,
-    called_by_name: bool,
+    id: NodeId,
+    signature: Signature<'a>,
 }
 
 /// Some of the functions of one name.
@@ -44,8 +41,15 @@ impl Type {
     }
 }
 
-struct Signature {
+struct Signature<'a> {
+    parameters: Vec<Parameter<'a>>,
     returns: Returns,
+}
+
+struct Parameter<'a> {
+    /// `None` for a reserved word, and when no type follows, since the word may then be the type, as in `(String name)`.
+    name: Option<&'a Token>,
+    kind: Option<Type>,
 }
 
 #[derive(Clone, Copy)]
@@ -55,16 +59,29 @@ enum Returns {
     Hidden,
 }
 
-impl Signature {
-    /// The problem is that of a type `fam` doesn't know, and stands only when every declaration is known.
-    fn read(parse: &Parse, function: NodeId) -> (Self, Option<Problem>) {
+impl<'a> Signature<'a> {
+    /// `unknown` gains the problems of types `fam` doesn't know, which stand only when every declaration is known.
+    fn read(parse: &'a Parse, function: NodeId, unknown: &mut Vec<Problem>) -> Self {
         let tree = &parse.tree;
-        let (returns, unknown) = match tree.child(function, NodeKind::ReturnType) {
-            Some(node) => read_type(parse, node),
-            None if may_hide_an_arrow(tree, function) => (Returns::Hidden, None),
-            None => (Returns::Nothing, None),
+        let mut parameters = Vec::new();
+        let list = tree.child(function, NodeKind::Parameters);
+        for &id in list.into_iter().flat_map(|list| tree.children(list)) {
+            let has_type =
+                tree.type_name(id).is_some() || tree.child(id, NodeKind::Unread).is_some();
+            parameters.push(Parameter {
+                name: tree.name(id).filter(|_| has_type),
+                kind: read_type(parse, id, unknown),
+            });
+        }
+        let returns = match tree.child(function, NodeKind::ReturnType) {
+            Some(id) => read_type(parse, id, unknown).map_or(Returns::Hidden, Returns::Type),
+            None if may_hide_an_arrow(tree, function) => Returns::Hidden,
+            None => Returns::Nothing,
         };
-        (Self { returns }, unknown)
+        Self {
+            parameters,
+            returns,
+        }
     }
 }
 
@@ -73,44 +90,17 @@ impl Signature {
 pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
     let mut parses: Vec<&Parse> = parses.iter().collect();
     parses.sort_by(|a, b| a.path.cmp(&b.path));
-    // A problem names the first function of a group, so only that one is kept, and none is searched for.
-    let mut first: BTreeMap<(&str, Group), (usize, Function)> = BTreeMap::new();
-    let mut first_called_by_name = BTreeMap::new();
-    let mut problems = Vec::new();
-    for (order, function) in parses.iter().copied().flat_map(functions).enumerate() {
-        problems.extend(check_style(function.parse, function.name));
-        let name = function.name.text.as_str();
-        // For each function in these two groups, one folder can call both it and this one.
-        let (own, other) = match function.private_in {
-            Some(folder) => (Group::PrivateIn(folder), Group::Visible),
-            None => (Group::Visible, Group::All),
-        };
-        let clashing = if function.called_by_name {
-            &first
-        } else {
-            &first_called_by_name
-        };
-        let clash = [own, other]
-            .into_iter()
-            .filter_map(|group| clashing.get(&(name, group)))
-            .min_by_key(|&&(order, _)| order);
-        if let Some(&(_, earlier)) = clash {
-            let reason =
-                "Another function is named `{0}`, and a function called by name can't share it.";
-            let location = function.parse.location(function.name);
-            problems.push(
-                Problem::new(Code::NameClash, location, reason)
-                    .naming(name)
-                    .seeing(earlier.parse.location(earlier.name)),
-            );
-        }
-        for group in [own, Group::All] {
-            first.entry((name, group)).or_insert((order, function));
-            if function.called_by_name {
-                first_called_by_name
-                    .entry((name, group))
-                    .or_insert((order, function));
-            }
+    let mut functions = Vec::new();
+    let mut unknown_types = Vec::new();
+    for &parse in &parses {
+        let tree = &parse.tree;
+        let nodes = tree.children(tree.root()).iter().copied();
+        for id in nodes.filter(|&id| tree.kind(id) == NodeKind::Function) {
+            functions.push(Function {
+                parse,
+                id,
+                signature: Signature::read(parse, id, &mut unknown_types),
+            });
         }
     }
     let all_known = all_read
@@ -119,31 +109,74 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
             let mut declarations = tree.children(tree.root()).iter();
             declarations.all(|&id| tree.function_word(id).is_some())
         });
-    for parse in parses {
-        for function in function_nodes(parse) {
-            let (signature, unknown) = Signature::read(parse, function);
-            problems.extend(unknown.filter(|_| all_known));
-            problems.extend(check_body(parse, function, &signature));
+    let mut problems = if all_known { unknown_types } else { Vec::new() };
+    // A problem names the first function of a group, so only that one is kept, and none is searched for.
+    let mut first: BTreeMap<(&str, Group), (usize, &Parse, &Token)> = BTreeMap::new();
+    let mut first_called_by_name = BTreeMap::new();
+    for (order, function) in functions.iter().enumerate() {
+        let parse = function.parse;
+        let Some(token) = parse.tree.function_name(function.id) else {
+            continue;
+        };
+        let name = token.text.as_str();
+        // For each function in these two groups, one folder can call both it and this one.
+        let (own, other) = if parse.tree.is_private(function.id) {
+            (Group::PrivateIn(top_folder(&parse.path)), Group::Visible)
+        } else {
+            (Group::Visible, Group::All)
+        };
+        let called_by_name = called_by_name(function);
+        let clashing = if called_by_name {
+            &first
+        } else {
+            &first_called_by_name
+        };
+        let clash = [own, other]
+            .into_iter()
+            .filter_map(|group| clashing.get(&(name, group)))
+            .min_by_key(|&&(order, ..)| order);
+        if let Some(&(_, earlier_parse, earlier)) = clash {
+            let reason =
+                "Another function is named `{0}`, and a function called by name can't share it.";
+            problems.push(
+                Problem::new(Code::NameClash, parse.location(token), reason)
+                    .naming(name)
+                    .seeing(earlier_parse.location(earlier)),
+            );
         }
+        for group in [own, Group::All] {
+            first.entry((name, group)).or_insert((order, parse, token));
+            if called_by_name {
+                first_called_by_name
+                    .entry((name, group))
+                    .or_insert((order, parse, token));
+            }
+        }
+    }
+    for function in &functions {
+        problems.extend(check_names(function));
+        problems.extend(check_body(function));
     }
     problems
 }
 
-fn read_type(parse: &Parse, return_type: NodeId) -> (Returns, Option<Problem>) {
+/// The type of a parameter or a return type. `unknown` gains the problem of one that `fam` doesn't know.
+fn read_type(parse: &Parse, id: NodeId, unknown: &mut Vec<Problem>) -> Option<Type> {
     let tree = &parse.tree;
-    let unread = tree.child(return_type, NodeKind::Unread);
-    let (Some(name), None) = (tree.type_name(return_type), unread) else {
-        return (Returns::Hidden, None);
-    };
-    if let Some(known) = TYPES.into_iter().find(|known| known.name() == name.text) {
-        return (Returns::Type(known), None);
+    if tree.child(id, NodeKind::Unread).is_some() {
+        return None;
     }
-    let reason = format!(
-        "`fam` reads no type named `{{0}}` yet. It reads {}.",
-        listed(&TYPES.map(Type::name), "and")
-    );
-    let problem = Problem::new(Code::UnknownName, parse.location(name), reason);
-    (Returns::Hidden, Some(problem.naming(&name.text)))
+    let name = tree.type_name(id)?;
+    let known = TYPES.into_iter().find(|known| known.name() == name.text);
+    if known.is_none() {
+        let reason = format!(
+            "`fam` reads no type named `{{0}}` yet. It reads {}.",
+            listed(&TYPES.map(Type::name), "and")
+        );
+        let problem = Problem::new(Code::UnknownName, parse.location(name), reason);
+        unknown.push(problem.naming(&name.text));
+    }
+    known
 }
 
 /// For a function whose `->` wasn't read. When it has a body after a `( )` that breaks off, the text before the body was skipped.
@@ -155,21 +188,31 @@ fn may_hide_an_arrow(tree: &Tree, function: NodeId) -> bool {
             .any(|&id| tree.kind(id) == NodeKind::Skipped || tree.holds(id, TokenKind::Arrow))
 }
 
-fn check_body(parse: &Parse, function: NodeId, signature: &Signature) -> Vec<Problem> {
+fn check_names(function: &Function) -> impl Iterator<Item = Problem> {
+    let parse = function.parse;
+    let parameters = function.signature.parameters.iter();
+    parameters
+        .filter_map(|parameter| parameter.name)
+        .chain(parse.tree.function_name(function.id))
+        .filter_map(|name| check_style(parse, name))
+}
+
+fn check_body(function: &Function) -> Vec<Problem> {
+    let (parse, returns) = (function.parse, function.signature.returns);
     let tree = &parse.tree;
     let mut problems = Vec::new();
-    let Some(body) = tree.child(function, NodeKind::Body) else {
+    let Some(body) = tree.child(function.id, NodeKind::Body) else {
         return problems;
     };
     for visit in tree.visits(body) {
         if let Visit::Leave(id) = visit
             && tree.kind(id) == NodeKind::Return
         {
-            problems.extend(check_return(parse, id, signature.returns));
+            problems.extend(check_return(parse, id, returns));
         }
     }
     // Any statement is a `return` or may hold one.
-    if let Returns::Type(wanted) = signature.returns
+    if let Returns::Type(wanted) = returns
         && tree.children(body).is_empty()
         && let Some(brace) = tree.closing(body, TokenKind::CloseBrace)
     {
@@ -226,35 +269,17 @@ fn check_style(parse: &Parse, name: &Token) -> Option<Problem> {
     Some(Problem::new(Code::NameStyle, parse.location(name), reason).naming(text))
 }
 
-/// Those whose name can be read, in the order of the text.
-fn functions(parse: &Parse) -> impl Iterator<Item = Function<'_>> {
-    let tree = &parse.tree;
-    function_nodes(parse).filter_map(|id| {
-        Some(Function {
-            parse,
-            name: tree.function_name(id)?,
-            private_in: tree.is_private(id).then(|| top_folder(&parse.path)),
-            called_by_name: called_by_name(tree, id),
-        })
-    })
-}
-
-fn function_nodes(parse: &Parse) -> impl Iterator<Item = NodeId> {
-    let tree = &parse.tree;
-    let nodes = tree.children(tree.root()).iter().copied();
-    nodes.filter(|&id| tree.kind(id) == NodeKind::Function)
-}
-
 /// Empty for a source directly in the project folder.
 fn top_folder(path: &str) -> &str {
     path.split_once('/').map_or("", |(folder, _)| folder)
 }
 
-/// Whether the function is known to be called by name: its `( )` is closed and holds nothing. Any other may be a dot function.
-fn called_by_name(tree: &Tree, function: NodeId) -> bool {
-    tree.child(function, NodeKind::Parameters)
-        .is_some_and(|parameters| {
-            tree.children(parameters).is_empty()
-                && tree.closing(parameters, TokenKind::CloseParen).is_some()
-        })
+/// Whether the function is known to be called by name: its first parameter is of a type `fam` reads, or its `( )` is closed and holds nothing. Any other may be a dot function.
+fn called_by_name(function: &Function) -> bool {
+    if let Some(first) = function.signature.parameters.first() {
+        return first.kind.is_some();
+    }
+    let tree = &function.parse.tree;
+    tree.child(function.id, NodeKind::Parameters)
+        .is_some_and(|list| tree.closing(list, TokenKind::CloseParen).is_some())
 }

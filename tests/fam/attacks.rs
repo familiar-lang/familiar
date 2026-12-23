@@ -396,6 +396,20 @@ fn many_functions_of_one_name_are_checked_in_time() {
 }
 
 #[test]
+fn a_function_with_many_parameters_is_checked_in_time() {
+    // A search for a comment from each parameter to the end of the file is slow here.
+    let parameters: Vec<_> = (0..40_000).map(|n| format!("p{n}: Int")).collect();
+    let source = format!("function f({})\n{{}}\n", parameters.join(", "));
+    attack(
+        |project, _| fill(project, &[("parameters.fam", source.as_bytes())]),
+        |command, run, _| {
+            assert_eq!((run.code, run.stderr.as_str()), (0, ""), "{command:?}");
+            assert_reports(&run.stdout, &[], &[]);
+        },
+    );
+}
+
+#[test]
 fn text_that_goes_on_over_many_lines_is_checked_in_time() {
     let unread = 30_000;
     let goes_on = format!(

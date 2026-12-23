@@ -3,7 +3,7 @@ source: tests/fam/cases.rs
 expression: golden
 ---
 FAM0005  syntax problem                        case.fam:3:13
-         Expected `)`, found `->`.
+         Expected a parameter's name or `)`, found `->`.
 
 FAM0005  syntax problem                        case.fam:8:12
          Expected `(`, found `->`.
@@ -32,10 +32,22 @@ FAM0005  syntax problem                        case.fam:44:1
 FAM0005  syntax problem                        case.fam:49:22
          `fam` doesn't read this return type yet.
 
-FAM0005  syntax problem                        case.fam:57:1
+FAM0005  syntax problem                        case.fam:55:16
+         Expected `:` and the parameter's type, found a name.
+
+FAM0005  syntax problem                        case.fam:60:17
+         Expected `:` and the parameter's type, found `,`.
+
+FAM0005  syntax problem                        case.fam:66:1
+         Expected `,` or `)`, found `{`.
+
+FAM0005  syntax problem                        case.fam:70:23
+         Expected `->` and a type, or `{`, found `:`.
+
+FAM0005  syntax problem                        case.fam:77:1
          Expected `}` to close the body, found a declaration line.
 
-FAM0005  syntax problem                        case.fam:58:14
+FAM0005  syntax problem                        case.fam:78:14
          Expected `->` and a type, or `{`, found a name.
 
-12 problems
+16 problems

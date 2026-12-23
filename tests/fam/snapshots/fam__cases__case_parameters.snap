@@ -1,0 +1,126 @@
+---
+source: tests/fam/cases.rs
+expression: golden
+---
+FAM0009  name style                            case.fam:6:18
+         `User_id` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
+
+FAM0011  unknown name                          case.fam:9:27
+         `fam` reads no type named `Text` yet. It reads `Bool`, `Int` and `String`.
+
+FAM0011  unknown name                          case.fam:9:40
+         `fam` reads no type named `string` yet. It reads `Bool`, `Int` and `String`.
+
+FAM0010  reserved word                         case.fam:12:19
+         `in` is a reserved word, so nothing can have it as its name.
+
+FAM0010  reserved word                         case.fam:15:10
+         `match` is a reserved word, so nothing can have it as its name.
+
+FAM0009  name style                            case.fam:15:16
+         `Count` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
+
+FAM0005  syntax problem                        case.fam:18:22
+         Expected `:` and the parameter's type, found `)`.
+
+FAM0005  syntax problem                        case.fam:21:25
+         Expected `,` or `)`, found a name.
+
+FAM0005  syntax problem                        case.fam:24:26
+         `fam` doesn't read a comma after the last item yet.
+
+FAM0005  syntax problem                        case.fam:27:27
+         Expected `:` and the parameter's type, found a name.
+
+FAM0005  syntax problem                        case.fam:30:27
+         Expected a type name, found `)`.
+
+FAM0009  name style                            case.fam:33:25
+         `Count` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
+
+FAM0011  unknown name                          case.fam:33:32
+         `fam` reads no type named `Text` yet. It reads `Bool`, `Int` and `String`.
+
+FAM0005  syntax problem                        case.fam:33:39
+         Expected `:` and the parameter's type, found `)`.
+
+FAM0005  syntax problem                        case.fam:38:30
+         `fam` doesn't read this parameter yet.
+
+FAM0011  unknown name                          case.fam:38:54
+         `fam` reads no type named `Text` yet. It reads `Bool`, `Int` and `String`.
+
+FAM0005  syntax problem                        case.fam:41:30
+         `fam` doesn't read this parameter yet.
+
+FAM0011  unknown name                          case.fam:41:42
+         `fam` reads no type named `Text` yet. It reads `Bool`, `Int` and `String`.
+
+FAM0005  syntax problem                        case.fam:44:29
+         `fam` doesn't read this parameter yet.
+
+FAM0011  unknown name                          case.fam:44:47
+         `fam` reads no type named `Text` yet. It reads `Bool`, `Int` and `String`.
+
+FAM0005  syntax problem                        case.fam:47:35
+         `fam` doesn't read this parameter yet.
+
+FAM0011  unknown name                          case.fam:47:57
+         `fam` reads no type named `Text` yet. It reads `Bool`, `Int` and `String`.
+
+FAM0005  syntax problem                        case.fam:50:22
+         `fam` doesn't read this parameter yet.
+
+FAM0011  unknown name                          case.fam:50:33
+         `fam` reads no type named `Text` yet. It reads `Bool`, `Int` and `String`.
+
+FAM0005  syntax problem                        case.fam:53:22
+         `fam` doesn't read this parameter yet.
+
+FAM0011  unknown name                          case.fam:53:32
+         `fam` reads no type named `Text` yet. It reads `Bool`, `Int` and `String`.
+
+FAM0011  unknown name                          case.fam:58:23
+         `fam` reads no type named `Order` yet. It reads `Bool`, `Int` and `String`.
+
+FAM0011  unknown name                          case.fam:61:25
+         `fam` reads no type named `Invoice` yet. It reads `Bool`, `Int` and `String`.
+
+FAM0008  name clash                            case.fam:67:10
+         Another function is named `same`, and a function called by name can't share it.
+
+see      case.fam:64:10
+
+FAM0008  name clash                            case.fam:73:10
+         Another function is named `ship`, and a function called by name can't share it.
+
+see      case.fam:70:10
+
+FAM0011  unknown name                          case.fam:73:22
+         `fam` reads no type named `Order` yet. It reads `Bool`, `Int` and `String`.
+
+FAM0005  syntax problem                        case.fam:79:13
+         `fam` doesn't read a comment beside parameters yet.
+
+FAM0005  syntax problem                        case.fam:85:11
+         `fam` doesn't read a comma after the last item yet.
+
+FAM0005  syntax problem                        case.fam:85:13
+         `fam` doesn't read a comment beside parameters yet.
+
+FAM0005  syntax problem                        case.fam:96:22
+         `fam` doesn't read this parameter yet.
+
+FAM0009  name style                            case.fam:96:41
+         `Count` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
+
+FAM0005  syntax problem                        case.fam:96:48
+         `fam` doesn't read this parameter yet.
+
+FAM0005  syntax problem                        case.fam:102:12
+         `fam` doesn't read this parameter yet.
+
+FAM0005  syntax problem                        case.fam:102:14
+         `fam` doesn't read a comment beside parameters yet.
+
+39 problems

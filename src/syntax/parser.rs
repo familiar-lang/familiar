@@ -180,13 +180,8 @@ impl Parser<'_> {
         self.advance();
         if self.signature(node).is_err() {
             // The token found is never the body's `{`, so a `{` found is skipped with its block.
-            let mut first = true;
-            let opens_body = |token: &Token| {
-                let opens = token.kind == TokenKind::OpenBrace && !first;
-                first = false;
-                opens
-            };
-            self.skip(node, outside_braces(opens_body));
+            let found_brace = self.peek() == Some(TokenKind::OpenBrace);
+            self.skip(node, outside_braces(opens_body(!found_brace)));
         }
         if self.peek() == Some(TokenKind::OpenBrace) {
             self.body(node);
@@ -207,7 +202,11 @@ impl Parser<'_> {
     /// Reads from the function's name up to the `{` of its body.
     fn signature(&mut self, function: NodeId) -> Result<(), Unexpected> {
         self.take(TokenKind::Space);
-        self.name("the function's name", TokenKind::OpenParen)?;
+        self.name(
+            "the function's name",
+            |token| token.kind != TokenKind::Space,
+            TokenKind::OpenParen,
+        )?;
         self.parameters(function)?;
         self.take(TokenKind::Space);
         if self.peek() == Some(TokenKind::Arrow) {
@@ -230,9 +229,14 @@ impl Parser<'_> {
         }
     }
 
-    /// Takes the name a declaration gives, and the spaces after it.
+    /// Takes the name a declaration or a parameter gives, and what stands after it up to a token that `ends_gap`.
     /// A reserved word is taken too, and is a problem when `followed_by` comes next. When something else does, the caller finds that and reports it.
-    fn name(&mut self, what: &str, followed_by: TokenKind) -> Result<(), Unexpected> {
+    fn name(
+        &mut self,
+        what: &str,
+        ends_gap: fn(&Token) -> bool,
+        followed_by: TokenKind,
+    ) -> Result<(), Unexpected> {
         let index = self.next_token_index;
         let reserved = self
             .next_token()
@@ -243,7 +247,7 @@ impl Parser<'_> {
         } else {
             self.require(TokenKind::Name, what)?;
         }
-        self.take(TokenKind::Space);
+        self.take_until(ends_gap);
         if let Some(word) = reserved
             && self.peek() == Some(followed_by)
         {
@@ -259,12 +263,77 @@ impl Parser<'_> {
         self.require(TokenKind::OpenParen, "`(`")?;
         let node = self.tree.add(function, NodeKind::Parameters, start);
         self.take_until(is_code);
-        if self.next_word().is_some() {
-            self.unread(self.next_token_index, node, "parameters", parameters_end());
-        }
-        let closed = self.require(TokenKind::CloseParen, "`)`");
+        let has_parameter = self.next_word().is_some();
+        let closed = if has_parameter {
+            self.parameter_list(node)
+        } else {
+            self.require(TokenKind::CloseParen, "a parameter's name or `)`")
+        };
         self.end(node);
+        if has_parameter {
+            let tokens = self.tree.tokens.iter().enumerate();
+            let mut list = tokens.take(self.code_end()).skip(start);
+            if let Some((index, _)) = list.find(|(_, token)| token.kind == TokenKind::Comment) {
+                self.report_unread(index, "a comment beside parameters");
+            }
+        }
         closed
+    }
+
+    /// The next token is the first parameter's name.
+    fn parameter_list(&mut self, parameters: NodeId) -> Result<(), Unexpected> {
+        self.parameter(parameters)?;
+        while self.comma() {
+            self.parameter(parameters)?;
+        }
+        self.require(TokenKind::CloseParen, "`,` or `)`")
+    }
+
+    /// The next token is the code after an item of a list. Takes a comma there, and what stands between it and the next code. Returns whether an item has to follow.
+    fn comma(&mut self) -> bool {
+        let index = self.next_token_index;
+        if !self.take(TokenKind::Comma) {
+            return false;
+        }
+        self.take_until(is_code);
+        let last = self.peek() == Some(TokenKind::CloseParen);
+        if last {
+            self.report_unread(index, "a comma after the last item");
+        }
+        !last
+    }
+
+    fn parameter(&mut self, parameters: NodeId) -> Result<(), Unexpected> {
+        let start = self.next_token_index;
+        self.name("a parameter's name", is_code, TokenKind::Colon)?;
+        let node = self.tree.add(parameters, NodeKind::Parameter, start);
+        let read = self.parameter_type(node);
+        self.end(node);
+        read
+    }
+
+    /// Leaves the parser at the code after the type.
+    fn parameter_type(&mut self, parameter: NodeId) -> Result<(), Unexpected> {
+        self.require(TokenKind::Colon, "`:` and the parameter's type")?;
+        self.take_until(is_code);
+        if !self.type_start() {
+            return Err(self.expected("a type name"));
+        }
+        self.take_until(is_code);
+        if matches!(self.peek(), Some(TokenKind::OpenParen | TokenKind::Unknown)) {
+            self.unread(
+                self.next_token_index,
+                parameter,
+                "this parameter",
+                type_end(),
+            );
+        }
+        Ok(())
+    }
+
+    /// Takes the name a type starts with, and leaves a `(` to the caller. Returns whether a type starts here.
+    fn type_start(&mut self) -> bool {
+        self.take(TokenKind::Name) || self.peek() == Some(TokenKind::OpenParen)
     }
 
     /// The next token is the `->`.
@@ -274,7 +343,7 @@ impl Parser<'_> {
             .add(function, NodeKind::ReturnType, self.next_token_index);
         self.advance();
         self.take(TokenKind::Space);
-        if !self.take(TokenKind::Name) && self.peek() != Some(TokenKind::OpenParen) {
+        if !self.type_start() {
             self.end(node);
             return Err(self.expected("a type name after `->`"));
         }
@@ -350,7 +419,7 @@ impl Parser<'_> {
     /// The value is `parent`'s last child. Text that goes on from it, on its line or below, is one problem, and goes into one `Unread` node with the value.
     fn rest_of_value(&mut self, parent: NodeId) {
         if self.require_end(statement_end()).is_ok() {
-            if !self.take_to_code(starts_no_statement) {
+            if !self.take_to_code(goes_on_from_value) {
                 return;
             }
             let ahead = self.tree.tokens.iter().skip(self.next_token_index);
@@ -394,16 +463,18 @@ impl Parser<'_> {
         }
     }
 
-    /// Takes text that isn't read, which goes on over a line below it that starts with an `else` or with what starts no statement.
+    /// Takes text that isn't read, and the lines below it that go on from it.
     /// Text that ends at once is no text, so nothing goes on from it.
-    /// `ends` is never true for such a line's first token, or this would never end.
     fn take_text(&mut self, mut ends: impl FnMut(&Token) -> bool) {
-        let start = self.next_token_index;
-        self.take_until(&mut ends);
-        while start < self.next_token_index
-            && self.take_to_code(|token| token.text == "else" || starts_no_statement(token))
-        {
+        let goes_on = |token: &Token| {
+            token.text == "else" || token.kind == TokenKind::Colon || goes_on_from_value(token)
+        };
+        loop {
+            let start = self.next_token_index;
             self.take_until(&mut ends);
+            if start == self.next_token_index || !self.take_to_code(goes_on) {
+                return;
+            }
         }
     }
 
@@ -570,9 +641,9 @@ fn starts_header_line(token: &Token) -> bool {
     HEADER_WORDS.contains(&token.text.as_str())
 }
 
-/// Whether a line that starts with `token` goes on from a value or from text that isn't read above it.
+/// Whether a line that starts with `token` goes on from the value above it.
 /// The lexer has no kind of its own for most operators, for a `.` or for a character that is no token of the language, such as `#`.
-fn starts_no_statement(token: &Token) -> bool {
+fn goes_on_from_value(token: &Token) -> bool {
     matches!(token.kind, TokenKind::Unknown | TokenKind::TripleEquals)
 }
 
@@ -581,29 +652,49 @@ fn ends_line(token: &Token) -> bool {
     matches!(token.kind, TokenKind::Newline | TokenKind::Comment)
 }
 
-/// What ends a function's parameters: the `)` that closes them, a `{`, or an `->` that isn't right after a `)`.
-/// One right after a `)` is a function type's own.
-#[expect(
-    clippy::arithmetic_side_effects,
-    reason = "`open` is at most the number of tokens, and it goes down only from above 0"
-)]
-fn parameters_end() -> impl FnMut(&Token) -> bool {
-    let mut open = 0_usize;
-    let mut after_parentheses = false;
+/// What opens a function's body in text that isn't read: a `{`, unless it is right after an open bracket or an operator, where it starts a value or a type.
+/// `may_open` says whether a `{` can open it before any other code.
+fn opens_body(mut may_open: bool) -> impl FnMut(&Token) -> bool {
     move |token| {
-        match token.kind {
-            TokenKind::OpenBrace => return true,
-            TokenKind::Arrow if !after_parentheses => return true,
-            TokenKind::CloseParen if open == 0 => return true,
-            TokenKind::OpenParen => open += 1,
-            TokenKind::CloseParen => open -= 1,
-            _ => {}
+        let opens = may_open && token.kind == TokenKind::OpenBrace;
+        if is_code(token) {
+            may_open = match token.text.as_str() {
+                "(" | "[" => false,
+                // Either may end a type, and the `>` of an `=>` comes after its `=`.
+                ">" | "?" => may_open,
+                text => !GOES_ON_AFTER.contains(&text),
+            };
+        }
+        opens
+    }
+}
+
+/// What ends the text of a parameter's type: the `,` or `)` after the parameter, the `{` of the body, or an `->` that isn't right after a `)`.
+/// One right after a `)` is a function type's own. Its own blocks are taken whole.
+fn type_end() -> impl FnMut(&Token) -> bool {
+    // What closes each `(`, `[` and `<` that is open, the innermost last.
+    let mut closing = Vec::new();
+    let mut after_parentheses = false;
+    let mut opens_body = opens_body(true);
+    outside_braces(move |token| {
+        if opens_body(token) {
+            return true;
+        }
+        match token.text.as_str() {
+            "->" if !after_parentheses => return true,
+            "," | ")" if closing.is_empty() => return true,
+            "(" => closing.push(")"),
+            "[" => closing.push("]"),
+            "<" => closing.push(">"),
+            text => {
+                closing.pop_if(|innermost| *innermost == text);
+            }
         }
         if is_code(token) {
             after_parentheses = token.kind == TokenKind::CloseParen;
         }
         false
-    }
+    })
 }
 
 /// What ends a statement: a `}` it didn't open, or the end of a line it doesn't go on over. Its own blocks are taken whole.
@@ -676,6 +767,8 @@ fn kind_name(kind: TokenKind) -> &'static str {
         TokenKind::OpenBrace => "`{`",
         TokenKind::CloseBrace => "`}`",
         TokenKind::Arrow => "`->`",
+        TokenKind::Colon => "`:`",
+        TokenKind::Comma => "`,`",
         TokenKind::Semicolon => "`;`",
         TokenKind::SingleQuoted => "a single-quoted string",
         TokenKind::BlockComment => "a block comment",

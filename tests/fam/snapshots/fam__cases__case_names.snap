@@ -44,7 +44,7 @@ FAM0009  name style                            case.fam:41:10
          `Open` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
 
 FAM0005  syntax problem                        case.fam:42:1
-         Expected `)`, found `{`.
+         Expected a parameter's name or `)`, found `{`.
 
 FAM0005  syntax problem                        case.fam:46:17
          Expected `(`, found a name.
