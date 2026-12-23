@@ -964,6 +964,23 @@ fn a_type_that_starts_with_a_parenthesis_is_unread() {
 }
 
 #[test]
+fn a_body_ends_a_type_right_after_its_question_mark() {
+    assert_function(
+        "function f(a: Int?\n{\n}\n",
+        &[
+            (2, Parameters, "(a: Int?"),
+            (3, Parameter, "a: Int?"),
+            (4, Unread, "?"),
+            (2, Skipped, "{\n}"),
+        ],
+        &[
+            (at(1, 18), "`fam` doesn't read this parameter yet."),
+            (at(2, 1), "Expected `,` or `)`, found `{`."),
+        ],
+    );
+}
+
+#[test]
 fn header_lines_are_one_unread_block() {
     let reason = "`fam` doesn't read header lines yet.";
     for header in [
