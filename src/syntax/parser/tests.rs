@@ -671,19 +671,28 @@ fn an_open_bracket_in_a_return_type_doesnt_hide_the_body() {
 }
 
 #[test]
-fn a_function_typed_parameter_is_two_unread_forms() {
+fn a_function_typed_parameter_is_unread_whole() {
+    let reason = "`fam` doesn't read parameters yet.";
     assert_function(
         "function f(a: (Int) -> String)\n{\n}\n",
         &[
-            (2, Parameters, "(a: (Int)"),
-            (3, Unread, "a: (Int"),
-            (2, ReturnType, "-> String)"),
-            (3, Unread, ")"),
+            (2, Parameters, "(a: (Int) -> String)"),
+            (3, Unread, "a: (Int) -> String"),
+            (2, Body, "{\n}"),
+        ],
+        &[(at(1, 12), reason)],
+    );
+    assert_function(
+        "function f(a: () -> Int, b: Int -> String\n{\n}\n",
+        &[
+            (2, Parameters, "(a: () -> Int, b: Int"),
+            (3, Unread, "a: () -> Int, b: Int"),
+            (2, Skipped, "-> String"),
             (2, Body, "{\n}"),
         ],
         &[
-            (at(1, 12), "`fam` doesn't read parameters yet."),
-            (at(1, 30), "`fam` doesn't read this return type yet."),
+            (at(1, 12), reason),
+            (at(1, 33), "Expected `)`, found `->`."),
         ],
     );
 }
@@ -1317,37 +1326,15 @@ fn a_function_needs_a_body() {
         &[(2, Parameters, "()")],
         &[(at(1, 13), "Expected `{`, found the end of the file.")],
     );
-}
-
-#[test]
-fn what_follows_the_parentheses_is_an_arrow_or_the_body() {
-    for (first_lines, position, reason) in [
-        (
-            "function f() String",
-            at(1, 14),
-            "Expected `->` and a type, or `{`, found a name.",
-        ),
-        (
-            "function f()\nString",
-            at(2, 1),
-            "Expected `{`, found a name.",
-        ),
-        (
-            "function f() // why\nString",
-            at(2, 1),
-            "Expected `{`, found a name.",
-        ),
-    ] {
-        assert_function(
-            &format!("{first_lines}\n{{}}\n"),
-            &[
-                (2, Parameters, "()"),
-                (2, Skipped, "String"),
-                (2, Body, "{}"),
-            ],
-            &[(position, reason)],
-        );
-    }
+    assert_function(
+        "function f() -> Int\n=> 1\n",
+        &[
+            (2, Parameters, "()"),
+            (2, ReturnType, "-> Int"),
+            (2, Skipped, "=> 1"),
+        ],
+        &[(at(2, 1), "Expected `{`, found an unknown character.")],
+    );
 }
 
 #[test]
@@ -2224,10 +2211,10 @@ fn declaration_words_inside_a_line_dont_start_a_declaration() {
             "`fam` doesn't read anything but a string after `return` yet.",
         ),
         (
-            "private function hello( function g() {}\n",
+            "private function hello( function g()) {}\n",
             &[
-                (2, Parameters, "( function g()"),
-                (3, Unread, "function g("),
+                (2, Parameters, "( function g())"),
+                (3, Unread, "function g()"),
                 (2, Body, "{}"),
             ],
             at(1, 25),

@@ -150,6 +150,14 @@ function lastComma(a: Int,) -> Int // FAM0005
     return "a" // FAM0012
 }
 
+function functionParameter(
+    times: Int, // FAM0005
+    ready: () -> Bool
+) -> String
+{
+    return "a"
+}
+
 function headerAndNoType()
 uses     Clock // FAM0005
 {

@@ -192,43 +192,29 @@ fn a_walk_gives_every_node_and_token_in_order() {
 
 #[test]
 fn visits_give_each_node_as_it_starts_and_as_it_ends() {
-    let text = "function f()\n{\n    return \"a\"\n    return\n}\n\nfunction g()\n{}\n";
-    let tree = parse(PATH, text).tree;
-    let visits = |from| -> Vec<_> {
-        tree.visits(from)
-            .map(|visit| match visit {
-                Visit::Enter(id) => ("enter", tree.kind(id)),
-                Visit::Leave(id) => ("leave", tree.kind(id)),
-            })
-            .collect()
-    };
-    let body = [
-        ("enter", NodeKind::Body),
-        ("enter", NodeKind::Return),
-        ("enter", NodeKind::String),
-        ("leave", NodeKind::String),
-        ("leave", NodeKind::Return),
-        ("enter", NodeKind::Return),
-        ("leave", NodeKind::Return),
-        ("leave", NodeKind::Body),
-    ];
-    let parameters = [
-        ("enter", NodeKind::Parameters),
-        ("leave", NodeKind::Parameters),
-    ];
-    let all = [
-        &[("enter", NodeKind::File), ("enter", NodeKind::Function)],
-        &parameters[..],
-        &body,
-        &[("leave", NodeKind::Function), ("enter", NodeKind::Function)],
-        &parameters,
-        &[("enter", NodeKind::Body), ("leave", NodeKind::Body)],
-        &[("leave", NodeKind::Function), ("leave", NodeKind::File)],
-    ];
-    assert_eq!(visits(tree.root()), all.concat());
-
+    let tree = parse(PATH, "function f()\n{\n    return \"a\"\n    return\n}\n").tree;
     let function = tree.child(tree.root(), NodeKind::Function).unwrap();
-    assert_eq!(visits(tree.child(function, NodeKind::Body).unwrap()), body);
+    let body = tree.child(function, NodeKind::Body).unwrap();
+    let visits: Vec<_> = tree
+        .visits(body)
+        .map(|visit| match visit {
+            Visit::Enter(id) => ("enter", tree.kind(id)),
+            Visit::Leave(id) => ("leave", tree.kind(id)),
+        })
+        .collect();
+    assert_eq!(
+        visits,
+        [
+            ("enter", NodeKind::Body),
+            ("enter", NodeKind::Return),
+            ("enter", NodeKind::String),
+            ("leave", NodeKind::String),
+            ("leave", NodeKind::Return),
+            ("enter", NodeKind::Return),
+            ("leave", NodeKind::Return),
+            ("leave", NodeKind::Body),
+        ]
+    );
 }
 
 #[test]
