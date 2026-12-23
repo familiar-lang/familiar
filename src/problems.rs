@@ -37,6 +37,7 @@ pub(crate) enum Code {
     Syntax = 5,
     Format = 6,
     TooLarge = 7,
+    NameClash = 8,
     #[cfg_attr(
         not(test),
         expect(
@@ -58,6 +59,7 @@ impl Code {
             Code::Syntax => "syntax problem",
             Code::Format => "format problem",
             Code::TooLarge => "file too large",
+            Code::NameClash => "name clash",
             Code::UnhandledFailure => "unhandled failure",
         }
     }
@@ -190,24 +192,52 @@ pub(crate) struct Problem {
     /// A short phrase for the code, such as `language line`.
     title: &'static str,
     location: Location,
-    /// Why this is a problem.
+    /// Why this is a problem, in `fam`'s own words. In a problem with `names`, each `{0}` stands for the first of them, each `{1}` for the second, and so on. `fam` never writes one of these that stands for itself. Any other brace is a brace, and so is every brace in a problem without `names`.
     reason: String,
+    /// The names in the code that the reason is about, in the order the reason counts them. They are project text and may hold control characters. A problem whose reason is about none leaves this out.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    // `default` keeps the schema from requiring the field, here and on the two below, and writes no default.
+    #[cfg_attr(test, schemars(default, length(min = 1), extend("sourceText" = true)))]
+    names: Vec<String>,
+    /// Another place the reason is about, such as the other declaration in a name clash.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    // An `Option` alone lets the schema allow null, which `fam` never writes, so `with` gives the type, here and on `formatted`.
+    #[cfg_attr(test, schemars(default, with = "Location"))]
+    see: Option<Location>,
     /// For a format problem, the line as `fam fmt` would write it, without its line break or byte order mark. Empty when it would write a blank line there or none. It is project text and may hold control characters.
     #[serde(skip_serializing_if = "Option::is_none")]
-    // An `Option` alone lets the schema allow null, which `fam` never writes, so the type is given: a string that isn't required.
-    #[cfg_attr(test, schemars(extend("sourceText" = true, "type" = "string")))]
+    #[cfg_attr(test, schemars(default, with = "String", extend("sourceText" = true)))]
     formatted: Option<String>,
 }
 
 impl Problem {
-    /// `reason` is one line in `fam`'s own words and quotes no project text, so it prints as it is.
+    /// `reason` is one line in `fam`'s own words and quotes no project text. It prints as it is, except that a name from `naming` takes the place of each `{0}`.
     pub(crate) fn new(code: Code, location: Location, reason: impl Into<String>) -> Self {
         Self {
             code,
             title: code.title(),
             location,
             reason: reason.into(),
+            names: Vec::new(),
+            see: None,
             formatted: None,
+        }
+    }
+
+    /// Gives the name that each `{0}` in the reason stands for.
+    /// It is a name that the project wrote and `fam` can't list, or one that stands where such a name would, as `Int` in the call `Int(1)`.
+    /// Any other reserved word, header word, operator, built-in type or built-in function is `fam`'s own word, and stays in the reason.
+    pub(crate) fn naming(self, name: &str) -> Self {
+        Self {
+            names: vec![name.to_owned()],
+            ..self
+        }
+    }
+
+    pub(crate) fn seeing(self, place: Location) -> Self {
+        Self {
+            see: Some(place),
+            ..self
         }
     }
 
@@ -223,18 +253,29 @@ impl Problem {
         }
     }
 
+    /// The reason as the text shows it, with the escaped name in it.
+    fn words(&self) -> String {
+        match self.names.first() {
+            Some(name) => self.reason.replace("{0}", &escape(name)),
+            None => self.reason.clone(),
+        }
+    }
+
     /// Adds the `fmt` row only for a formatted line that isn't empty.
     fn text(&self) -> String {
-        let text = block(
+        let mut text = block(
             &self.code.to_string(),
             self.title,
             &self.location,
-            &self.reason,
+            &self.words(),
         );
-        match self.formatted.as_deref() {
-            None | Some("") => text,
-            Some(line) => format!("{text}{:<MARGIN$}{}\n\n", "fmt", escape(line)),
+        if let Some(place) = &self.see {
+            text.push_str(&row("see", &place.to_string()));
         }
+        if let Some(line) = self.formatted.as_deref().filter(|line| !line.is_empty()) {
+            text.push_str(&row("fmt", &escape(line)));
+        }
+        text
     }
 }
 
@@ -310,6 +351,11 @@ impl Report {
 fn block(code: &str, title: &str, location: &Location, reason: &str) -> String {
     let head = format!("{code}  {title}");
     format!("{head:<45}  {location}\n{:MARGIN$}{reason}\n\n", "")
+}
+
+/// Goes under a problem's reason, and ends in a blank line as the reason does.
+fn row(name: &str, value: &str) -> String {
+    format!("{name:<MARGIN$}{value}\n\n")
 }
 
 /// The message says what to do next.

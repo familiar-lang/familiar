@@ -29,10 +29,10 @@ pub(crate) enum TokenKind {
     Unknown,
 }
 
-pub(super) struct Token {
+pub(crate) struct Token {
     pub(super) kind: TokenKind,
     pub(super) byte_offset: usize,
-    pub(super) text: String,
+    pub(crate) text: String,
 }
 
 /// The tokens' texts join to `text`.

@@ -168,6 +168,20 @@ fn a_walk_gives_every_node_and_token_in_order() {
     );
 }
 
+#[test]
+fn a_brace_inside_a_body_doesnt_close_it() {
+    for (text, closed) in [
+        ("function f()\n{\n    if a {\n    }\n}\n", true),
+        ("function f()\n{\n    if a {\n    }\n", false),
+    ] {
+        let tree = parse(PATH, text).tree;
+        let function = tree.child(tree.root(), NodeKind::Function).unwrap();
+        let body = tree.child(function, NodeKind::Body).unwrap();
+        let brace = tree.closing(body, TokenKind::CloseBrace);
+        assert_eq!(brace.is_some(), closed, "{text:?}");
+    }
+}
+
 /// The first of `nodes` is its root.
 fn hand_built(text: &str, nodes: Vec<Node>) -> Tree {
     Tree {

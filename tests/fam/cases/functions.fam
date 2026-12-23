@@ -1,0 +1,23 @@
+// Two functions with one name.
+
+function first()
+{}
+
+// Says it twice.
+function first() -> String // FAM0008
+{
+    return "a"
+}
+
+// A third one names the first one too.
+private function first() // FAM0008
+{}
+
+private function second()
+{}
+
+private function second() // FAM0008
+{}
+
+function third()
+{}

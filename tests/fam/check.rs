@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::common::{
-    FILE_LIMIT, Run, UNFORMATTED, codes, fam, link_file, link_folder, problems, project,
+    FILE_LIMIT, FORMATTED, Run, UNFORMATTED, codes, fam, link_file, link_folder, problems, project,
 };
 
 #[test]
@@ -53,6 +53,15 @@ fn check_json_on_a_format_problem() {
     let run = fam(dir.path(), &["check", "--json"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
     insta::assert_snapshot!("check_format_problem_json", run.stdout);
+}
+
+#[test]
+fn a_name_and_another_place_have_fields_of_their_own() {
+    let text = FORMATTED.as_bytes();
+    let dir = project(&[("a.fam", text), ("b.fam", text)]);
+    let run = fam(dir.path(), &["check", "--json"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    insta::assert_snapshot!("name_clash_json", run.stdout);
 }
 
 /// In the order `fam check` printed them.
@@ -209,7 +218,8 @@ fn check_survives_truncated_and_odd_files() {
 #[test]
 fn a_crlf_checkout_is_one_problem_per_file_and_fmt_fixes_it() {
     let crlf = FORMATTED_CAFE.replace('\n', "\r\n");
-    let dir = project(&[("a.fam", crlf.as_bytes()), ("b.fam", crlf.as_bytes())]);
+    let goodbye = crlf.replace("hello()", "goodbye()");
+    let dir = project(&[("a.fam", crlf.as_bytes()), ("b.fam", goodbye.as_bytes())]);
     let run = fam(dir.path(), &["check"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
     assert_eq!(codes(&run.stdout), ["FAM0006", "FAM0006"]);

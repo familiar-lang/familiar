@@ -1,8 +1,7 @@
 use std::ops::Range;
 
-use crate::problems::{LineStarts, Problem};
-use lexer::Token;
-pub(crate) use lexer::TokenKind;
+use crate::problems::{LineStarts, Location, Problem};
+pub(crate) use lexer::{Token, TokenKind};
 
 mod lexer;
 mod parser;
@@ -71,14 +70,29 @@ fn continues_name(c: char) -> bool {
 }
 
 pub(crate) struct Parse {
+    pub(crate) path: String,
     pub(crate) tree: Tree,
     pub(crate) problems: Vec<Problem>,
+    lines: LineStarts,
+}
+
+impl Parse {
+    /// `token` is one of its tree's.
+    pub(crate) fn location(&self, token: &Token) -> Location {
+        Location::at(&self.path, &self.lines, token.byte_offset)
+    }
 }
 
 /// `text` is the whole text of the source at `path`.
 pub(crate) fn parse(path: &str, text: &str) -> Parse {
     let lines = LineStarts::new(text.as_bytes());
-    parser::parse_file(path, &lines, lexer::lex(text))
+    let (tree, problems) = parser::parse_file(path, &lines, lexer::lex(text));
+    Parse {
+        path: path.to_owned(),
+        tree,
+        problems,
+        lines,
+    }
 }
 
 /// Its tokens and nodes are flat lists, so nothing recurses over it.
@@ -168,6 +182,44 @@ impl Tree {
 
     pub(crate) fn children(&self, id: NodeId) -> &[NodeId] {
         &self.node(id).children
+    }
+
+    /// The first, when there are several.
+    pub(crate) fn child(&self, id: NodeId, kind: NodeKind) -> Option<NodeId> {
+        let mut children = self.children(id).iter().copied();
+        children.find(|&child| self.kind(child) == kind)
+    }
+
+    /// The tokens in none of the node's children, without spaces, line breaks and comments.
+    fn own(&self, id: NodeId) -> impl Iterator<Item = &Token> {
+        let node = self.node(id);
+        let children = || node.children.iter().map(|&child| &self.node(child).tokens);
+        let starts = std::iter::once(node.tokens.start).chain(children().map(|child| child.end));
+        let ends = children().map(|child| child.start).chain([node.tokens.end]);
+        starts
+            .zip(ends)
+            .flat_map(|(start, end)| self.tokens.iter().take(end).skip(start))
+            .filter(|token| is_code(token))
+    }
+
+    /// `None` when no `(` follows the word on its line.
+    pub(crate) fn function_name(&self, id: NodeId) -> Option<&Token> {
+        self.child(id, NodeKind::Parameters)?;
+        self.own(id)
+            .skip_while(|token| token.text != "function")
+            .nth(1)
+    }
+
+    /// Asks about the first word alone, since a function may be named `private`.
+    pub(crate) fn is_private(&self, id: NodeId) -> bool {
+        self.own(id)
+            .next()
+            .is_some_and(|token| token.text == "private")
+    }
+
+    /// The `)` or `}`, as `kind` says, that ends the node. `None` when the node breaks off before it.
+    pub(crate) fn closing(&self, id: NodeId, kind: TokenKind) -> Option<&Token> {
+        self.own(id).last().filter(|token| token.kind == kind)
     }
 
     pub(crate) fn walk(&self) -> Walk<'_> {
@@ -310,6 +362,14 @@ impl<'a> Iterator for Walk<'a> {
             Ahead::Leave(_) => Some(Step::Leave),
         }
     }
+}
+
+/// Anything but a space, a line break or a comment.
+fn is_code(token: &Token) -> bool {
+    !matches!(
+        token.kind,
+        TokenKind::Space | TokenKind::Newline | TokenKind::Comment
+    )
 }
 
 fn join<'a>(tokens: impl Iterator<Item = &'a Token>) -> String {

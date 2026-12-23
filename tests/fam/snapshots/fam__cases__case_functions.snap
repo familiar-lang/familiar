@@ -1,0 +1,20 @@
+---
+source: tests/fam/cases.rs
+expression: golden
+---
+FAM0008  name clash                            case.fam:7:10
+         Another function is named `first`, and a function called by name can't share it.
+
+see      case.fam:3:10
+
+FAM0008  name clash                            case.fam:13:18
+         Another function is named `first`, and a function called by name can't share it.
+
+see      case.fam:3:10
+
+FAM0008  name clash                            case.fam:19:18
+         Another function is named `second`, and a function called by name can't share it.
+
+see      case.fam:16:18
+
+3 problems

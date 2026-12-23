@@ -81,9 +81,22 @@
         "location": {
           "$ref": "#/$defs/Location"
         },
+        "names": {
+          "description": "The names in the code that the reason is about, in the order the reason counts them. They are project text and may hold control characters. A problem whose reason is about none leaves this out.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "sourceText": true
+        },
         "reason": {
-          "description": "Why this is a problem.",
+          "description": "Why this is a problem, in `fam`'s own words. In a problem with `names`, each `{0}` stands for the first of them, each `{1}` for the second, and so on. `fam` never writes one of these that stands for itself. Any other brace is a brace, and so is every brace in a problem without `names`.",
           "type": "string"
+        },
+        "see": {
+          "description": "Another place the reason is about, such as the other declaration in a name clash.",
+          "$ref": "#/$defs/Location"
         },
         "title": {
           "description": "A short phrase for the code, such as `language line`.",
