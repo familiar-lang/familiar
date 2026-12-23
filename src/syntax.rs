@@ -1,3 +1,4 @@
+use std::iter::Peekable;
 use std::ops::Range;
 
 use crate::problems::{LineStarts, Location, Problem};
@@ -128,7 +129,7 @@ pub(crate) enum NodeKind {
     String,
     /// An expression that breaks off, such as a string with no closing quote.
     Incomplete,
-    /// A form the design allows and `fam` doesn't read yet.
+    /// A form the design allows and `fam` doesn't read yet, or a value and the text that goes on from it, with the value's node as its child.
     Unread,
     /// Text that recovery passed over, such as a run of top-level lines that aren't declarations.
     Skipped,
@@ -164,6 +165,22 @@ impl Tree {
             children: Vec::new(),
         });
         self.node_mut(parent).children.push(id);
+        id
+    }
+
+    /// Puts a new node around `parent`'s last child. It starts where the child does, and `end` says where it ends.
+    #[expect(
+        clippy::expect_used,
+        reason = "the caller has just added the child to `parent`"
+    )]
+    fn wrap_last(&mut self, parent: NodeId, kind: NodeKind) -> NodeId {
+        let child = self
+            .node_mut(parent)
+            .children
+            .pop()
+            .expect("the caller has just added the child to `parent`");
+        let id = self.add(parent, kind, self.node(child).tokens.start);
+        self.node_mut(id).children.push(child);
         id
     }
 
@@ -206,12 +223,17 @@ impl Tree {
             .filter(|token| is_code(token))
     }
 
-    /// `None` when no `(` follows the word on its line, or when the word is a reserved one.
-    pub(crate) fn function_name(&self, id: NodeId) -> Option<&Token> {
+    /// The word after `function`, a reserved one too. `None` when no `(` follows it on its line.
+    pub(crate) fn function_word(&self, id: NodeId) -> Option<&Token> {
         self.child(id, NodeKind::Parameters)?;
         self.own(id)
             .skip_while(|token| token.text != "function")
             .nth(1)
+    }
+
+    /// Like `function_word`, but `None` for a reserved word too.
+    pub(crate) fn function_name(&self, id: NodeId) -> Option<&Token> {
+        self.function_word(id)
             .filter(|token| token.kind == TokenKind::Name)
     }
 
@@ -227,11 +249,34 @@ impl Tree {
         self.own(id).last().filter(|token| token.kind == kind)
     }
 
+    /// Whether one of the node's own tokens is of `kind`.
+    pub(crate) fn holds(&self, id: NodeId, kind: TokenKind) -> bool {
+        self.own(id).any(|token| token.kind == kind)
+    }
+
+    /// The name after a return type's `->`. When the type isn't one name, an `Unread` child of the node says so.
+    pub(crate) fn type_name(&self, id: NodeId) -> Option<&Token> {
+        self.own(id).nth(1)
+    }
+
+    /// Where a statement or a value starts. The token may be a child's.
+    pub(crate) fn first_token(&self, id: NodeId) -> Option<&Token> {
+        self.tokens.get(self.node(id).tokens.start)
+    }
+
+    /// Gives each node from `id` down as it starts and as it ends, in the order of the text.
+    pub(crate) fn visits(&self, id: NodeId) -> Visits<'_> {
+        Visits {
+            tree: self,
+            ahead: vec![Visit::Enter(id)],
+        }
+    }
+
     pub(crate) fn walk(&self) -> Walk<'_> {
         Walk {
             tree: self,
             next_token_index: 0,
-            ahead: vec![Ahead::Enter(self.root())],
+            visits: self.visits(self.root()).peekable(),
         }
     }
 
@@ -310,6 +355,32 @@ impl Tree {
     }
 }
 
+pub(crate) enum Visit {
+    Enter(NodeId),
+    Leave(NodeId),
+}
+
+pub(crate) struct Visits<'a> {
+    tree: &'a Tree,
+    /// The starts and ends of nodes still to give, the next one last.
+    ahead: Vec<Visit>,
+}
+
+impl Iterator for Visits<'_> {
+    type Item = Visit;
+
+    fn next(&mut self) -> Option<Visit> {
+        let visit = self.ahead.pop()?;
+        if let Visit::Enter(id) = visit {
+            self.ahead.push(Visit::Leave(id));
+            let children = self.tree.children(id).iter().rev();
+            self.ahead
+                .extend(children.map(|&child| Visit::Enter(child)));
+        }
+        Some(visit)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Step<'a> {
     Enter(NodeKind),
@@ -322,13 +393,7 @@ pub(crate) enum Step<'a> {
 pub(crate) struct Walk<'a> {
     tree: &'a Tree,
     next_token_index: usize,
-    /// The starts and ends of nodes still to give, the next one last.
-    ahead: Vec<Ahead>,
-}
-
-enum Ahead {
-    Enter(NodeId),
-    Leave(NodeId),
+    visits: Peekable<Visits<'a>>,
 }
 
 impl<'a> Iterator for Walk<'a> {
@@ -344,9 +409,9 @@ impl<'a> Iterator for Walk<'a> {
     )]
     fn next(&mut self) -> Option<Step<'a>> {
         let tree = self.tree;
-        let until = match *self.ahead.last()? {
-            Ahead::Enter(id) => tree.node(id).tokens.start,
-            Ahead::Leave(id) => tree.node(id).tokens.end,
+        let until = match *self.visits.peek()? {
+            Visit::Enter(id) => tree.node(id).tokens.start,
+            Visit::Leave(id) => tree.node(id).tokens.end,
         };
         if self.next_token_index < until {
             let token = tree
@@ -356,16 +421,10 @@ impl<'a> Iterator for Walk<'a> {
             self.next_token_index += 1;
             return Some(Step::Token(token.kind, &token.text));
         }
-        match self.ahead.pop()? {
-            Ahead::Enter(id) => {
-                self.ahead.push(Ahead::Leave(id));
-                let children = tree.children(id).iter().rev();
-                self.ahead
-                    .extend(children.map(|&child| Ahead::Enter(child)));
-                Some(Step::Enter(tree.kind(id)))
-            }
-            Ahead::Leave(_) => Some(Step::Leave),
-        }
+        Some(match self.visits.next()? {
+            Visit::Enter(id) => Step::Enter(tree.kind(id)),
+            Visit::Leave(_) => Step::Leave,
+        })
     }
 }
 

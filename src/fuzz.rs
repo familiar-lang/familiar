@@ -17,7 +17,7 @@ pub fn source(bytes: &[u8]) {
             parse.tree.check_ranges();
             fmt::check(text, &parse)
                 .into_iter()
-                .chain(checker::check(std::slice::from_ref(&parse)))
+                .chain(checker::check(std::slice::from_ref(&parse), true))
                 .chain(parse.problems)
                 .collect()
         }

@@ -214,6 +214,7 @@ fn run_fmt(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, Too
     let project::Project {
         mut sources,
         mut problems,
+        all_read: _,
     } = project::read(&root)?;
     // As text, not as paths, so the files are written in the order their problems print.
     sources.sort_by(|a, b| a.path().cmp(b.path()));
@@ -318,7 +319,7 @@ pub(crate) fn check(root: &Path) -> Result<Report, ToolError> {
         problems.extend(fmt::check(source.text(), &parse));
         parses.push(parse);
     }
-    problems.extend(checker::check(&parses));
+    problems.extend(checker::check(&parses, project.all_read));
     problems.extend(parses.into_iter().flat_map(|parse| parse.problems));
     Ok(Report::new(problems))
 }

@@ -1,0 +1,61 @@
+// First lines that break off or aren't read. Each is one problem, and nothing is said about what the function returns.
+
+function a( -> String // FAM0005
+{
+    return "a"
+}
+
+function b -> String // FAM0005
+{
+    return "a"
+}
+
+function c() -> // FAM0005
+{
+    return "a"
+}
+
+function d() -> Text? // FAM0005
+{
+    return "a"
+}
+
+function l() -> Int? // FAM0005
+{
+    return "a"
+}
+
+function m() -> (Gift | Voucher)? // FAM0005
+{
+    return "a"
+}
+
+function h // FAM0005
+{
+    return "a"
+}
+
+function r() uses Clock -> Int // FAM0005
+{
+    return "a"
+}
+
+function s()
+-> String // FAM0005
+{
+    return "a"
+}
+
+function t() -> Gift // FAM0005
+    | Voucher
+{
+    return "a"
+}
+
+// Nothing is missing in a body that the next function cuts off.
+function w() -> Int
+{ // FAM0005
+function i() String // FAM0005
+{
+    return "a"
+}

@@ -34,6 +34,8 @@ pub(crate) struct Project {
     /// In walk order. Each is at most `FILE_LIMIT_MIB` MiB.
     pub(crate) sources: Vec<Source>,
     pub(crate) problems: Vec<Problem>,
+    /// Whether `sources` holds every source of the project.
+    pub(crate) all_read: bool,
 }
 
 /// Its path is relative to the project folder, with `/` and no `.` or `..` part, and its text is as read.
@@ -70,11 +72,14 @@ pub(crate) fn read(root: &Path) -> Result<Project, ToolError> {
         }
         _ => return Err(unreadable()),
     };
+    let before = problems.len();
     let mut project = Project {
         sources: Vec::new(),
         problems,
+        all_read: true,
     };
     walk(root, entries, &mut project)?;
+    project.all_read = project.problems.len() == before;
     Ok(project)
 }
 
@@ -125,7 +130,7 @@ fn walk(root: &Path, entries: Entries, project: &mut Project) -> Result<(), Tool
 }
 
 /// Takes the entries of `folder` in name order, and pushes its subfolders onto `folders`, the walk's stack, so that they pop in name order.
-/// A skipped entry's name is never checked.
+/// A skipped entry's name is never checked. Each problem this adds is a source that isn't read, and `read` counts on that.
 fn take(
     folder: &Folder,
     mut entries: Entries,

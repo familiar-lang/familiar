@@ -1,0 +1,197 @@
+// What functions return, right and wrong.
+
+function sameType() -> String
+{
+    return "a"
+}
+
+function nothing()
+{
+    return
+}
+
+function unknownType() -> Text // FAM0011
+{
+    return "a"
+}
+
+function otherType() -> Int
+{
+    return "a" // FAM0012
+}
+
+function boolType() -> Bool
+{
+    return "a" // FAM0012
+}
+
+function noValue() -> Int
+{
+    return // FAM0012
+}
+
+function noType()
+{
+    return "a" // FAM0012
+}
+
+function onlyAComment() -> String
+{
+    // Nothing yet.
+} // FAM0013
+
+function empty() -> Int
+{} // FAM0013
+
+// What isn't read may hold the `return`, so nothing is missing after it.
+
+function inABlock() -> Int
+{
+    for item in items { // FAM0005
+        return 1
+    }
+}
+
+function afterASemicolon() -> Int
+{
+    ; return 1 // FAM0005
+}
+
+// Nothing is said about a value that isn't read, or about the returns of a function whose type isn't.
+
+function unclosedString()
+{
+    return "hello // FAM0005
+}
+
+function sum()
+{
+    return 1 + 2 // FAM0005
+}
+
+function call()
+{
+    return Clock.stop() // FAM0005
+}
+
+function negation()
+{
+    return not isOpen // FAM0005
+}
+
+function date() -> Date // FAM0011
+{
+    return "a"
+}
+
+function map() -> Map<String, Int> // FAM0005
+{
+    return "a"
+}
+
+// A value and the text that goes on from it are one problem.
+
+function textAfter() -> Int
+{
+    return "a" and "b" // FAM0005
+}
+
+function dotBelow() -> Int
+{
+    return "a"
+        .length // FAM0005
+}
+
+function operatorsBelow() -> Int
+{
+    return "a"
+        + "b" // FAM0005
+        + "c"
+}
+
+function hashBelow() -> Int
+{
+    return "a"
+        # note // FAM0005
+}
+
+function bracketBelow() -> Int
+{
+    return "a"
+        [0] // FAM0005
+}
+
+function equalsBelow() -> Int
+{
+    return "a"
+        === 1 // FAM0005
+}
+
+// Each `return` is checked.
+
+function twice() -> Int
+{
+    return "a" // FAM0012
+    return "b" // FAM0012
+}
+
+// A line below a string with no closing quote is a problem of its own.
+
+function unclosedAbove() -> String
+{
+    return "Hello, // FAM0005
+        + "b" // FAM0005
+}
+
+// A type that was read stands, whatever else is wrong around it.
+
+function parameter(a: Int?) -> Int // FAM0005
+{
+    return "a" // FAM0012
+}
+
+function lastComma(a: Int,) -> Int // FAM0005
+{
+    return "a" // FAM0012
+}
+
+function functionParameter(
+    times: Int, // FAM0005
+    ready: () -> Bool
+) -> String
+{
+    return "a"
+}
+
+function onReady(ready: () -> Bool) // FAM0005
+{
+    return "a" // FAM0012
+}
+
+function headerAndNoType()
+uses     Clock // FAM0005
+{
+    return "a" // FAM0012
+}
+
+function headerAndType() -> Int
+uses     Clock // FAM0005
+{
+    return "a" // FAM0012
+}
+
+function match() -> Int // FAM0010
+{} // FAM0013
+
+function elseBelow()
+{
+    return "a" // FAM0012
+} else { return "b" } // FAM0005
+
+function elseAlone() -> Int
+{
+} else { return 1 } // FAM0005 FAM0013
+
+function textBelow() -> Int
+say x // FAM0005
+{} // FAM0013

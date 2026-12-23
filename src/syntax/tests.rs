@@ -3,7 +3,7 @@ use std::ops::Range;
 use strum::IntoEnumIterator;
 
 use super::lexer::{TokenKind, lex};
-use super::{Node, NodeId, NodeKind, Start, Step, Tree, declaration_start, parse};
+use super::{Node, NodeId, NodeKind, Start, Step, Tree, Visit, declaration_start, parse};
 use crate::tests::FORMATTED;
 
 pub(super) const PATH: &str = "test.fam";
@@ -188,6 +188,44 @@ fn a_walk_gives_every_node_and_token_in_order() {
             Step::Leave,
         ]
     );
+}
+
+#[test]
+fn visits_give_each_node_as_it_starts_and_as_it_ends() {
+    let tree = parse(PATH, "function f()\n{\n    return \"a\"\n    return\n}\n").tree;
+    let function = tree.child(tree.root(), NodeKind::Function).unwrap();
+    let body = tree.child(function, NodeKind::Body).unwrap();
+    let visits: Vec<_> = tree
+        .visits(body)
+        .map(|visit| match visit {
+            Visit::Enter(id) => ("enter", tree.kind(id)),
+            Visit::Leave(id) => ("leave", tree.kind(id)),
+        })
+        .collect();
+    assert_eq!(
+        visits,
+        [
+            ("enter", NodeKind::Body),
+            ("enter", NodeKind::Return),
+            ("enter", NodeKind::String),
+            ("leave", NodeKind::String),
+            ("leave", NodeKind::Return),
+            ("enter", NodeKind::Return),
+            ("leave", NodeKind::Return),
+            ("leave", NodeKind::Body),
+        ]
+    );
+}
+
+#[test]
+fn the_first_token_of_a_value_that_isnt_read_is_the_values_own() {
+    let tree = parse(PATH, "function f()\n{\n    return \"a\" b\n}\n").tree;
+    let first = nodes(&tree)
+        .into_iter()
+        .find(|&id| tree.kind(id) == NodeKind::Unread)
+        .and_then(|id| tree.first_token(id))
+        .map(|token| token.text.as_str());
+    assert_eq!(first, Some("\"a\""));
 }
 
 #[test]

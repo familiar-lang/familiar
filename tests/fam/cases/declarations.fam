@@ -1,0 +1,17 @@
+// While a declaration isn't read, any name may be one it declares, so none is unknown.
+
+data Booking // FAM0005
+
+type Title = String // FAM0005
+
+const maxSeats = 10 // FAM0005
+
+function seats() -> Booking
+{
+    return "a"
+}
+
+function label() -> Date
+{
+    return "a"
+}

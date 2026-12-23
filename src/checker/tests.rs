@@ -1,16 +1,21 @@
 use super::check;
-use crate::problems::Code;
+use crate::problems::{Code, Problem};
 use crate::syntax::parse;
 
 const F: &str = "function f()\n{}\n";
 
-/// The place of each name clash and the place it sees, for sources given as a path and a text.
-fn clashes(sources: &[(&str, &str)]) -> Vec<String> {
+/// The problems of sources given as a path and a text.
+fn checked(sources: &[(&str, &str)], all_read: bool) -> Vec<Problem> {
     let parses: Vec<_> = sources
         .iter()
         .map(|(path, text)| parse(path, text))
         .collect();
-    check(&parses)
+    check(&parses, all_read)
+}
+
+/// The place of each name clash and the place it sees, for sources given as a path and a text.
+fn clashes(sources: &[(&str, &str)]) -> Vec<String> {
+    checked(sources, true)
         .iter()
         .filter(|problem| problem.code() == Code::NameClash)
         .map(|problem| format!("{} sees {}", problem.location(), problem.see().unwrap()))
@@ -158,4 +163,54 @@ fn a_clash_is_at_the_later_function_in_the_order_of_paths() {
         clashes(&[("b.fam", F), ("a.fam", &format!("{F}\n{F}"))]),
         ["a.fam:4 sees a.fam:1", "b.fam:1 sees a.fam:1"]
     );
+}
+
+#[test]
+fn an_unknown_name_is_a_problem_only_when_every_declaration_is_known() {
+    for (beside, all_read, expected) in [
+        ("", true, &[Code::UnknownName][..]),
+        ("", false, &[]),
+        ("function ()\n{}\n", true, &[]),
+        ("type A = Int\n", true, &[]),
+        ("say hello\n", true, &[]),
+        ("function in()\n{}\n", true, &[Code::UnknownName]),
+    ] {
+        let sources = [("a.fam", "function f() -> Order\n{}\n"), ("b.fam", beside)];
+        let codes: Vec<_> = checked(&sources, all_read)
+            .iter()
+            .map(Problem::code)
+            .collect();
+        assert_eq!(codes, expected, "beside {beside:?}, all read: {all_read}");
+    }
+}
+
+#[test]
+fn a_function_gives_the_same_problems_whatever_is_checked_before_it() {
+    let functions = [
+        ("function a() -> Int\n{\n    let x = 1\n}\n", None),
+        ("function b() -> Int\n{}\n", Some((Code::MissingReturn, 2))),
+        (
+            "function c() -> Int\n{\n    return \"a\"\n}\n",
+            Some((Code::WrongType, 3)),
+        ),
+        ("function d( -> Int\n{\n    return \"a\"\n}\n", None),
+    ];
+    for (first, of_first) in functions {
+        for (second, of_second) in functions {
+            if first == second {
+                continue;
+            }
+            let found: Vec<_> = checked(&[("a.fam", first), ("b.fam", second)], true)
+                .iter()
+                .map(|problem| (problem.code(), problem.location().to_string()))
+                .collect();
+            let expected: Vec<_> = [("a.fam", of_first), ("b.fam", of_second)]
+                .into_iter()
+                .filter_map(|(path, problem)| {
+                    problem.map(|(code, line)| (code, format!("{path}:{line}")))
+                })
+                .collect();
+            assert_eq!(found, expected, "{first}{second}");
+        }
+    }
 }

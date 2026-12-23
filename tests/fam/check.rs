@@ -64,6 +64,24 @@ fn a_name_and_another_place_have_fields_of_their_own() {
     insta::assert_snapshot!("name_clash_json", run.stdout);
 }
 
+#[test]
+fn a_bad_project_file_doesnt_hide_an_unknown_name_and_a_source_that_isnt_read_does() {
+    let order = b"function f() -> Order\n{}\n";
+    for (path, bytes, expected) in [
+        (
+            "fam.project",
+            &b"language 9\n"[..],
+            &["FAM0011", "FAM0002"][..],
+        ),
+        ("b.fam", b"\xff", &["FAM0001"]),
+    ] {
+        let dir = project(&[("a.fam", order), (path, bytes)]);
+        let run = fam(dir.path(), &["check"]);
+        assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+        assert_eq!(codes(&run.stdout), expected, "{}", run.stdout);
+    }
+}
+
 /// In the order `fam check` printed them.
 fn locations(stdout: &str) -> Vec<&str> {
     stdout

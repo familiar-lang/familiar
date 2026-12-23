@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use strum::IntoEnumIterator;
 
-use super::{Code, LineStarts, Location, Position, Problem, Report, block, escape};
+use super::{Code, LineStarts, Location, Position, Problem, Report, block, escape, listed};
 
 mod examples;
 
@@ -49,6 +49,17 @@ fn escape_writes_control_characters_but_tab_as_unicode_escapes() {
         escape("a\u{1b}\t\n\r\u{7f}\u{9b}é"),
         "a\\u{1b}\t\\u{a}\\u{d}\\u{7f}\\u{9b}é"
     );
+}
+
+#[test]
+fn listed_words_have_commas_between_and_a_word_before_the_last() {
+    for (words, list) in [
+        (&["a"][..], "`a`"),
+        (&["a", "b"], "`a` or `b`"),
+        (&["a", "b", "c"], "`a`, `b` or `c`"),
+    ] {
+        assert_eq!(listed(words, "or"), list);
+    }
 }
 
 #[test]
