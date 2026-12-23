@@ -52,6 +52,26 @@ function t() -> Gift // FAM0005
     return "a"
 }
 
+function o(var count: Int) -> Int // FAM0005
+{
+    return "a"
+}
+
+function u(count, other: Text) -> Int // FAM0005
+{
+    return "a"
+}
+
+function v(a: Int // Breaks off here.
+{ // FAM0005
+    return "a"
+}
+
+function n(seats: Int): String // FAM0005
+{
+    return "a"
+}
+
 // Nothing is missing in a body that the next function cuts off.
 function w() -> Int
 { // FAM0005

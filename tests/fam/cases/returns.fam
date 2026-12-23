@@ -127,6 +127,20 @@ function equalsBelow() -> Int
         === 1 // FAM0005
 }
 
+// A line that starts with a `,` or a `:` is a problem of its own, and the value above it is whole.
+
+function commaBelow() -> Int
+{
+    return "a" // FAM0012
+        , "b" // FAM0005
+}
+
+function colonBelow() -> Int
+{
+    return "a" // FAM0012
+        : "b" // FAM0005
+}
+
 // Each `return` is checked.
 
 function twice() -> Int
@@ -155,10 +169,7 @@ function lastComma(a: Int,) -> Int // FAM0005
     return "a" // FAM0012
 }
 
-function functionParameter(
-    times: Int, // FAM0005
-    ready: () -> Bool
-) -> String
+function functionParameter(times: Int, ready: () -> Bool) -> String // FAM0005
 {
     return "a"
 }

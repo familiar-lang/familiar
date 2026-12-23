@@ -49,6 +49,12 @@ fn format_writes_the_one_format() {
             "function f() { return \"a\"\n return \"b\" }",
             "function f()\n{\n    return \"a\"\n    return \"b\"\n}\n",
         ),
+        // Parameters on one line, and on several.
+        (
+            "function f( a :Int,b:  Bool ) {}",
+            "function f(a: Int, b: Bool)\n{}\n",
+        ),
+        ("function f(\na\n:\nInt\n) {}", "function f(a: Int)\n{}\n"),
         // A blank line above a `}` and inside `( )`, between two lines of the same depth.
         ("function f() { // c\n\n}", "function f()\n{ // c\n}\n"),
         (
@@ -305,6 +311,7 @@ fn every_kind_of_node_is_in_a_source_or_only_in_broken_text() {
             NodeKind::File
             | NodeKind::Function
             | NodeKind::Parameters
+            | NodeKind::Parameter
             | NodeKind::ReturnType
             | NodeKind::Body
             | NodeKind::Return
@@ -336,6 +343,8 @@ fn every_kind_of_token_is_in_a_source_or_only_in_broken_text() {
             | TokenKind::OpenBrace
             | TokenKind::CloseBrace
             | TokenKind::Arrow
+            | TokenKind::Colon
+            | TokenKind::Comma
             | TokenKind::ByteOrderMark => false,
         };
         let found = in_sources(|step| matches!(step, Step::Token(found, _) if found == kind));

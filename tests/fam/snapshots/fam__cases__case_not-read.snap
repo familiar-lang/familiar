@@ -11,8 +11,8 @@ FAM0005  syntax problem                        case.fam:5:1
 FAM0005  syntax problem                        case.fam:7:25
          Expected `)`, found `->`.
 
-FAM0005  syntax problem                        case.fam:12:19
-         `fam` doesn't read parameters yet.
+FAM0005  syntax problem                        case.fam:12:25
+         `fam` doesn't read this parameter yet.
 
 FAM0005  syntax problem                        case.fam:12:35
          `fam` doesn't read this return type yet.

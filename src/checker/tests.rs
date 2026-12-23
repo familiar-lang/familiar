@@ -100,7 +100,7 @@ fn private_functions_clash_only_where_one_folder_can_call_both() {
 /// Each function but the one with a `)` on its next line takes three lines, so the second is at line 4 and the third at line 7.
 #[test]
 fn functions_clash_unless_each_may_be_a_dot_function() {
-    let rows: [(&[&str], &[&str]); 16] = [
+    let rows: [(&[&str], &[&str]); 22] = [
         (&["function f()", "function f()"], &["x.fam:4 sees x.fam:1"]),
         (
             &["function f()", "function f(a: Order)"],
@@ -148,6 +148,27 @@ fn functions_clash_unless_each_may_be_a_dot_function() {
             ],
             &["x.fam:7 sees x.fam:1"],
         ),
+        (
+            &["function f(a: Int)", "function f(a: String)"],
+            &["x.fam:4 sees x.fam:1"],
+        ),
+        (
+            &["function f(a: Order)", "function f(a: Bool)"],
+            &["x.fam:4 sees x.fam:1"],
+        ),
+        (
+            &["function f(a: Int, b: Order)", "function f(a: Order)"],
+            &["x.fam:4 sees x.fam:1"],
+        ),
+        (
+            &["function f(a: Int", "function f(a: Order)"],
+            &["x.fam:4 sees x.fam:1"],
+        ),
+        (
+            &["function f()", "function f(a: Int?)"],
+            &["x.fam:4 sees x.fam:1"],
+        ),
+        (&["function f(a: Int?)", "function f(a: Order)"], &[]),
         (&["function ()", "function ()"], &[]),
         (&["export function f()", "function f()"], &[]),
     ];
@@ -175,12 +196,35 @@ fn an_unknown_name_is_a_problem_only_when_every_declaration_is_known() {
         ("say hello\n", true, &[]),
         ("function in()\n{}\n", true, &[Code::UnknownName]),
     ] {
-        let sources = [("a.fam", "function f() -> Order\n{}\n"), ("b.fam", beside)];
-        let codes: Vec<_> = checked(&sources, all_read)
+        for function in ["function f() -> Order\n{}\n", "function f(a: Order)\n{}\n"] {
+            let codes: Vec<_> = checked(&[("a.fam", function), ("b.fam", beside)], all_read)
+                .iter()
+                .map(Problem::code)
+                .collect();
+            assert_eq!(
+                codes, expected,
+                "{function:?} beside {beside:?}, all read: {all_read}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_parameters_name_is_judged_only_with_a_type_after_it() {
+    for (list, judged) in [
+        ("(Count: Int)", true),
+        ("(Count: Int?)", true),
+        ("(Count: Int, b)", true),
+        ("(Count: Int", true),
+        ("(Count)", false),
+        ("(Count:)", false),
+    ] {
+        let text = format!("function f{list}\n{{}}\n");
+        let problems = checked(&[("x.fam", &text)], true);
+        let found = problems
             .iter()
-            .map(Problem::code)
-            .collect();
-        assert_eq!(codes, expected, "beside {beside:?}, all read: {all_read}");
+            .any(|problem| problem.code() == Code::NameStyle);
+        assert_eq!(found, judged, "{list:?}");
     }
 }
 

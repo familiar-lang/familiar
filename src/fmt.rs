@@ -181,7 +181,14 @@ impl<'a> Layout<'a> {
 fn spaced(last: TokenKind, next: TokenKind) -> bool {
     match (last, next) {
         (_, TokenKind::Comment) => true,
-        (_, TokenKind::OpenParen | TokenKind::CloseParen | TokenKind::CloseBrace)
+        (
+            _,
+            TokenKind::OpenParen
+            | TokenKind::CloseParen
+            | TokenKind::CloseBrace
+            | TokenKind::Colon
+            | TokenKind::Comma,
+        )
         | (TokenKind::OpenParen, _) => false,
         _ => true,
     }

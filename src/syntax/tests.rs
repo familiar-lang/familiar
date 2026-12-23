@@ -43,7 +43,7 @@ pub(super) const RESERVED: [&str; 16] = [
 ];
 
 /// A text that holds every kind of token, and `é`.
-const SAMPLE: &str = "\u{feff}// Says hello.\r\nfunction hello() -> String\n{\n\treturn \"Hello, é\";\n}\n/* a\n*/ x === 'c' $ _1\n\"open";
+const SAMPLE: &str = "\u{feff}// Says hello.\r\nfunction hello(a: Int, b: Int) -> String\n{\n\treturn \"Hello, é\";\n}\n/* a\n*/ x === 'c' $ _1\n\"open";
 
 #[test]
 fn the_sample_holds_every_kind_of_token() {
@@ -226,6 +226,17 @@ fn the_first_token_of_a_value_that_isnt_read_is_the_values_own() {
         .and_then(|id| tree.first_token(id))
         .map(|token| token.text.as_str());
     assert_eq!(first, Some("\"a\""));
+}
+
+#[test]
+fn a_parameters_name_is_its_first_word_unless_that_is_reserved() {
+    let tree = parse(PATH, "function f(a: Int, in: Int, b)\n{}\n").tree;
+    let names: Vec<_> = nodes(&tree)
+        .into_iter()
+        .filter(|&id| tree.kind(id) == NodeKind::Parameter)
+        .map(|id| tree.name(id).map(|token| token.text.as_str()))
+        .collect();
+    assert_eq!(names, [Some("a"), None, Some("b")]);
 }
 
 #[test]

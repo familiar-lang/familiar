@@ -41,6 +41,8 @@ pub(crate) enum TokenKind {
     OpenBrace,
     CloseBrace,
     Arrow,
+    Colon,
+    Comma,
     Semicolon,
     SingleQuoted,
     BlockComment,
@@ -145,6 +147,8 @@ impl<'a> Lexer<'a> {
             '{' => TokenKind::OpenBrace,
             '}' => TokenKind::CloseBrace,
             '-' if take(chars, text, ">") => TokenKind::Arrow,
+            ':' => TokenKind::Colon,
+            ',' => TokenKind::Comma,
             ';' => TokenKind::Semicolon,
             '=' if take(chars, text, "==") => TokenKind::TripleEquals,
             c if starts_name(c) => {

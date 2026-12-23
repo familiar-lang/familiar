@@ -1,0 +1,98 @@
+// The parameters of functions, right and wrong. Each mistake is one problem, and nothing is said about what it hides.
+
+function good(a: Int, isOpen: Bool, test: String)
+{}
+
+function badName(User_id: Int) // FAM0009
+{}
+
+function noSuchType(name: Text, other: string) // FAM0011 FAM0011
+{}
+
+function reserved(in: Int) // FAM0010
+{}
+
+function match(Count: Int) // FAM0010 FAM0009
+{}
+
+function noType(count) // FAM0005
+{}
+
+function noComma(a: Int b: Int) // FAM0005
+{}
+
+function lastComma(a: Int,) // FAM0005
+{}
+
+function typeFirst(String name) // FAM0005
+{}
+
+// A type that isn't read ends with its parameter, so the one after it is read.
+
+function otherGenerics(m: Map<String, List<Int>>, n: Text) // FAM0005 FAM0011
+{}
+
+function defaultValue(a: Int = b > 1, c: Text) // FAM0005 FAM0011
+{}
+
+function defaultCall(a: Int = f(b > 1, 2), c: Text) // FAM0005 FAM0011
+{}
+
+function sized(a: Int(1, 2), c: Text) // FAM0005 FAM0011
+{}
+
+// Two functions clash only when one of them is known to be called by name.
+
+function total(order: Order) // FAM0011
+{}
+
+function total(invoice: Invoice) // FAM0011
+{}
+
+function same(a: Int)
+{}
+
+function same(b: String) // FAM0008
+{}
+
+function ship()
+{}
+
+function ship(order: Order) // FAM0008 FAM0011
+{}
+
+// `List` isn't read yet, and the parameter after it is.
+
+function list(a: List[Int], b: Text) // FAM0005 FAM0011
+{}
+
+// The comments beside parameters are one problem, at the first of them.
+
+function twoComments(
+    a: Int, // FAM0005
+    b: Int // Another one.
+)
+{}
+
+function commaAndComment(
+    a: Int, // FAM0005 FAM0005
+)
+{}
+
+function noParameter(
+    // Nothing yet.
+)
+{}
+
+// A type that starts with a `(` isn't read, and the name before it is judged.
+
+function union(card: (Gift | Voucher)?, Count: (Int | String)?) // FAM0005 FAM0009 FAM0005
+{}
+
+// The type is one problem, and the comment in it is another.
+
+function commentInType(
+    a: List[ // FAM0005 FAM0005
+        Int]
+)
+{}
