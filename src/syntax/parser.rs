@@ -581,22 +581,29 @@ fn ends_line(token: &Token) -> bool {
     matches!(token.kind, TokenKind::Newline | TokenKind::Comment)
 }
 
-/// What ends a function's parameters: the `)` that closes them, or a `{` or an `->` when there is none.
-/// The `( )` and the `->` of a function type are the type's own.
+/// What ends a function's parameters: the `)` that closes them, a `{`, or an `->` that isn't right after a `)`.
+/// One right after a `)` is a function type's own.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "`open` is at most the number of tokens, and it goes down only from above 0"
+)]
 fn parameters_end() -> impl FnMut(&Token) -> bool {
+    let mut open = 0_usize;
     let mut after_parentheses = false;
-    let ends = move |token: &Token| {
-        let ended = match token.kind {
-            TokenKind::CloseParen | TokenKind::OpenBrace => true,
-            TokenKind::Arrow => !after_parentheses,
-            _ => false,
-        };
-        if is_code(token) {
-            after_parentheses = token.kind == TokenKind::OpenParen;
+    move |token| {
+        match token.kind {
+            TokenKind::OpenBrace => return true,
+            TokenKind::Arrow if !after_parentheses => return true,
+            TokenKind::CloseParen if open == 0 => return true,
+            TokenKind::OpenParen => open += 1,
+            TokenKind::CloseParen => open -= 1,
+            _ => {}
         }
-        ended
-    };
-    outside(TokenKind::OpenParen, TokenKind::CloseParen, ends)
+        if is_code(token) {
+            after_parentheses = token.kind == TokenKind::CloseParen;
+        }
+        false
+    }
 }
 
 /// What ends a statement: a `}` it didn't open, or the end of a line it doesn't go on over. Its own blocks are taken whole.
@@ -633,31 +640,22 @@ fn text_end(closing: TokenKind, goes_on_after: &[&str]) -> impl FnMut(&Token) ->
     }
 }
 
-/// What ends text that takes its blocks whole.
-fn outside_braces(ends: impl FnMut(&Token) -> bool) -> impl FnMut(&Token) -> bool {
-    outside(TokenKind::OpenBrace, TokenKind::CloseBrace, ends)
-}
-
-/// The first token that `ends` the text outside what it opens and closes itself.
-/// A `close` the text didn't open doesn't count. It asks `ends` only about tokens outside those pairs, and about each `open` that starts one.
+/// What ends text that takes its blocks whole: the first token that `ends` it outside the text's own braces.
+/// A `}` the text didn't open doesn't count. It asks `ends` only about tokens outside those braces.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "`depth` is at most the number of tokens, and it goes down only from above 0"
 )]
-fn outside(
-    open: TokenKind,
-    close: TokenKind,
-    mut ends: impl FnMut(&Token) -> bool,
-) -> impl FnMut(&Token) -> bool {
+fn outside_braces(mut ends: impl FnMut(&Token) -> bool) -> impl FnMut(&Token) -> bool {
     let mut depth = 0_usize;
     move |token| {
         if depth == 0 && ends(token) {
             return true;
         }
-        if token.kind == open {
-            depth += 1;
-        } else if token.kind == close && depth > 0 {
-            depth -= 1;
+        match token.kind {
+            TokenKind::OpenBrace => depth += 1,
+            TokenKind::CloseBrace if depth > 0 => depth -= 1,
+            _ => {}
         }
         false
     }

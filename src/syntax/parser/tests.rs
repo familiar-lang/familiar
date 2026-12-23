@@ -695,6 +695,28 @@ fn a_function_typed_parameter_is_unread_whole() {
             (at(1, 33), "Expected `)`, found `->`."),
         ],
     );
+    assert_function(
+        "function f(a: (Int -> String\n{\n}\n",
+        &[
+            (2, Parameters, "(a: (Int"),
+            (3, Unread, "a: (Int"),
+            (2, Skipped, "-> String"),
+            (2, Body, "{\n}"),
+        ],
+        &[
+            (at(1, 12), reason),
+            (at(1, 20), "Expected `)`, found `->`."),
+        ],
+    );
+    assert_function(
+        "function f(a: (Int\n{\n}\n",
+        &[
+            (2, Parameters, "(a: (Int"),
+            (3, Unread, "a: (Int"),
+            (2, Skipped, "{\n}"),
+        ],
+        &[(at(1, 12), reason), (at(2, 1), "Expected `)`, found `{`.")],
+    );
 }
 
 #[test]
