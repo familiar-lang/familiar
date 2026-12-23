@@ -226,7 +226,7 @@ impl Problem {
 
     /// Gives the name that each `{0}` in the reason stands for.
     /// It is a name that the project wrote and `fam` can't list, or one that stands where such a name would, as `Int` in the call `Int(1)`.
-    /// Any other reserved word, header word, built-in type or operator is `fam`'s own word, and stays in the reason.
+    /// Any other reserved word, header word, operator, built-in type or built-in function is `fam`'s own word, and stays in the reason.
     pub(crate) fn naming(self, name: &str) -> Self {
         Self {
             names: vec![name.to_owned()],
