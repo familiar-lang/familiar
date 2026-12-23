@@ -13,7 +13,7 @@ Docs name roles, not models, since models change fast. Every review names the re
 - Collector: a fast model for search, fetch and lists. It cites sources and says NOT FOUND rather than guess.
 - The main session routes, runs the gate, makes the simplify changes, adjudicates and records, in a context apart from the writer's.
 
-Each cold read, guess check and simplify angle gets a new agent that has seen none of the writing. A check of a fix, and a read of changed work against earlier findings, go to an agent that gave an earlier read. The lead reviewer's rulings and checks after a last read go to the one that gave it.
+Each cold read, guess check and simplify angle gets a new agent that has seen none of the writing. When a reviewer checks a fix, or reads changed work against earlier findings, it is an agent that gave an earlier read. The lead reviewer's rulings and checks after a last read go to the one that gave it.
 
 ## Issues and the queue
 
