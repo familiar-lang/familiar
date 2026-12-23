@@ -10,14 +10,14 @@ Read the page your task needs, when it needs it, and no other up front.
 | --- | --- |
 | Building, reviewing or landing an issue or a PR | `dev/workflow.md` |
 | Writing or reviewing any code | `dev/engineering.md` |
-| Writing or changing tests, adding a check, proving a change works | `dev/testing.md` |
+| Writing, changing or reviewing tests, adding a check, proving a change works | `dev/testing.md` |
 | The code's layout and its modules | `dev/architecture.md` |
 | What the language does, any rule | `dev/design.md`. It is about 3,700 lines: search for the section, never read it whole |
 | Naming a domain thing | `GLOSSARY.md` |
 | Opening an issue, or writing a PR's body | `.github/ISSUE_TEMPLATE/work-item.md`, `.github/pull_request_template.md` |
 | Changing the spec | `dev/spec-changes.md` and `dev/security-read.md` |
 | Planning or closing a stage | `dev/planning.md` |
-| Debugging the jail, the format checks, mutants, the schema or a fuzz target | `dev/test-suites.md` |
+| Changing or debugging the jail, the format checks, the mutants job, the schema or a fuzz target, or a test that needs a certain setup | `dev/test-suites.md` |
 | A release | `dev/security-read.md` |
 | Recording a call that is costly to reverse | `dev/decisions/`, one `NNNN-title.md` each |
 

@@ -1,6 +1,6 @@
 # Testing
 
-What Familiar's own tests must show is set by Verification in `dev/design.md`. This doc says how we write and run them. How the jail, the format checks, the mutants, the schema and the fuzz targets work is in `dev/test-suites.md`, for when you change or debug one.
+What Familiar's own tests must show is set by Verification in `dev/design.md`. This doc says how we write and run them. How the jail, the format checks, the mutants, the schema and the fuzz targets work, and which tests need a certain setup, is in `dev/test-suites.md`, for when you change or debug one.
 
 ## Test first
 
@@ -21,7 +21,7 @@ Test each rule once, at the lowest level that can see it break.
 - Unit tests sit in `src/<module>/tests.rs`, declared `#[cfg(test)] mod tests;` in the module, never inline, so coverage leaves them out. Test-only code in a product file, such as `src/fmt/properties.rs`, still counts. Their shared builders sit in `src/tests.rs`, declared the same way in `src/lib.rs`.
 - Tests that run `fam` as a user does, a command on a project with its output and exit code, form one test crate, `tests/fam/`: the runner and builders in `common.rs`, and a file per area: `cli.rs` for commands and arguments, `check.rs` for the problems `fam check` reports, `cases.rs` for the case files, `fmt.rs` for the files `fam fmt` writes and what it prints about them, and `attacks.rs` for the hostile-repository suite. They hold the stages' end programs, which stay green in every later stage. When a later rule changes what an end program prints, the PR that adds the rule changes what the test expects, and its body says why.
 - A case file is a `.fam` file in `tests/fam/cases/`, and a new one needs no Rust. A mark is a comment that holds only problem codes, such as `// FAM0005` or `// FAM0005 FAM0005`. It says which problems its line has. It ends the line, also after another comment or inside a string with no closing quote, and a code stands nowhere else in the file. A case is in the one format, unless it is about a source that isn't. Review holds this for a source with a problem from parsing, since that has no format problem. `cases.rs` runs `fam check` on each file, as a project with that one source, and compares the codes and lines exactly with the marks. Then it pins the output in a golden, `case_<name>`. A problem that needs two sources, the words of a line that ends early, or a problem after the last line break stays a Rust test.
-- Each problem code has an example that triggers only it, and a corrected example that triggers nothing. Each is a Rust function in `src/problems/tests/examples.rs` that builds a project in a temporary folder, so bad bytes and links are made at run time. An example whose form doesn't exist yet is a `None` arm in its `match`, until the stage that brings the form writes it.
+- Each problem code has an example that triggers only it, and a corrected example that triggers nothing. Each is a Rust function in `src/problems/tests/examples.rs` that builds a project in a temporary folder, so bad bytes and links are made at run time. An example whose form doesn't exist yet is a `None` arm in the `match` there, until the stage that brings the form writes it.
 
 ## What a change brings with it
 
@@ -29,7 +29,7 @@ Test each rule once, at the lowest level that can see it break.
 - A new form also brings the hostile project that the hostile-repository list in Verification in `dev/design.md` gives for it, if there is one, to `tests/fam/attacks.rs`.
 - A new command goes in `COMMANDS` in `tests/fam/attacks.rs`. One that runs a project's code joins once its runs have budgets. The change that adds the first such command also adds a list of the commands left out, each with its reason.
 - A test that attacks a numbered guarantee of Security model starts with its number, as in `guarantee_8_links_are_reported_and_never_followed`.
-- A new problem code brings its two examples and a golden, which pins its title, its reason and the layout. The golden is a case file's, or one in `tests/fam/check.rs`. It brings a JSON golden only when it has a field of its own, since both forms render from the same fields.
+- A new problem code brings its two examples and a golden, which pins its title, its reason and the layout. The golden is a case file's, or one in `tests/fam/check.rs`. It brings a JSON golden only when it has a field of its own, since both forms render from the same fields. The list of those goldens is in `dev/test-suites.md`.
 - A changed report type changes `schemas/check.schema.json`. A unit test fails and prints the generated schema: copy it into the file, and read the diff.
 - A new fuzz target has the name of the entry point it calls in `src/fuzz.rs`. CI runs every target `cargo fuzz list` names.
 - A change to the root's dependencies refreshes the fuzz crate's lock file: `cargo update --workspace --manifest-path fuzz/Cargo.toml`. The `deny` job fails while it is stale.
@@ -51,6 +51,7 @@ CI's `mutants` job makes one small change at a time to the code a PR's diff touc
 
 - A missed mutant is a clause with no failing test. Write the test, or take out the code that makes no difference.
 - Skip a mutant only when no test can tell it from the code and the code reads worse without the part it changes, or when the job doesn't compile it: the job runs on Linux, and lists a mutant in code for Windows as missed. The skip is a line in `.cargo/mutants.toml` that matches as little else as it can, with its reason in a comment above it. It goes out with the code it names. A new line doesn't weaken the check: each review says whether it is justified (`dev/workflow.md`). Any other skip does.
+- Run cargo-mutants yourself only after the `ulimit` the job sets, since a mutant that never ends can take all the memory there is. Git Bash on Windows keeps to it too.
 - The job never reorders or deletes a statement, and changes no number or text in the code. So a green job doesn't show that each clause has a test.
 
 ## Determinism

@@ -27,13 +27,12 @@ Background for changing or debugging one of these. What every change must do is 
 
 ## Mutants
 
-A mutant is the code with one small change, such as `<` to `<=`, a `match` arm deleted or a function's body replaced with a fixed value. CI's `mutants` job uses cargo-mutants to run the tests on each mutant that overlaps a PR's diff.
+A mutant is the code with one small change, such as `<` to `<=`, a `match` arm deleted or a function's body replaced with a fixed value. CI's `mutants` job makes them with cargo-mutants.
 
 - A mutant whose tests run past the time limit is listed as a timeout, and counts as caught. Nearly always it never ends. One that is only slow counts too.
 - cargo-mutants changes nothing in a method named `new`.
-- The job sees only code that the diff touches, so a PR that changes only tests, or only a function's signature, runs no mutants.
+- A PR that changes only tests, or only a function's signature, runs no mutants.
 - A line in `.cargo/mutants.toml` that no longer matches anything goes unseen.
-- Run cargo-mutants yourself only after the `ulimit` the job sets, since a mutant that never ends can take all the memory there is. Git Bash on Windows keeps to it too.
 
 ## Fuzz targets
 

@@ -1,6 +1,6 @@
 # Workflow
 
-How an issue becomes merged code. Planning and closing a stage is in `dev/planning.md`, and a PR that changes the spec in `dev/spec-changes.md`. Paths under `plan/` and `stages/` are in the workbench, `../.workbench/familiar/`. Its `handoff.md` says where to start, and its `machine.md` which model fills each role and which commands make each step's prompt. Issues, PRs and the code live here.
+How an issue becomes merged code. Planning and closing a stage is in `dev/planning.md`, and a PR that changes the spec in `dev/spec-changes.md`. Paths under `plan/` and `stages/` are in the workbench, `../.workbench/familiar/`. Its `machine.md` says which model fills each role and which commands make each step's prompt. Issues, PRs and the code live here.
 
 ## Roles
 
@@ -13,7 +13,7 @@ Docs name roles, not models, since models change fast. Every review names the re
 - Collector: a fast model for search, fetch and lists. It cites sources and says NOT FOUND rather than guess.
 - The main session routes, runs the gate, makes the simplify changes, adjudicates and records, in a context apart from the writer's.
 
-Each read, guess check and simplify angle gets a new agent that has seen none of the writing. Only a check of a fix goes back to the agent that raised the finding.
+Each read, guess check and simplify angle gets a new agent that has seen none of the writing. A check of a fix goes back to the agent that raised the finding, and the lead reviewer's rulings and checks after a last read to the one that gave it.
 
 ## Issues and the queue
 
@@ -25,11 +25,11 @@ Each read, guess check and simplify angle gets a new agent that has seen none of
 
 One branch and one PR per issue, named `<issue>-<slug>`, as in `12-check-reads-a-project`. The steps, in order:
 
-1. The guess check. A fresh reviewer reads only the issue and its epic, against the current tree, and lists what it would have to guess, with no verdict. It runs each example of the behavior the issue changes against `main`'s `fam`, where each must show the old behavior, and lists one that doesn't with the guesses. It also searches the tracked files and open issues for the words of the behavior that changes, so the issue names each place to update. The main session rules on each guess and updates the issue. A guess that needs a product or spec call parks the issue for the maintainer. A PR with no issue has no guess check.
+1. The guess check. A fresh reviewer reads only the issue and its epic, against the current tree, and lists what it would have to guess, with no verdict. It runs each example of the behavior the issue changes against `main`'s `fam`, where each must show the old behavior, and lists one that doesn't with the guesses. It also searches the tracked files and open issues for the words of the behavior that changes, so the issue names each place to update. An issue that changes a rule in `dev/design.md` also follows "One owner for each rule" in `dev/spec-changes.md`. The main session rules on each guess and updates the issue. A guess that needs a product or spec call parks the issue for the maintainer. A PR with no issue has no guess check.
 2. The code. The writer writes it, test first (`dev/testing.md`).
-3. The simplify pass, when the gate is green on a change to product code, test code or a script. Four fresh reviewers read the diff, one angle each: what can come out, reuse, simplification, and whether each piece sits in the right place. They change nothing and give no verdict. The main session takes what makes the code plainer, makes those changes itself, and runs the gate again. It makes a change to a test seen red only as a respelling (`dev/testing.md`), and the next round's prompt names it. A change that only edits comments, renames or deletes gets no simplify pass.
+3. The simplify pass, when the gate is green on a change to product code, test code or a script. Four fresh reviewers read the diff, one angle each: what can come out, reuse, simplification with wasted work included, and whether each piece sits in the right place. They change nothing and give no verdict. The main session takes what makes the code plainer, makes those changes itself, and runs the gate again. It makes a change to a test seen red only as a respelling (`dev/testing.md`), and the next round's prompt names it. A change that only edits comments, renames or deletes gets no simplify pass.
 4. The draft PR and its reviews, below.
-5. Landing, as "Commits and PRs" says. Mark the PR ready only when it would ship.
+5. Landing, as "Commits and PRs" says.
 
 ## Reviews
 
@@ -41,11 +41,15 @@ One branch and one PR per issue, named `<issue>-<slug>`, as in `12-check-reads-a
 - A PR that changes only a check that the gate or CI runs, and the docs that describe it, gets one early round, read by both the fresh and the cross-provider reviewer, and no last read.
 - A PR that only updates dependency versions gets no review.
 - A PR that changes the spec, and besides it only `GLOSSARY.md` and the docs that follow from the spec, takes the steps of `dev/spec-changes.md`.
-- Every other PR gets both steps. So does one of the first two kinds when it also changes product code, test code, the spec or the process in `dev/`. When a PR changes the spec, the lead reviewer also does the security read of `dev/security-read.md`.
+- Every other PR gets both steps. So does one of the first two kinds when it also changes product code, test code, the spec, this page, `dev/planning.md` or `dev/spec-changes.md`. When a PR changes the spec, the lead reviewer also does the security read of `dev/security-read.md`.
 
 When the last early round or the last read finds something, or the lead reviewer upholds a finding: the main session checks a minor fix against its finding. An important or critical fix goes back to the reviewer that raised it, which reads the fix and not the whole work again. A finding still open after that parks the work for the maintainer.
 
+A skill's own reviews don't run on top of these.
+
 ### Every review
+
+Where `dev/planning.md` or `dev/spec-changes.md` says otherwise for its own reviews, that page holds.
 
 Give a reviewer of a PR the issue, its epic, the diff and the spec sections. Never give it the author's reasoning. In the last read, and in a second round's cold read, leave out the earlier reviews too. Keep each prompt, report and ruling in `stages/<stage>/reviews/`, the guess check's and the simplify pass's too, with what was left and why. A PR outside a stage's issues counts as part of the stage being built. The squash takes the PR's title and body, so no review judges the wording of the branch's commit messages, though they stay public and keep `AGENTS.md`'s rules for public text.
 
@@ -85,7 +89,6 @@ The PR's reviews table shows each reviewer's last verdict and the range it cover
 ```text
 - Ruling: problem codes are four digits. Reason: the design fixes FAM0031. If wrong: a rename across goldens, hours.
 - Correction: the maintainer asked for <what>. Changed: <what>.
-- #13 landed as <commit>.
 - For the close: <a mistake that a review found, or that came twice>.
 Next: #14, its guess check.
 ```
