@@ -313,28 +313,6 @@ fn assert_body(body: &str, statements: &[(usize, NodeKind, &str)], problems: &[(
     );
 }
 
-/// Puts `body` under the line `function f()`, and asserts that every node below the body is `statements`, each as its depth and its kind, then a `Skipped` in the body that starts with `skipped`.
-/// `problem` is the only problem, a FAM0005.
-fn assert_body_skips(
-    body: &str,
-    statements: &[(usize, NodeKind)],
-    skipped: &str,
-    problem: (Position, &str),
-) {
-    let text = format!("function f()\n{body}\n");
-    let (nodes, problems) = outline(&text);
-    let kinds: Vec<_> = nodes
-        .iter()
-        .map(|&(depth, kind, _)| (depth, kind))
-        .collect();
-    let function = [(1, Function), (2, Parameters), (2, Body)];
-    let expected = [&function, statements, &[(3, Skipped)]].concat();
-    assert_eq!(kinds, expected, "{text:?}");
-    let (_, _, last) = nodes.last().unwrap();
-    assert!(last.starts_with(skipped), "{last:?}");
-    assert_syntax_problems(&text, &problems, &[problem]);
-}
-
 /// Asserts that `statement`, with `return "ok"` on the line below it, is one `Unread` that gives one problem, and that the `return` is read.
 fn assert_one_unread(statement: &str) {
     assert_body(
@@ -458,30 +436,35 @@ fn statements_end_at_a_line_break_a_brace_or_a_comment() {
 
 #[test]
 fn a_token_after_a_statement_is_a_problem() {
-    assert_body_skips(
+    assert_body(
         "{\n    return \"a\" return \"b\"\n}",
-        &[(3, Return), (4, NodeKind::String)],
-        "return \"b\"",
-        (
+        &[
+            (3, Return, "return \"a\" return \"b\""),
+            (4, Unread, "\"a\" return \"b\""),
+            (5, NodeKind::String, "\"a\""),
+        ],
+        &[(
             at(3, 16),
             "Expected the end of the line, found a reserved word.",
-        ),
+        )],
     );
-    assert_body_skips(
+    assert_body(
         "{\n    return \"a\";\n\n}",
-        &[(3, Return), (4, NodeKind::String)],
-        ";",
-        (at(3, 15), "Expected the end of the line, found `;`."),
+        &[
+            (3, Return, "return \"a\";"),
+            (4, Unread, "\"a\";"),
+            (5, NodeKind::String, "\"a\""),
+        ],
+        &[(at(3, 15), "Expected the end of the line, found `;`.")],
     );
 }
 
 #[test]
 fn a_statement_starts_with_a_word() {
-    assert_body_skips(
+    assert_body(
         "{\n    ; x\n}",
-        &[],
-        "; x",
-        (at(3, 5), "Expected a statement, found `;`."),
+        &[(3, Skipped, "; x")],
+        &[(at(3, 5), "Expected a statement, found `;`.")],
     );
 }
 
@@ -616,6 +599,29 @@ fn a_return_type_that_isnt_one_name_is_unread() {
             );
         }
     }
+    for (first_line, column) in [("-> A", 18), ("-> A // why", 19)] {
+        let return_type = format!("{first_line}\n\n// more\n| B");
+        assert_function(
+            &format!("function f() {return_type}\n{{}}\n"),
+            &[
+                (2, Parameters, "()"),
+                (2, ReturnType, &return_type),
+                (3, Unread, "| B"),
+                (2, Body, "{}"),
+            ],
+            &[(at(1, column), reason)],
+        );
+    }
+    assert_function(
+        "function f() -> A\n+ b\n{}\n",
+        &[
+            (2, Parameters, "()"),
+            (2, ReturnType, "-> A"),
+            (2, Skipped, "+ b"),
+            (2, Body, "{}"),
+        ],
+        &[(at(2, 1), "Expected `{`, found an unknown character.")],
+    );
 }
 
 #[test]
@@ -881,9 +887,9 @@ fn text_that_isnt_read_goes_on_over_a_line_that_starts_with_an_else() {
         (
             "return \"a\" x\n    else {}",
             &[
-                (3, Return, "return \"a\""),
-                (4, NodeKind::String, "\"a\""),
-                (3, Skipped, "x\n    else {}"),
+                (3, Return, "return \"a\" x\n    else {}"),
+                (4, Unread, "\"a\" x\n    else {}"),
+                (5, NodeKind::String, "\"a\""),
             ],
             &[(at(3, 16), "Expected the end of the line, found a name.")],
         ),
@@ -935,6 +941,109 @@ fn a_return_type_that_isnt_read_goes_on_over_an_else() {
         ],
         &[(at(1, 18), "`fam` doesn't read this return type yet.")],
     );
+}
+
+/// Asserts that a returned `"a"` and `rest` after it are one `Unread` that gives one problem, and that the `return` on the line below is read.
+fn assert_goes_on(rest: &str, position: Position, reason: &str) {
+    let value = format!("\"a\"{rest}");
+    let statement = format!("return {value}");
+    assert_body(
+        &format!("{{\n    {statement}\n    return\n}}"),
+        &[
+            (3, Return, &statement),
+            (4, Unread, &value),
+            (5, NodeKind::String, "\"a\""),
+            (3, Return, "return"),
+        ],
+        &[(position, reason)],
+    );
+}
+
+#[test]
+fn a_value_goes_on_over_a_line_that_starts_with_an_operator() {
+    let unread = "`fam` doesn't read this expression yet.";
+    let unknown = "Expected a statement, found an unknown character.";
+    for (reason, lines) in [
+        (
+            unread,
+            &[".b", "?.b", ".b\n        // why\n\n        .c\n        .d"][..],
+        ),
+        (
+            unknown,
+            &[
+                "? 1\n        : 2",
+                "? .b",
+                "+ 1\n        + 2",
+                "-1",
+                "* 2",
+                "/ 2",
+                "% 2",
+                "< 2",
+                "> 2",
+                "&& b",
+                "|| b",
+                "# b",
+                "[1]",
+                "!= 1",
+                "== 1",
+                "= 1",
+            ],
+        ),
+        ("Expected a statement, found `===`.", &["=== 1"]),
+    ] {
+        for line in lines {
+            assert_goes_on(&format!("\n        {line}"), at(4, 9), reason);
+        }
+    }
+    assert_goes_on(" // why\n\n        // more\n        .b", at(6, 9), unread);
+    for (below, found) in [("(1)", "`(`"), ("\"b\"", "a string")] {
+        assert_body(
+            &format!("{{\n    return \"a\"\n    {below}\n}}"),
+            &[
+                (3, Return, "return \"a\""),
+                (4, NodeKind::String, "\"a\""),
+                (3, Skipped, below),
+            ],
+            &[(at(4, 5), &format!("Expected a statement, found {found}."))],
+        );
+    }
+}
+
+#[test]
+fn an_operator_below_an_unclosed_string_is_a_problem_of_its_own() {
+    for below in [".b", "+ b"] {
+        assert_body(
+            &format!("{{\n    return \"a\n        {below}\n}}"),
+            &[
+                (3, Return, "return \"a"),
+                (4, Incomplete, "\"a"),
+                (3, Skipped, below),
+            ],
+            &[
+                (
+                    at(3, 12),
+                    "Expected the string's closing quote, found the end of the line.",
+                ),
+                (
+                    at(4, 9),
+                    "Expected a statement, found an unknown character.",
+                ),
+            ],
+        );
+    }
+}
+
+#[test]
+fn text_that_isnt_read_goes_on_over_a_line_that_starts_with_an_operator() {
+    for lines in ["+ b\n        + c", ".b", "=== b", "? 1\n        : 2"] {
+        assert_one_unread(&format!("let x = a\n        {lines}"));
+        let skipped = format!("; x\n        {lines}");
+        assert_body(
+            &format!("{{\n    {skipped}\n    return\n}}"),
+            &[(3, Skipped, &skipped), (3, Return, "return")],
+            &[(at(3, 5), "Expected a statement, found `;`.")],
+        );
+    }
 }
 
 #[test]
@@ -1215,6 +1324,42 @@ fn a_function_needs_a_body() {
         &[(2, Parameters, "()"), (2, Skipped, "-> String")],
         &[(at(2, 1), "Expected `{`, found `->`.")],
     );
+    assert_function(
+        "function f()",
+        &[(2, Parameters, "()")],
+        &[(at(1, 13), "Expected `{`, found the end of the file.")],
+    );
+}
+
+#[test]
+fn what_follows_the_parentheses_is_an_arrow_or_the_body() {
+    for (first_lines, position, reason) in [
+        (
+            "function f() String",
+            at(1, 14),
+            "Expected `->` and a type, or `{`, found a name.",
+        ),
+        (
+            "function f()\nString",
+            at(2, 1),
+            "Expected `{`, found a name.",
+        ),
+        (
+            "function f() // why\nString",
+            at(2, 1),
+            "Expected `{`, found a name.",
+        ),
+    ] {
+        assert_function(
+            &format!("{first_lines}\n{{}}\n"),
+            &[
+                (2, Parameters, "()"),
+                (2, Skipped, "String"),
+                (2, Body, "{}"),
+            ],
+            &[(position, reason)],
+        );
+    }
 }
 
 #[test]
@@ -1621,9 +1766,9 @@ fn a_skip_in_a_body_ends_where_unread_text_does() {
         assert_body(
             &format!("{{ return \"a\"; x{end}"),
             &[
-                (3, Return, "return \"a\""),
-                (4, NodeKind::String, "\"a\""),
-                (3, Skipped, "; x"),
+                (3, Return, "return \"a\"; x"),
+                (4, Unread, "\"a\"; x"),
+                (5, NodeKind::String, "\"a\""),
             ],
             &[(at(2, 13), "Expected the end of the line, found `;`.")],
         );
@@ -1743,7 +1888,7 @@ fn a_problem_in_the_first_lines_recovers_into_the_body() {
             "function f() ; x",
             &[parameters, (2, Skipped, "; x")],
             at(1, 14),
-            "Expected `{`, found `;`.",
+            "Expected `->` and a type, or `{`, found `;`.",
         ),
     ] {
         let body = [

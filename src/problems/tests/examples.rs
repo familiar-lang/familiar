@@ -64,6 +64,18 @@ fn example(code: Code) -> Option<Build> {
             let text = FORMATTED.replace("hello()", "match()");
             Some(project(&[("hello.fam", text.as_bytes())]))
         }),
+        Code::UnknownName => Some(|| {
+            let text = FORMATTED.replace("-> String", "-> Text");
+            Some(project(&[("hello.fam", text.as_bytes())]))
+        }),
+        Code::WrongType => Some(|| {
+            let text = FORMATTED.replace("-> String", "-> Int");
+            Some(project(&[("hello.fam", text.as_bytes())]))
+        }),
+        Code::MissingReturn => Some(|| {
+            let text = FORMATTED.replace("{\n    return \"Hello, world!\"\n}", "{}");
+            Some(project(&[("hello.fam", text.as_bytes())]))
+        }),
         Code::UnhandledFailure => None,
     }
 }
@@ -81,7 +93,10 @@ fn corrected(code: Code) -> Option<Build> {
         | Code::Syntax
         | Code::Format
         | Code::NameStyle
-        | Code::ReservedWord => Some(|| Some(project(&[("hello.fam", FORMATTED.as_bytes())]))),
+        | Code::ReservedWord
+        | Code::UnknownName
+        | Code::WrongType
+        | Code::MissingReturn => Some(|| Some(project(&[("hello.fam", FORMATTED.as_bytes())]))),
         Code::TooLarge => Some(|| Some(project(&[("big.fam", b"// Small.\n")]))),
         Code::NameClash => Some(|| {
             let goodbye = FORMATTED.replace("hello()", "goodbye()");

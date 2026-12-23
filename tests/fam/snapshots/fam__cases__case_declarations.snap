@@ -1,0 +1,14 @@
+---
+source: tests/fam/cases.rs
+expression: golden
+---
+FAM0005  syntax problem                        case.fam:3:1
+         `fam` doesn't read `data` declarations yet.
+
+FAM0005  syntax problem                        case.fam:5:1
+         `fam` doesn't read `type` declarations yet.
+
+FAM0005  syntax problem                        case.fam:7:1
+         `fam` doesn't read `const` declarations yet.
+
+3 problems

@@ -1,0 +1,41 @@
+---
+source: tests/fam/cases.rs
+expression: golden
+---
+FAM0005  syntax problem                        case.fam:3:13
+         Expected `)`, found `->`.
+
+FAM0005  syntax problem                        case.fam:8:12
+         Expected `(`, found `->`.
+
+FAM0005  syntax problem                        case.fam:13:17
+         Expected a type name after `->`, found a comment.
+
+FAM0005  syntax problem                        case.fam:18:21
+         `fam` doesn't read this return type yet.
+
+FAM0005  syntax problem                        case.fam:23:20
+         `fam` doesn't read this return type yet.
+
+FAM0005  syntax problem                        case.fam:28:17
+         `fam` doesn't read this return type yet.
+
+FAM0005  syntax problem                        case.fam:33:12
+         Expected `(`, found a comment.
+
+FAM0005  syntax problem                        case.fam:38:14
+         `fam` doesn't read header lines yet.
+
+FAM0005  syntax problem                        case.fam:44:1
+         Expected `{`, found `->`.
+
+FAM0005  syntax problem                        case.fam:49:22
+         `fam` doesn't read this return type yet.
+
+FAM0005  syntax problem                        case.fam:57:1
+         Expected `}` to close the body, found a declaration line.
+
+FAM0005  syntax problem                        case.fam:58:14
+         Expected `->` and a type, or `{`, found a name.
+
+12 problems

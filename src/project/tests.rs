@@ -449,6 +449,31 @@ fn reading_gives_each_utf8_source_in_walk_order() {
     assert_eq!(problems, [(Code::NotUtf8, "a/bad.fam")]);
 }
 
+#[test]
+fn only_a_source_that_isnt_read_counts_as_missing() {
+    let all_read = |dir: &TempDir| read(dir.path()).unwrap().all_read;
+    let over = vec![b'\n'; FILE_LIMIT + 1];
+    for (path, bytes, expected) in [
+        ("bad.fam", &b"\xff"[..], false),
+        ("big.fam", &over, false),
+        ("good.fam", b"// Good.\n", true),
+        ("fam.project", b"language 9\n", true),
+        ("fam.project", b"\xff", true),
+    ] {
+        assert_eq!(all_read(&project(&[(path, bytes)])), expected, "{path}");
+    }
+    let outside = outside_project();
+    let dir = project(&[]);
+    link_folder(&outside.path().join("out"), &dir.path().join("lib"));
+    assert!(all_read(&dir), "beside a linked folder");
+    if link_file(
+        &outside.path().join("out.fam"),
+        &dir.path().join("linked.fam"),
+    ) {
+        assert!(!all_read(&dir), "linked.fam");
+    }
+}
+
 /// Each source's path that `read` gives, and whether its text is `text`. A `bool`, so a failure doesn't print a text of 4 MiB.
 fn read_sources(root: &Path, text: &str) -> Vec<(String, bool)> {
     read(root)

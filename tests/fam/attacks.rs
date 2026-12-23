@@ -404,19 +404,31 @@ fn text_that_goes_on_over_many_lines_is_checked_in_time() {
     );
     // No `else` is below any of these lines, so a search for one that doesn't stop at the next code is slow here.
     let no_else = format!("function g()\n{{\n{}}}\n", "    elif a {}\n".repeat(unread));
+    // A look back to the value's start at each line is slow here.
+    let chain = format!(
+        "function h()\n{{\n    return \"a\"\n{}}}\n",
+        "        .b\n".repeat(100_000)
+    );
+    // It has no problem. A search for the body's `}` at each `return` is slow here.
+    let returns = format!(
+        "function k() -> String\n{{\n{}}}\n",
+        "    return \"a\"\n".repeat(100_000)
+    );
     attack(
         |project, _| {
             fill(
                 project,
                 &[
+                    ("chain.fam", chain.as_bytes()),
                     ("else.fam", goes_on.as_bytes()),
                     ("no-else.fam", no_else.as_bytes()),
+                    ("returns.fam", returns.as_bytes()),
                 ],
             );
         },
         |command, run, _| {
             assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
-            let codes = [("FAM0005", 1), ("FAM0005", unread)];
+            let codes = [("FAM0005", 1), ("FAM0005", 1), ("FAM0005", unread)];
             assert_reports(&run.stdout, &codes, &[]);
         },
     );

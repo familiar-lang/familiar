@@ -3,7 +3,7 @@ use std::ops::Range;
 use strum::IntoEnumIterator;
 
 use super::lexer::{TokenKind, lex};
-use super::{Node, NodeId, NodeKind, Start, Step, Tree, declaration_start, parse};
+use super::{Node, NodeId, NodeKind, Start, Step, Tree, Visit, declaration_start, parse};
 use crate::tests::FORMATTED;
 
 pub(super) const PATH: &str = "test.fam";
@@ -188,6 +188,58 @@ fn a_walk_gives_every_node_and_token_in_order() {
             Step::Leave,
         ]
     );
+}
+
+#[test]
+fn visits_give_each_node_as_it_starts_and_as_it_ends() {
+    let text = "function f()\n{\n    return \"a\"\n    return\n}\n\nfunction g()\n{}\n";
+    let tree = parse(PATH, text).tree;
+    let visits = |from| -> Vec<_> {
+        tree.visits(from)
+            .map(|visit| match visit {
+                Visit::Enter(id) => ("enter", tree.kind(id)),
+                Visit::Leave(id) => ("leave", tree.kind(id)),
+            })
+            .collect()
+    };
+    let body = [
+        ("enter", NodeKind::Body),
+        ("enter", NodeKind::Return),
+        ("enter", NodeKind::String),
+        ("leave", NodeKind::String),
+        ("leave", NodeKind::Return),
+        ("enter", NodeKind::Return),
+        ("leave", NodeKind::Return),
+        ("leave", NodeKind::Body),
+    ];
+    let parameters = [
+        ("enter", NodeKind::Parameters),
+        ("leave", NodeKind::Parameters),
+    ];
+    let all = [
+        &[("enter", NodeKind::File), ("enter", NodeKind::Function)],
+        &parameters[..],
+        &body,
+        &[("leave", NodeKind::Function), ("enter", NodeKind::Function)],
+        &parameters,
+        &[("enter", NodeKind::Body), ("leave", NodeKind::Body)],
+        &[("leave", NodeKind::Function), ("leave", NodeKind::File)],
+    ];
+    assert_eq!(visits(tree.root()), all.concat());
+
+    let function = tree.child(tree.root(), NodeKind::Function).unwrap();
+    assert_eq!(visits(tree.child(function, NodeKind::Body).unwrap()), body);
+}
+
+#[test]
+fn the_first_token_of_a_value_that_isnt_read_is_the_values_own() {
+    let tree = parse(PATH, "function f()\n{\n    return \"a\" b\n}\n").tree;
+    let first = nodes(&tree)
+        .into_iter()
+        .find(|&id| tree.kind(id) == NodeKind::Unread)
+        .and_then(|id| tree.first_token(id))
+        .map(|token| token.text.as_str());
+    assert_eq!(first, Some("\"a\""));
 }
 
 #[test]

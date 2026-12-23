@@ -40,6 +40,9 @@ pub(crate) enum Code {
     NameClash = 8,
     NameStyle = 9,
     ReservedWord = 10,
+    UnknownName = 11,
+    WrongType = 12,
+    MissingReturn = 13,
     #[cfg_attr(
         not(test),
         expect(
@@ -64,6 +67,9 @@ impl Code {
             Code::NameClash => "name clash",
             Code::NameStyle => "name style",
             Code::ReservedWord => "reserved word",
+            Code::UnknownName => "unknown name",
+            Code::WrongType => "wrong type",
+            Code::MissingReturn => "missing return",
             Code::UnhandledFailure => "unhandled failure",
         }
     }
@@ -360,6 +366,15 @@ fn block(code: &str, title: &str, location: &Location, reason: &str) -> String {
 /// Goes under a problem's reason, and ends in a blank line as the reason does.
 fn row(name: &str, value: &str) -> String {
     format!("{name:<MARGIN$}{value}\n\n")
+}
+
+/// Each word in backticks, with `last` before the last one, as in "`a`, `b` or `c`".
+pub(crate) fn listed(words: &[&str], last: &str) -> String {
+    let words: Vec<_> = words.iter().map(|word| format!("`{word}`")).collect();
+    match words.as_slice() {
+        [rest @ .., end] if !rest.is_empty() => format!("{} {last} {end}", rest.join(", ")),
+        _ => words.concat(),
+    }
 }
 
 /// The message says what to do next.
