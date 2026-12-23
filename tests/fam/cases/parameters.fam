@@ -27,6 +27,12 @@ function lastComma(a: Int,) // FAM0005
 function typeFirst(String name) // FAM0005
 {}
 
+function noTypeName(Count:) // FAM0005
+{}
+
+function breaksOffLater(Count: Int, b) // FAM0009 FAM0005
+{}
+
 // A type that isn't read ends with its parameter, so the one after it is read.
 
 function otherGenerics(m: Map<String, List<Int>>, n: Text) // FAM0005 FAM0011
@@ -39,6 +45,9 @@ function defaultCall(a: Int = f(b > 1, 2), c: Text) // FAM0005 FAM0011
 {}
 
 function sized(a: Int(1, 2), c: Text) // FAM0005 FAM0011
+{}
+
+function list(a: List[Int], b: Text) // FAM0005 FAM0011
 {}
 
 // Two functions clash only when one of them is known to be called by name.
@@ -59,11 +68,6 @@ function ship()
 {}
 
 function ship(order: Order) // FAM0008 FAM0011
-{}
-
-// `List` isn't read yet, and the parameter after it is.
-
-function list(a: List[Int], b: Text) // FAM0005 FAM0011
 {}
 
 // The comments beside parameters are one problem, at the first of them.

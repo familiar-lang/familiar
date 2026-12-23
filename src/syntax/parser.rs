@@ -275,11 +275,12 @@ impl Parser<'_> {
             self.require(TokenKind::CloseParen, "`)`")
         };
         self.end(node);
-        let tokens = self.tree.tokens.iter().enumerate();
-        let mut list = tokens.take(self.code_end()).skip(start);
-        let comment = list.find(|(_, token)| token.kind == TokenKind::Comment);
-        if has_parameter && let Some((index, _)) = comment {
-            self.report_unread(index, "a comment beside parameters");
+        if has_parameter {
+            let tokens = self.tree.tokens.iter().enumerate();
+            let mut list = tokens.take(self.code_end()).skip(start);
+            if let Some((index, _)) = list.find(|(_, token)| token.kind == TokenKind::Comment) {
+                self.report_unread(index, "a comment beside parameters");
+            }
         }
         closed
     }
@@ -418,7 +419,7 @@ impl Parser<'_> {
     /// The value is `parent`'s last child. Text that goes on from it, on its line or below, is one problem, and goes into one `Unread` node with the value.
     fn rest_of_value(&mut self, parent: NodeId) {
         if self.require_end(statement_end()).is_ok() {
-            if !self.take_to_code(starts_no_statement) {
+            if !self.take_to_code(goes_on_from_value) {
                 return;
             }
             let ahead = self.tree.tokens.iter().skip(self.next_token_index);
@@ -462,11 +463,11 @@ impl Parser<'_> {
         }
     }
 
-    /// Takes text that isn't read, which goes on over a line below it that starts with an `else`, with a `:` or with what starts no statement.
+    /// Takes text that isn't read, and the lines below it that go on from it.
     /// Text that ends at once is no text, so nothing goes on from it.
     fn take_text(&mut self, mut ends: impl FnMut(&Token) -> bool) {
         let goes_on = |token: &Token| {
-            token.text == "else" || token.kind == TokenKind::Colon || starts_no_statement(token)
+            token.text == "else" || token.kind == TokenKind::Colon || goes_on_from_value(token)
         };
         loop {
             let start = self.next_token_index;
@@ -640,9 +641,9 @@ fn starts_header_line(token: &Token) -> bool {
     HEADER_WORDS.contains(&token.text.as_str())
 }
 
-/// Whether a line that starts with `token` goes on from a value or from text that isn't read above it.
+/// Whether a line that starts with `token` goes on from the value above it.
 /// The lexer has no kind of its own for most operators, for a `.` or for a character that is no token of the language, such as `#`.
-fn starts_no_statement(token: &Token) -> bool {
+fn goes_on_from_value(token: &Token) -> bool {
     matches!(token.kind, TokenKind::Unknown | TokenKind::TripleEquals)
 }
 

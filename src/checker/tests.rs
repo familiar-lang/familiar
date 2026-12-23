@@ -210,25 +210,6 @@ fn an_unknown_name_is_a_problem_only_when_every_declaration_is_known() {
 }
 
 #[test]
-fn a_parameters_name_is_judged_only_with_a_type_after_it() {
-    for (list, judged) in [
-        ("(Count: Int)", true),
-        ("(Count: Int?)", true),
-        ("(Count: Int, b)", true),
-        ("(Count: Int", true),
-        ("(Count)", false),
-        ("(Count:)", false),
-    ] {
-        let text = format!("function f{list}\n{{}}\n");
-        let problems = checked(&[("x.fam", &text)], true);
-        let found = problems
-            .iter()
-            .any(|problem| problem.code() == Code::NameStyle);
-        assert_eq!(found, judged, "{list:?}");
-    }
-}
-
-#[test]
 fn a_function_gives_the_same_problems_whatever_is_checked_before_it() {
     let functions = [
         ("function a() -> Int\n{\n    let x = 1\n}\n", None),

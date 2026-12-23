@@ -558,7 +558,7 @@ fn assert_broken_list(
     parameters: &[(usize, NodeKind, &str)],
     problems: &[(Position, &str)],
 ) {
-    let skipped = format!("{} -> Int", rest.trim_start_matches([' ', '\n']));
+    let skipped = format!("{} -> Int", rest.trim_start());
     assert_function(
         &format!("function f{read}{rest} -> Int\n{{}}\n"),
         &[
@@ -1531,14 +1531,6 @@ fn a_function_needs_its_parentheses() {
         "function hello(a: Int\n",
         &[(2, Parameters, "(a: Int"), (3, Parameter, "a: Int")],
         &[(at(2, 1), "Expected `,` or `)`, found the end of the file.")],
-    );
-    assert_function(
-        "function hello(a: Int,\n",
-        &[(2, Parameters, "(a: Int,"), (3, Parameter, "a: Int")],
-        &[(
-            at(2, 1),
-            "Expected a parameter's name, found the end of the file.",
-        )],
     );
 }
 

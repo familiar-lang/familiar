@@ -47,7 +47,7 @@ struct Signature<'a> {
 }
 
 struct Parameter<'a> {
-    /// `None` for a reserved word too.
+    /// `None` for a reserved word, and when no type follows, since the word may then be the type, as in `(String name)`.
     name: Option<&'a Token>,
     kind: Option<Type>,
 }
@@ -60,35 +60,28 @@ enum Returns {
 }
 
 impl<'a> Signature<'a> {
-    /// The problems are those of types `fam` doesn't know, and stand only when every declaration is known.
-    fn read(parse: &'a Parse, function: NodeId) -> (Self, Vec<Problem>) {
+    /// `unknown` gains the problems of types `fam` doesn't know, which stand only when every declaration is known.
+    fn read(parse: &'a Parse, function: NodeId, unknown: &mut Vec<Problem>) -> Self {
         let tree = &parse.tree;
-        let mut unknown = Vec::new();
         let mut parameters = Vec::new();
         let list = tree.child(function, NodeKind::Parameters);
         for &id in list.into_iter().flat_map(|list| tree.children(list)) {
-            let (kind, problem) = read_type(parse, id);
-            unknown.extend(problem);
-            // With no type after it, the word may be the type itself, as in `(String name)`.
             let has_type =
                 tree.type_name(id).is_some() || tree.child(id, NodeKind::Unread).is_some();
-            let name = tree.name(id).filter(|_| has_type);
-            parameters.push(Parameter { name, kind });
+            parameters.push(Parameter {
+                name: tree.name(id).filter(|_| has_type),
+                kind: read_type(parse, id, unknown),
+            });
         }
         let returns = match tree.child(function, NodeKind::ReturnType) {
-            Some(id) => {
-                let (kind, problem) = read_type(parse, id);
-                unknown.extend(problem);
-                kind.map_or(Returns::Hidden, Returns::Type)
-            }
+            Some(id) => read_type(parse, id, unknown).map_or(Returns::Hidden, Returns::Type),
             None if may_hide_an_arrow(tree, function) => Returns::Hidden,
             None => Returns::Nothing,
         };
-        let signature = Self {
+        Self {
             parameters,
             returns,
-        };
-        (signature, unknown)
+        }
     }
 }
 
@@ -100,29 +93,31 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
     let mut functions = Vec::new();
     let mut unknown_types = Vec::new();
     for &parse in &parses {
-        for id in function_nodes(parse) {
-            let (signature, unknown) = Signature::read(parse, id);
-            unknown_types.extend(unknown);
+        let tree = &parse.tree;
+        let nodes = tree.children(tree.root()).iter().copied();
+        for id in nodes.filter(|&id| tree.kind(id) == NodeKind::Function) {
             functions.push(Function {
                 parse,
                 id,
-                signature,
+                signature: Signature::read(parse, id, &mut unknown_types),
             });
         }
     }
+    let all_known = all_read
+        && parses.iter().all(|parse| {
+            let tree = &parse.tree;
+            let mut declarations = tree.children(tree.root()).iter();
+            declarations.all(|&id| tree.function_word(id).is_some())
+        });
+    let mut problems = if all_known { unknown_types } else { Vec::new() };
     // A problem names the first function of a group, so only that one is kept, and none is searched for.
     let mut first: BTreeMap<(&str, Group), (usize, &Parse, &Token)> = BTreeMap::new();
     let mut first_called_by_name = BTreeMap::new();
-    let mut problems = Vec::new();
     for (order, function) in functions.iter().enumerate() {
         let parse = function.parse;
-        let parameters = function.signature.parameters.iter();
-        let names = parameters.filter_map(|parameter| parameter.name);
-        problems.extend(names.filter_map(|name| check_style(parse, name)));
         let Some(token) = parse.tree.function_name(function.id) else {
             continue;
         };
-        problems.extend(check_style(parse, token));
         let name = token.text.as_str();
         // For each function in these two groups, one folder can call both it and this one.
         let (own, other) = if parse.tree.is_private(function.id) {
@@ -158,38 +153,30 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
             }
         }
     }
-    let all_known = all_read
-        && parses.iter().all(|parse| {
-            let tree = &parse.tree;
-            let mut declarations = tree.children(tree.root()).iter();
-            declarations.all(|&id| tree.function_word(id).is_some())
-        });
-    if all_known {
-        problems.extend(unknown_types);
-    }
     for function in &functions {
+        problems.extend(check_names(function));
         problems.extend(check_body(function));
     }
     problems
 }
 
-/// The type of a parameter or a return type.
-fn read_type(parse: &Parse, id: NodeId) -> (Option<Type>, Option<Problem>) {
+/// The type of a parameter or a return type. `unknown` gains the problem of one that `fam` doesn't know.
+fn read_type(parse: &Parse, id: NodeId, unknown: &mut Vec<Problem>) -> Option<Type> {
     let tree = &parse.tree;
-    let unread = tree.child(id, NodeKind::Unread);
-    let (Some(name), None) = (tree.type_name(id), unread) else {
-        return (None, None);
-    };
-    let known = TYPES.into_iter().find(|known| known.name() == name.text);
-    if known.is_some() {
-        return (known, None);
+    if tree.child(id, NodeKind::Unread).is_some() {
+        return None;
     }
-    let reason = format!(
-        "`fam` reads no type named `{{0}}` yet. It reads {}.",
-        listed(&TYPES.map(Type::name), "and")
-    );
-    let problem = Problem::new(Code::UnknownName, parse.location(name), reason);
-    (None, Some(problem.naming(&name.text)))
+    let name = tree.type_name(id)?;
+    let known = TYPES.into_iter().find(|known| known.name() == name.text);
+    if known.is_none() {
+        let reason = format!(
+            "`fam` reads no type named `{{0}}` yet. It reads {}.",
+            listed(&TYPES.map(Type::name), "and")
+        );
+        let problem = Problem::new(Code::UnknownName, parse.location(name), reason);
+        unknown.push(problem.naming(&name.text));
+    }
+    known
 }
 
 /// For a function whose `->` wasn't read. When it has a body after a `( )` that breaks off, the text before the body was skipped.
@@ -199,6 +186,15 @@ fn may_hide_an_arrow(tree: &Tree, function: NodeId) -> bool {
     tree.child(function, NodeKind::Parameters).is_none()
         || first_lines
             .any(|&id| tree.kind(id) == NodeKind::Skipped || tree.holds(id, TokenKind::Arrow))
+}
+
+fn check_names(function: &Function) -> impl Iterator<Item = Problem> {
+    let parse = function.parse;
+    let parameters = function.signature.parameters.iter();
+    parameters
+        .filter_map(|parameter| parameter.name)
+        .chain(parse.tree.function_name(function.id))
+        .filter_map(|name| check_style(parse, name))
 }
 
 fn check_body(function: &Function) -> Vec<Problem> {
@@ -271,12 +267,6 @@ fn check_style(parse: &Parse, name: &Token) -> Option<Problem> {
     }
     let reason = "`{0}` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.";
     Some(Problem::new(Code::NameStyle, parse.location(name), reason).naming(text))
-}
-
-fn function_nodes(parse: &Parse) -> impl Iterator<Item = NodeId> {
-    let tree = &parse.tree;
-    let nodes = tree.children(tree.root()).iter().copied();
-    nodes.filter(|&id| tree.kind(id) == NodeKind::Function)
 }
 
 /// Empty for a source directly in the project folder.
