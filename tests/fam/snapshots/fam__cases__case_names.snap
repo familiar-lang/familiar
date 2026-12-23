@@ -20,30 +20,33 @@ FAM0009  name style                            case.fam:21:10
 FAM0009  name style                            case.fam:24:10
          `éclair` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
 
-FAM0008  name clash                            case.fam:27:10
+FAM0009  name style                            case.fam:27:10
+         `area²` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
+
+FAM0008  name clash                            case.fam:30:10
          Another function is named `say_hello`, and a function called by name can't share it.
 
 see      case.fam:9:10
 
-FAM0009  name style                            case.fam:27:10
+FAM0009  name style                            case.fam:30:10
          `say_hello` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
 
-FAM0009  name style                            case.fam:30:10
+FAM0009  name style                            case.fam:33:10
          `find_name` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
 
-FAM0005  syntax problem                        case.fam:30:29
+FAM0005  syntax problem                        case.fam:33:29
          `fam` doesn't read this return type yet.
 
-FAM0009  name style                            case.fam:35:10
+FAM0009  name style                            case.fam:38:10
          `Open` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
 
-FAM0005  syntax problem                        case.fam:36:1
+FAM0005  syntax problem                        case.fam:39:1
          Expected `)`, found `{`.
 
-FAM0005  syntax problem                        case.fam:40:17
+FAM0005  syntax problem                        case.fam:43:17
          Expected `(`, found a name.
 
-FAM0005  syntax problem                        case.fam:43:15
+FAM0005  syntax problem                        case.fam:46:15
          Expected `(`, found an unknown character.
 
-14 problems
+15 problems
