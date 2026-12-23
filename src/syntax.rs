@@ -217,7 +217,7 @@ impl Tree {
             .is_some_and(|token| token.text == "private")
     }
 
-    /// The `)` or `}`, as `kind` says, that ends the node. `None` when the text ends before it.
+    /// The `)` or `}`, as `kind` says, that ends the node. `None` when the node breaks off before it.
     pub(crate) fn closing(&self, id: NodeId, kind: TokenKind) -> Option<&Token> {
         self.own(id).last().filter(|token| token.kind == kind)
     }

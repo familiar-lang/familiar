@@ -361,8 +361,21 @@ fn many_functions_of_one_name_are_checked_in_time() {
         "{}function f()\n{{}}\n",
         "function f(a: Int?)\n{}\n\n".repeat(unread)
     );
+    // Only when a `( )` holds nothing does `fam` look for its `)`. A search that goes on past it is slow on these.
+    let empty: Vec<_> = (0..20_000)
+        .map(|n| format!("function g{n}()\n{{}}\n"))
+        .collect();
+    let empty = empty.join("\n");
     attack(
-        |project, _| fill(project, &[("many.fam", source.as_bytes())]),
+        |project, _| {
+            fill(
+                project,
+                &[
+                    ("empty.fam", empty.as_bytes()),
+                    ("many.fam", source.as_bytes()),
+                ],
+            );
+        },
         |command, run, _| {
             assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
             let (clashes, places): (_, &[&str]) = match command {
