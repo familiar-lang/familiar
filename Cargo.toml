@@ -35,7 +35,7 @@ arithmetic_side_effects = "warn"
 
 [dev-dependencies]
 insta = "1.49"
-jsonschema = { version = "0.65", default-features = false }
+jsonschema = { version = "0.67", default-features = false }
 schemars = "1.2"
 strum = { version = "0.28", features = ["derive"] }
 tempfile = "3.27"
