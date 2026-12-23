@@ -46,7 +46,7 @@ Never on your own. Park the item, add the `needs-maintainer` label, and say why 
 - Change org or repo settings, rulesets, Actions policy or secrets.
 - Weaken a check, rewrite history, or do anything destructive.
 - Contact anyone, including upstream projects. Publish a security advisory.
-- A review finding you can't settle, or a product or spec call the issue and the task plan don't answer.
+- A review finding you can't settle, or a product or spec call the issue and the plan don't answer.
 
 Do it, then flag it:
 
@@ -66,7 +66,7 @@ Just do it:
 
 - Issues: https://github.com/familiar-lang/familiar/issues. One epic per stage, with its work items as sub-issues. At most two issues in flight.
 - Queue: the pinned issue named Queue. `dev/workflow.md` says which item is next.
-- Workbench: `../.workbench/familiar/`. The build sequence is `plan/sequence/stages.md` there. Each stage's task plan, issue drafts, reviews and ledger go in `stages/<stage>/` there. A ledger's last `Next:` line is its resume point.
+- Workbench: `../.workbench/familiar/`. The build sequence is `plan/sequence/stages.md` there. Each stage's plan, issue drafts, reviews and ledger go in `stages/<stage>/` there. A ledger's last `Next:` line is its resume point.
 
 ## Routing
 
