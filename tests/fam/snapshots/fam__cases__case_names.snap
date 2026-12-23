@@ -1,0 +1,55 @@
+---
+source: tests/fam/cases.rs
+expression: golden
+---
+FAM0009  name style                            case.fam:9:10
+         `say_hello` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
+
+FAM0009  name style                            case.fam:12:10
+         `_hidden` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
+
+FAM0009  name style                            case.fam:15:10
+         `Greet` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
+
+FAM0009  name style                            case.fam:18:10
+         `café` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
+
+FAM0009  name style                            case.fam:21:10
+         `_` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
+
+FAM0009  name style                            case.fam:24:10
+         `éclair` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
+
+FAM0009  name style                            case.fam:27:10
+         `area²` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
+
+FAM0009  name style                            case.fam:30:18
+         `say_bye` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
+
+FAM0008  name clash                            case.fam:33:10
+         Another function is named `say_hello`, and a function called by name can't share it.
+
+see      case.fam:9:10
+
+FAM0009  name style                            case.fam:33:10
+         `say_hello` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
+
+FAM0009  name style                            case.fam:36:10
+         `find_name` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
+
+FAM0005  syntax problem                        case.fam:36:29
+         `fam` doesn't read this return type yet.
+
+FAM0009  name style                            case.fam:41:10
+         `Open` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
+
+FAM0005  syntax problem                        case.fam:42:1
+         Expected `)`, found `{`.
+
+FAM0005  syntax problem                        case.fam:46:17
+         Expected `(`, found a name.
+
+FAM0005  syntax problem                        case.fam:49:15
+         Expected `(`, found an unknown character.
+
+16 problems

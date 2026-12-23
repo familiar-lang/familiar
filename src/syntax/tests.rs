@@ -23,7 +23,7 @@ pub(super) const INPUTS: [&str; 10] = [
 ];
 
 /// A text that holds every kind of token, and `é`.
-const SAMPLE: &str = "\u{feff}// Says hello.\r\nfunction hello() -> String\n{\n\treturn \"Hello, é\";\n}\n/* a\n*/ x === 'c' _1\n\"open";
+const SAMPLE: &str = "\u{feff}// Says hello.\r\nfunction hello() -> String\n{\n\treturn \"Hello, é\";\n}\n/* a\n*/ x === 'c' $ _1\n\"open";
 
 #[test]
 fn the_sample_holds_every_kind_of_token() {
@@ -54,15 +54,14 @@ fn declaration_start_reads_a_keyword_then_a_name_or_string() {
         ("private export function f", Start::DeclarationLine),
         ("\t export\tfunction \tf", Start::DeclarationLine),
         ("function\"a\"", Start::DeclarationLine),
+        ("function é", Start::DeclarationLine),
+        ("function _f", Start::DeclarationLine),
         ("function (", Start::Keyword),
         ("type", Start::Keyword),
         ("function 'a'", Start::Keyword),
         ("export function (", Start::Keyword),
         ("function(x)", Start::Keyword),
-        ("function_f", Start::Keyword),
         ("function 1", Start::Keyword),
-        ("functioné f", Start::Keyword),
-        ("function é", Start::Keyword),
         ("/* x */ function f", Start::None),
         ("private x", Start::None),
         ("export x", Start::None),
@@ -71,6 +70,8 @@ fn declaration_start_reads_a_keyword_then_a_name_or_string() {
         ("functions f", Start::None),
         ("exportfunction f", Start::None),
         ("function1 f", Start::None),
+        ("function_f", Start::None),
+        ("functioné f", Start::None),
         ("export export function f", Start::None),
         ("private private function f", Start::None),
         ("export private export function f", Start::None),

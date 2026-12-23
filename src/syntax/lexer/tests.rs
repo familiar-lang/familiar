@@ -191,10 +191,26 @@ fn a_byte_order_mark_is_a_token_only_at_the_start() {
 }
 
 #[test]
+fn a_name_with_a_wrong_character_is_one_token() {
+    for name in ["_", "_1", "aé1", "é", "user_id", "a1", "a\u{663}"] {
+        assert_lexes(name, &[(Name, name)]);
+    }
+}
+
+#[test]
+fn a_hangul_filler_is_no_part_of_a_name() {
+    for filler in ["\u{115f}", "\u{1160}", "\u{3164}", "\u{ffa0}"] {
+        assert_lexes(filler, &[(Unknown, filler)]);
+        assert_lexes(
+            &format!("a{filler}b"),
+            &[(Name, "a"), (Unknown, filler), (Name, "b")],
+        );
+    }
+}
+
+#[test]
 fn names_and_punctuation_are_tokens_and_other_characters_are_one_unknown_each() {
     assert_lexes("a\rb", &[(Name, "a"), (Unknown, "\r"), (Name, "b")]);
-    assert_lexes("_1", &[(Unknown, "_"), (Unknown, "1")]);
-    assert_lexes("aé1", &[(Name, "a"), (Unknown, "é"), (Unknown, "1")]);
     assert_lexes("# a", &[(Unknown, "#"), (Space, " "), (Name, "a")]);
     assert_lexes("=>", &[(Unknown, "="), (Unknown, ">")]);
     assert_lexes(

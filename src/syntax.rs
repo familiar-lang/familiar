@@ -12,6 +12,9 @@ pub(crate) const DECLARATION_KEYWORDS: [&str; 9] = [
     "type", "data", "enum", "const", "external", "provide", "function", "api", "test",
 ];
 
+/// Unicode counts them as letters, but a reader can't see them.
+const HANGUL_FILLERS: [char; 4] = ['\u{115f}', '\u{1160}', '\u{3164}', '\u{ffa0}'];
+
 /// How a line starts a declaration: not at all, with a keyword and no name or string after it, or as a declaration line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Start {
@@ -61,12 +64,13 @@ fn is_space_or_tab(c: char) -> bool {
     c == ' ' || c == '\t'
 }
 
+/// Takes more than the design allows in a name, so a name in the wrong style is still one name, which `checker` judges.
 fn starts_name(c: char) -> bool {
-    c.is_ascii_alphabetic()
+    c == '_' || (c.is_alphabetic() && !HANGUL_FILLERS.contains(&c))
 }
 
 fn continues_name(c: char) -> bool {
-    c.is_ascii_alphanumeric()
+    starts_name(c) || c.is_numeric()
 }
 
 pub(crate) struct Parse {

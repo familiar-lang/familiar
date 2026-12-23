@@ -38,6 +38,7 @@ pub(crate) enum Code {
     Format = 6,
     TooLarge = 7,
     NameClash = 8,
+    NameStyle = 9,
     #[cfg_attr(
         not(test),
         expect(
@@ -60,6 +61,7 @@ impl Code {
             Code::Format => "format problem",
             Code::TooLarge => "file too large",
             Code::NameClash => "name clash",
+            Code::NameStyle => "name style",
             Code::UnhandledFailure => "unhandled failure",
         }
     }

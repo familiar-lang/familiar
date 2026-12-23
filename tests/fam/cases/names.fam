@@ -1,0 +1,50 @@
+// The names of functions, right and wrong. A name in the wrong style is one problem, and the rest of its function is read.
+
+function getURL2()
+{}
+
+function type()
+{}
+
+function say_hello() // FAM0009
+{}
+
+function _hidden() // FAM0009
+{}
+
+function Greet() // FAM0009
+{}
+
+function café() // FAM0009
+{}
+
+function _() // FAM0009
+{}
+
+function éclair() // FAM0009
+{}
+
+function area²() // FAM0009
+{}
+
+private function say_bye() // FAM0009
+{}
+
+function say_hello() // FAM0008 FAM0009
+{}
+
+function find_name() -> Text? // FAM0005 FAM0009
+{
+    return "a"
+}
+
+function Open( // FAM0009
+{} // FAM0005
+
+// No `(` follows the first word of the next two, so it isn't taken for the name.
+
+function String label(count: Int) // FAM0005
+{}
+
+function Order.total() // FAM0005
+{}
