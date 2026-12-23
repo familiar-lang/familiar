@@ -196,17 +196,17 @@ pub(crate) struct Problem {
     reason: String,
     /// The names in the code that the reason is about, in the order the reason counts them. They are project text and may hold control characters. A problem whose reason is about none leaves this out.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    // `default` keeps the schema from requiring the field, here and on `see`, and writes no default.
+    // `default` keeps the schema from requiring the field, here and on the two below, and writes no default.
     #[cfg_attr(test, schemars(default, length(min = 1), extend("sourceText" = true)))]
     names: Vec<String>,
     /// Another place the reason is about, such as the other declaration in a name clash.
     #[serde(skip_serializing_if = "Option::is_none")]
+    // An `Option` alone lets the schema allow null, which `fam` never writes, so `with` gives the type, here and on `formatted`.
     #[cfg_attr(test, schemars(default, with = "Location"))]
     see: Option<Location>,
     /// For a format problem, the line as `fam fmt` would write it, without its line break or byte order mark. Empty when it would write a blank line there or none. It is project text and may hold control characters.
     #[serde(skip_serializing_if = "Option::is_none")]
-    // An `Option` alone lets the schema allow null, which `fam` never writes, so the type is given: a string that isn't required.
-    #[cfg_attr(test, schemars(extend("sourceText" = true, "type" = "string")))]
+    #[cfg_attr(test, schemars(default, with = "String", extend("sourceText" = true)))]
     formatted: Option<String>,
 }
 
@@ -254,7 +254,7 @@ impl Problem {
     }
 
     /// The reason as the text shows it, with the escaped name in it.
-    pub(crate) fn words(&self) -> String {
+    fn words(&self) -> String {
         match self.names.first() {
             Some(name) => self.reason.replace("{0}", &escape(name)),
             None => self.reason.clone(),
@@ -272,9 +272,8 @@ impl Problem {
         if let Some(place) = &self.see {
             text.push_str(&row("see", &place.to_string()));
         }
-        match self.formatted.as_deref() {
-            None | Some("") => {}
-            Some(line) => text.push_str(&row("fmt", &escape(line))),
+        if let Some(line) = self.formatted.as_deref().filter(|line| !line.is_empty()) {
+            text.push_str(&row("fmt", &escape(line)));
         }
         text
     }

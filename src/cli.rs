@@ -313,7 +313,7 @@ pub(crate) fn check(root: &Path) -> Result<Report, ToolError> {
     let project = project::read(root)?;
     let mut problems = project.problems;
     let mut parses = Vec::new();
-    for source in &project.sources {
+    for source in project.sources {
         let parse = syntax::parse(source.path(), source.text());
         problems.extend(fmt::check(source.text(), &parse));
         parses.push(parse);

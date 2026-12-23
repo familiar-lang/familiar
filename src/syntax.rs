@@ -86,7 +86,13 @@ impl Parse {
 /// `text` is the whole text of the source at `path`.
 pub(crate) fn parse(path: &str, text: &str) -> Parse {
     let lines = LineStarts::new(text.as_bytes());
-    parser::parse_file(path, lines, lexer::lex(text))
+    let (tree, problems) = parser::parse_file(path, &lines, lexer::lex(text));
+    Parse {
+        path: path.to_owned(),
+        tree,
+        problems,
+        lines,
+    }
 }
 
 /// Its tokens and nodes are flat lists, so nothing recurses over it.
@@ -193,7 +199,7 @@ impl Tree {
         starts
             .zip(ends)
             .flat_map(|(start, end)| self.tokens.iter().take(end).skip(start))
-            .filter(|token| parser::is_code(token))
+            .filter(|token| is_code(token))
     }
 
     /// `None` when no `(` follows the word on its line.
@@ -356,6 +362,14 @@ impl<'a> Iterator for Walk<'a> {
             Ahead::Leave(_) => Some(Step::Leave),
         }
     }
+}
+
+/// Anything but a space, a line break or a comment.
+fn is_code(token: &Token) -> bool {
+    !matches!(
+        token.kind,
+        TokenKind::Space | TokenKind::Newline | TokenKind::Comment
+    )
 }
 
 fn join<'a>(tokens: impl Iterator<Item = &'a Token>) -> String {

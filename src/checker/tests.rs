@@ -2,6 +2,8 @@ use super::check;
 use crate::problems::Code;
 use crate::syntax::parse;
 
+const F: &str = "function f()\n{}\n";
+
 /// The place of each name clash and the place it sees, for sources given as a path and a text.
 fn clashes(sources: &[(&str, &str)]) -> Vec<String> {
     let parses: Vec<_> = sources
@@ -17,7 +19,6 @@ fn clashes(sources: &[(&str, &str)]) -> Vec<String> {
 
 #[test]
 fn private_functions_clash_only_where_one_folder_can_call_both() {
-    const F: &str = "function f()\n{}\n";
     const F_OF_ORDER: &str = "function f(a: Order)\n{}\n";
     const PRIVATE: &str = "private function f()\n{}\n";
     const PRIVATE_OF_ORDER: &str = "private function f(a: Order)\n{}\n";
@@ -153,9 +154,8 @@ fn functions_clash_unless_each_may_be_a_dot_function() {
 
 #[test]
 fn a_clash_is_at_the_later_function_in_the_order_of_paths() {
-    let f = "function f()\n{}\n";
     assert_eq!(
-        clashes(&[("b.fam", f), ("a.fam", &format!("{f}\n{f}"))]),
+        clashes(&[("b.fam", F), ("a.fam", &format!("{F}\n{F}"))]),
         ["a.fam:4 sees a.fam:1", "b.fam:1 sees a.fam:1"]
     );
 }

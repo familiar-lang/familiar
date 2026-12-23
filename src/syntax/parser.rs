@@ -1,5 +1,7 @@
 use super::lexer::{Token, TokenKind};
-use super::{DECLARATION_KEYWORDS, NodeId, NodeKind, Parse, Start, Tree, declaration_start, join};
+use super::{
+    DECLARATION_KEYWORDS, NodeId, NodeKind, Start, Tree, declaration_start, is_code, join,
+};
 use crate::problems::{Code, LineStarts, Location, Problem};
 
 #[cfg(test)]
@@ -15,22 +17,21 @@ const GOES_ON_AFTER: [&str; 14] = [
 ];
 
 /// The problems are in the order found.
-pub(super) fn parse_file(path: &str, lines: LineStarts, tokens: Vec<Token>) -> Parse {
+pub(super) fn parse_file(
+    path: &str,
+    lines: &LineStarts,
+    tokens: Vec<Token>,
+) -> (Tree, Vec<Problem>) {
     let mut parser = Parser {
         path,
-        lines: &lines,
+        lines,
         tree: Tree::new(tokens),
         problems: Vec::new(),
         next_token_index: 0,
         place: Place::TopLevel,
     };
     parser.file();
-    Parse {
-        path: path.to_owned(),
-        tree: parser.tree,
-        problems: parser.problems,
-        lines,
-    }
+    (parser.tree, parser.problems)
 }
 
 /// Steps back only when a function ends, to the end of that function's last line with code.
@@ -495,14 +496,6 @@ fn not_a_declaration_reason() -> String {
     format!(
         "A top-level line starts a declaration: {} or {last}.",
         rest.join(", ")
-    )
-}
-
-/// Anything but a space, a line break or a comment.
-pub(super) fn is_code(token: &Token) -> bool {
-    !matches!(
-        token.kind,
-        TokenKind::Space | TokenKind::Newline | TokenKind::Comment
     )
 }
 

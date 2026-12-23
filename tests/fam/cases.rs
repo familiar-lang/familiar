@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::fmt::Write;
 use std::panic::catch_unwind;
 use std::path::Path;
@@ -91,28 +92,27 @@ fn marks(source: &str) -> Vec<(u64, String)> {
 fn assert_names_fill_the_reason(problem: &serde_json::Value) {
     let names = problem["names"].as_array().map_or(0, Vec::len);
     let reason = problem["reason"].as_str().unwrap();
-    let mut holes: Vec<usize> = reason
+    let holes: BTreeSet<usize> = reason
         .split('{')
         .skip(1)
         .filter_map(|after| after.split_once('}')?.0.parse().ok())
         .collect();
-    holes.sort_unstable();
-    holes.dedup();
-    assert_eq!(holes, (0..names).collect::<Vec<_>>(), "{problem}");
+    assert_eq!(holes, (0..names).collect(), "{problem}");
 }
 
 /// `stdout` with the column after the line of each problem and of each `see` row. `report` holds the same problems in the same order.
 fn with_columns(stdout: &str, report: &serde_json::Value) -> String {
-    let mut problems = report["problems"].as_array().unwrap().iter();
-    let mut problem = &serde_json::Value::Null;
+    let mut columns = report["problems"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|problem| [&problem["location"], &problem["see"]])
+        .filter_map(|place| place.get("column"));
     let mut golden = String::new();
     for line in stdout.lines() {
         golden.push_str(line);
-        if line.starts_with("FAM") {
-            problem = problems.next().unwrap();
-            write!(golden, ":{}", problem["location"]["column"]).unwrap();
-        } else if line.starts_with("see") {
-            write!(golden, ":{}", problem["see"]["column"]).unwrap();
+        if line.starts_with("FAM") || line.starts_with("see") {
+            write!(golden, ":{}", columns.next().unwrap()).unwrap();
         }
         golden.push('\n');
     }

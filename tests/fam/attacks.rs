@@ -132,10 +132,10 @@ fn jail(project: &Path, bound: Duration, command: &[&str]) -> Command {
     jail
 }
 
-/// Each code stands in `stdout` as often as `codes` gives, no other code stands there, and each of `paths` does.
-/// This reads the same in text and in `--json`.
+/// Each code stands in `stdout` as often as `codes` gives, no other code stands there, and each of `texts` does.
+/// Codes and paths read the same in text and in `--json`.
 #[track_caller]
-fn assert_reports(stdout: &str, codes: &[(&str, usize)], paths: &[&str]) {
+fn assert_reports(stdout: &str, codes: &[(&str, usize)], texts: &[&str]) {
     let is_code = |word: &&str| {
         word.strip_prefix("FAM")
             .is_some_and(|number| number.len() == 4 && number.bytes().all(|b| b.is_ascii_digit()))
@@ -151,8 +151,8 @@ fn assert_reports(stdout: &str, codes: &[(&str, usize)], paths: &[&str]) {
     found.sort_unstable();
     expected.sort_unstable();
     assert_eq!(found, expected, "{stdout}");
-    for path in paths {
-        assert!(stdout.contains(path), "no `{path}` in {stdout}");
+    for text in texts {
+        assert!(stdout.contains(text), "no `{text}` in {stdout}");
     }
 }
 
