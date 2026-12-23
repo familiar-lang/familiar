@@ -329,6 +329,7 @@ fn every_kind_of_token_is_in_a_source_or_only_in_broken_text() {
             | TokenKind::Newline
             | TokenKind::Comment
             | TokenKind::Name
+            | TokenKind::Reserved
             | TokenKind::String
             | TokenKind::OpenParen
             | TokenKind::CloseParen

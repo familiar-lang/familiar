@@ -7,6 +7,25 @@ use crate::problems::after_byte_order_mark;
 #[cfg(test)]
 mod tests;
 
+const RESERVED_WORDS: [&str; 16] = [
+    "let",
+    "var",
+    "return",
+    "fail",
+    "if",
+    "else",
+    "for",
+    "in",
+    "break",
+    "continue",
+    "match",
+    "try",
+    "unreachable",
+    "true",
+    "false",
+    "none",
+];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(test, derive(strum::EnumIter))]
 pub(crate) enum TokenKind {
@@ -14,6 +33,7 @@ pub(crate) enum TokenKind {
     Newline,
     Comment,
     Name,
+    Reserved,
     String,
     UnclosedString,
     OpenParen,
@@ -129,7 +149,11 @@ impl<'a> Lexer<'a> {
             '=' if take(chars, text, "==") => TokenKind::TripleEquals,
             c if starts_name(c) => {
                 take_while(chars, text, continues_name);
-                TokenKind::Name
+                if RESERVED_WORDS.contains(&text.as_str()) {
+                    TokenKind::Reserved
+                } else {
+                    TokenKind::Name
+                }
             }
             _ => TokenKind::Unknown,
         }

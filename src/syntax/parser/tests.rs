@@ -462,7 +462,10 @@ fn a_token_after_a_statement_is_a_problem() {
         "{\n    return \"a\" return \"b\"\n}",
         &[(3, Return), (4, NodeKind::String)],
         "return \"b\"",
-        (at(3, 16), "Expected the end of the line, found a name."),
+        (
+            at(3, 16),
+            "Expected the end of the line, found a reserved word.",
+        ),
     );
     assert_body_skips(
         "{\n    return \"a\";\n\n}",
@@ -473,13 +476,68 @@ fn a_token_after_a_statement_is_a_problem() {
 }
 
 #[test]
-fn a_statement_starts_with_a_name() {
+fn a_statement_starts_with_a_word() {
     assert_body_skips(
         "{\n    ; x\n}",
         &[],
         "; x",
         (at(3, 5), "Expected a statement, found `;`."),
     );
+}
+
+#[test]
+fn a_word_that_starts_no_statement_is_a_problem() {
+    let reason = "Expected a statement, found a reserved word.";
+    for statement in [
+        "else {\n        return \"b\"\n    }",
+        "in",
+        "true",
+        "false x",
+        "none",
+    ] {
+        assert_body(
+            &format!("{{\n    {statement}\n    return\n}}"),
+            &[(3, Skipped, statement), (3, Return, "return")],
+            &[(at(3, 5), reason)],
+        );
+    }
+    let unclosed = (
+        at(3, 12),
+        "Expected the string's closing quote, found the end of the line.",
+    );
+    for (above, nodes, problems) in [
+        ("return", &[(3, Return, "return")][..], &[][..]),
+        (
+            "return \"a\"",
+            &[(3, Return, "return \"a\""), (4, NodeKind::String, "\"a\"")],
+            &[],
+        ),
+        (
+            "return \"a",
+            &[(3, Return, "return \"a"), (4, Incomplete, "\"a")],
+            &[unclosed],
+        ),
+    ] {
+        assert_body(
+            &format!("{{\n    {above}\n    else {{}}\n}}"),
+            &[nodes, &[(3, Skipped, "else {}")]].concat(),
+            &[problems, &[(at(4, 5), reason)]].concat(),
+        );
+    }
+    for word in [
+        "let",
+        "var",
+        "fail",
+        "if",
+        "for",
+        "break",
+        "continue",
+        "match",
+        "try",
+        "unreachable",
+    ] {
+        assert_one_unread(word);
+    }
 }
 
 #[test]
@@ -524,6 +582,15 @@ fn parameters_are_unread_up_to_the_closing_parenthesis() {
             (2, Body, "{\n}"),
         ],
         &[(at(3, 5), reason)],
+    );
+    assert_function(
+        "function f(match: Int)\n{}\n",
+        &[
+            (2, Parameters, "(match: Int)"),
+            (3, Unread, "match: Int"),
+            (2, Body, "{}"),
+        ],
+        &[(at(1, 12), reason)],
     );
 }
 
@@ -784,6 +851,68 @@ fn an_unread_statement_goes_on_after_a_comma_or_an_operator() {
 }
 
 #[test]
+fn text_that_isnt_read_goes_on_over_a_line_that_starts_with_an_else() {
+    for statement in [
+        "if a {\n    }\n    else {\n    }",
+        "elif a {\n    }\n    else {\n    }",
+        "if a {\n    } // why\n\n    // more\n    else {\n    }",
+    ] {
+        assert_one_unread(statement);
+    }
+    let unread = "`fam` doesn't read statements other than `return` yet.";
+    for (lines, statements, problems) in [
+        (
+            "return a\n    else {}",
+            &[
+                (3, Return, "return a\n    else {}"),
+                (4, Unread, "a\n    else {}"),
+            ][..],
+            &[(
+                at(3, 12),
+                "`fam` doesn't read anything but a string after `return` yet.",
+            )][..],
+        ),
+        (
+            "; x\n    else {}",
+            &[(3, Skipped, "; x\n    else {}")],
+            &[(at(3, 5), "Expected a statement, found `;`.")],
+        ),
+        (
+            "return \"a\" x\n    else {}",
+            &[
+                (3, Return, "return \"a\""),
+                (4, NodeKind::String, "\"a\""),
+                (3, Skipped, "x\n    else {}"),
+            ],
+            &[(at(3, 16), "Expected the end of the line, found a name.")],
+        ),
+        (
+            "else {}\n    else {}",
+            &[(3, Skipped, "else {}\n    else {}")],
+            &[(at(3, 5), "Expected a statement, found a reserved word.")],
+        ),
+        (
+            "elif a {}\n    /* c */\n    else {}",
+            &[
+                (3, Unread, "elif a {}"),
+                (3, Skipped, "/* c */\n    else {}"),
+            ],
+            &[
+                (at(3, 5), unread),
+                (at(4, 5), "Expected a statement, found a block comment."),
+            ],
+        ),
+        (
+            "elif a {}\n    elsewhere()",
+            &[(3, Unread, "elif a {}"), (3, Unread, "elsewhere()")],
+            &[(at(3, 5), unread), (at(4, 5), unread)],
+        ),
+    ] {
+        assert_body(&format!("{{\n    {lines}\n}}"), statements, problems);
+    }
+}
+
+#[test]
 fn other_ends_of_a_line_end_the_statement() {
     for statement in [
         "let x = a;",
@@ -915,6 +1044,33 @@ fn a_function_needs_a_name_on_its_line() {
 }
 
 #[test]
+fn a_reserved_word_is_a_name_only_with_what_follows_one() {
+    for (first_lines, skipped, column, found) in [
+        ("function in f()", &[(2, Skipped, "f()")][..], 13, "a name"),
+        ("function in", &[], 12, "the end of the line"),
+        ("function match {}", &[(2, Skipped, "{}")], 16, "`{`"),
+        (
+            "function match\n()",
+            &[(2, Skipped, "()")],
+            15,
+            "the end of the line",
+        ),
+        (
+            "function match // c\n()",
+            &[(2, Skipped, "()")],
+            16,
+            "a comment",
+        ),
+    ] {
+        assert_function(
+            &format!("{first_lines}\n{{}}\n"),
+            &[skipped, &[(2, Body, "{}")]].concat(),
+            &[(at(1, column), &format!("Expected `(`, found {found}."))],
+        );
+    }
+}
+
+#[test]
 fn a_function_needs_its_parentheses() {
     assert_function(
         "function hello -> String\n",
@@ -987,6 +1143,18 @@ fn an_arrow_needs_a_type_name() {
             "Expected a type name after `->`, found a string.",
         )],
     );
+    assert_function(
+        "function f() -> match\n",
+        &[
+            (2, Parameters, "()"),
+            (2, ReturnType, "->"),
+            (2, Skipped, "match"),
+        ],
+        &[(
+            at(1, 17),
+            "Expected a type name after `->`, found a reserved word.",
+        )],
+    );
 }
 
 #[test]
@@ -1029,11 +1197,13 @@ fn a_found_token_is_named_by_its_kind() {
             )],
         );
     }
-    assert_function(
-        "function return let\n",
-        &[(2, Skipped, "let")],
-        &[(at(1, 17), "Expected `(`, found a name.")],
-    );
+    for (found, name) in [("a", "a name"), ("let", "a reserved word")] {
+        assert_function(
+            &format!("function f {found}\n"),
+            &[(2, Skipped, found)],
+            &[(at(1, 12), &format!("Expected `(`, found {name}."))],
+        );
+    }
 }
 
 #[test]

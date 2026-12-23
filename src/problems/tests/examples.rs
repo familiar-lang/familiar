@@ -60,6 +60,10 @@ fn example(code: Code) -> Option<Build> {
             let text = FORMATTED.replace("hello()", "say_hello()");
             Some(project(&[("hello.fam", text.as_bytes())]))
         }),
+        Code::ReservedWord => Some(|| {
+            let text = FORMATTED.replace("hello()", "match()");
+            Some(project(&[("hello.fam", text.as_bytes())]))
+        }),
         Code::UnhandledFailure => None,
     }
 }
@@ -73,9 +77,11 @@ fn corrected(code: Code) -> Option<Build> {
         }),
         Code::LanguageLine => Some(|| Some(project(&[]))),
         Code::Link => Some(|| Some(project(&[("hello.fam", b"// Says hello.\n")]))),
-        Code::NotADeclaration | Code::Syntax | Code::Format | Code::NameStyle => {
-            Some(|| Some(project(&[("hello.fam", FORMATTED.as_bytes())])))
-        }
+        Code::NotADeclaration
+        | Code::Syntax
+        | Code::Format
+        | Code::NameStyle
+        | Code::ReservedWord => Some(|| Some(project(&[("hello.fam", FORMATTED.as_bytes())]))),
         Code::TooLarge => Some(|| Some(project(&[("big.fam", b"// Small.\n")]))),
         Code::NameClash => Some(|| {
             let goodbye = FORMATTED.replace("hello()", "goodbye()");

@@ -12,7 +12,8 @@ Familiar's own words, from `dev/design.md`, which owns their full meaning. Use t
 | syntax tree | The tree `fam` parses a source into. It keeps every character, so it prints back the source exactly | AST |
 | the one format | How every source is laid out, computed from its syntax tree. `fam fmt` writes it | style |
 | format problem | The problem a source has when its text isn't what `fam fmt` would write | |
-| declaration line | A line that starts with a declaration keyword, after `private` or `export` if either is there, and then a name or a string. It starts a new declaration, even inside a broken one | |
+| declaration line | A line that starts with a declaration keyword, after `private` or `export` if either is there, and then a word or a string. It starts a new declaration, even inside a broken one | |
+| reserved word | A word that nothing can have as its name, such as `match`. `type` isn't one, since it is a keyword only where one is expected | |
 | link | A symbolic link or junction. `fam` never follows one | symlink |
 | hard link | Another name for the same file, in any folder. It isn't a link. `fam` never writes a source that has one | |
 | jail | The container the hostile-repository suite runs `fam` in, with no network and only the project to write to | sandbox, which the design uses for providers |

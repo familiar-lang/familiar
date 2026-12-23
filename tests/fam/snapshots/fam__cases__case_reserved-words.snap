@@ -1,0 +1,17 @@
+---
+source: tests/fam/cases.rs
+expression: golden
+---
+FAM0010  reserved word                         case.fam:3:10
+         `match` is a reserved word, so nothing can have it as its name.
+
+FAM0005  syntax problem                        case.fam:5:12
+         Expected the string's closing quote, found the end of the line.
+
+FAM0010  reserved word                         case.fam:8:10
+         `in` is a reserved word, so nothing can have it as its name.
+
+FAM0010  reserved word                         case.fam:12:10
+         `match` is a reserved word, so nothing can have it as its name.
+
+4 problems

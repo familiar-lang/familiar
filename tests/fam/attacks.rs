@@ -396,6 +396,32 @@ fn many_functions_of_one_name_are_checked_in_time() {
 }
 
 #[test]
+fn text_that_goes_on_over_many_lines_is_checked_in_time() {
+    let unread = 30_000;
+    let goes_on = format!(
+        "function f()\n{{\n    elif a {{}}\n{}}}\n",
+        "    else {}\n".repeat(100_000)
+    );
+    let no_else = format!("function g()\n{{\n{}}}\n", "    elif a {}\n".repeat(unread));
+    attack(
+        |project, _| {
+            fill(
+                project,
+                &[
+                    ("else.fam", goes_on.as_bytes()),
+                    ("no-else.fam", no_else.as_bytes()),
+                ],
+            );
+        },
+        |command, run, _| {
+            assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
+            let codes = [("FAM0005", 1), ("FAM0005", unread)];
+            assert_reports(&run.stdout, &codes, &[]);
+        },
+    );
+}
+
+#[test]
 fn broken_project_files_never_crash_fam() {
     let whole = "\u{feff}// a\r\nlanguage 0.1\r\n".as_bytes();
     let odd: [&[u8]; 5] = [
