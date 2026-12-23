@@ -162,7 +162,7 @@ fn take(
                     path: relative,
                     text: text.to_owned(),
                 }),
-                Err(problem) => project.problems.push(problem),
+                Err(problem) => project.problems.push(*problem),
             }
         }
     }
@@ -200,13 +200,13 @@ fn formatted_too_large(path: &str) -> Problem {
 }
 
 /// The error is the problem at the first byte that isn't valid UTF-8.
-pub(crate) fn decode<'a>(path: &str, bytes: &'a [u8]) -> Result<&'a str, Problem> {
+pub(crate) fn decode<'a>(path: &str, bytes: &'a [u8]) -> Result<&'a str, Box<Problem>> {
     std::str::from_utf8(bytes).map_err(|error| {
-        Problem::new(
+        Box::new(Problem::new(
             Code::NotUtf8,
             Location::at(path, &LineStarts::new(bytes), error.valid_up_to()),
             "Files are UTF-8, and this byte isn't valid UTF-8.",
-        )
+        ))
     })
 }
 
@@ -214,7 +214,7 @@ pub(crate) fn decode<'a>(path: &str, bytes: &'a [u8]) -> Result<&'a str, Problem
 /// Otherwise the file needs exactly one line whose first word is `language`, and only the first such line's words are checked.
 fn check_project_file(bytes: &[u8]) -> Vec<Problem> {
     if let Err(problem) = decode(PROJECT_FILE, bytes) {
-        return vec![problem];
+        return vec![*problem];
     }
     let lines = LineStarts::new(bytes);
     let at = |offset| Location::at(PROJECT_FILE, &lines, offset);

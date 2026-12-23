@@ -1,0 +1,5 @@
+---
+source: tests/fam/check.rs
+expression: run.stdout
+---
+{"formatVersion":1,"positionEncoding":"utf-8","problems":[{"code":"FAM0008","title":"name clash","location":{"path":"b.fam","line":2,"column":10},"reason":"Another function is named `{0}`, and a function called by name can't share it.","names":["hello"],"see":{"path":"a.fam","line":2,"column":10}}]}

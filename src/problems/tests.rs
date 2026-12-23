@@ -12,6 +12,10 @@ impl Problem {
         self.code
     }
 
+    pub(crate) fn location(&self) -> &Location {
+        &self.location
+    }
+
     pub(crate) fn path(&self) -> &str {
         &self.location.path
     }
@@ -22,6 +26,10 @@ impl Problem {
 
     pub(crate) fn reason(&self) -> &str {
         &self.reason
+    }
+
+    pub(crate) fn see(&self) -> Option<&Location> {
+        self.see.as_ref()
     }
 
     pub(crate) fn formatted(&self) -> Option<&str> {
@@ -148,6 +156,40 @@ fn an_empty_formatted_line_prints_nothing() {
 }
 
 #[test]
+fn a_name_fills_the_reason_in_text_and_stays_apart_in_json() {
+    let reason = "`{0}` is {taken}, so nothing else is `{0}`.";
+    let problem = Problem::new(Code::NameClash, Location::line("b.fam", 2), reason)
+        .naming("f\u{1b}")
+        .seeing(Location::line("a\u{7f}.fam", 3));
+    let report = Report::new(vec![problem]);
+    assert_eq!(
+        report.text(),
+        format!(
+            "FAM0008  name clash{}b.fam:2\n         `f\\u{{1b}}` is {{taken}}, so nothing else is `f\\u{{1b}}`.\n\nsee      a\\u{{7f}}.fam:3\n\n1 problem\n",
+            " ".repeat(28)
+        )
+    );
+    let json: Value = serde_json::from_str(&report.json()).unwrap();
+    let problem = &json["problems"][0];
+    assert_eq!(problem["reason"], reason);
+    assert_eq!(problem["names"], json!(["f\u{1b}"]));
+    assert_eq!(
+        problem["see"],
+        json!({"path": "a\u{7f}.fam", "line": 3, "column": 1})
+    );
+}
+
+#[test]
+fn a_brace_is_a_brace_in_a_problem_with_no_names() {
+    let reason = r#"Python's `"{0}".format(x)` isn't a form here."#;
+    let problem = Problem::new(Code::Syntax, Location::line("a.fam", 1), reason);
+    let report = Report::new(vec![problem]);
+    assert!(report.text().contains(reason), "{}", report.text());
+    let json: Value = serde_json::from_str(&report.json()).unwrap();
+    assert_eq!(json["problems"][0]["reason"], reason);
+}
+
+#[test]
 fn summary_counts_problems() {
     assert_eq!(Report::new(Vec::new()).text(), "no problems\n");
     let two = Report::new(vec![
@@ -235,6 +277,8 @@ fn the_schema_fixes_the_version_the_unit_and_the_code_shape() {
     );
     assert_eq!(location["properties"]["path"]["sourceText"], true);
     assert_eq!(problem["formatted"]["sourceText"], true);
+    assert_eq!(problem["names"]["sourceText"], true);
+    assert_eq!(problem["names"]["minItems"], 1);
     let text = schema.to_string();
     assert!(!text.contains("severity"), "{text}");
     assert!(!text.contains("additionalProperties"), "{text}");
@@ -248,7 +292,11 @@ fn json_output_matches_the_schema() {
     let positioned = Report::new(vec![problem(Code::NotUtf8, "a.fam", true)]).json();
     let whole_file = Report::new(vec![problem(Code::Link, "a.fam", false)]).json();
     let format = Report::new(vec![Problem::format(Location::line("a.fam", 1), "a")]).json();
-    for json in [&clean, &positioned, &whole_file, &format] {
+    let clash = problem(Code::NameClash, "b.fam", true)
+        .naming("f")
+        .seeing(Location::line("a.fam", 1));
+    let clash = Report::new(vec![clash]).json();
+    for json in [&clean, &positioned, &whole_file, &format, &clash] {
         let instance = parse(json);
         let result = validator.validate(&instance);
         assert!(result.is_ok(), "{json}: {result:?}");
@@ -258,9 +306,11 @@ fn json_output_matches_the_schema() {
     with_fixes["problems"][0]["fixes"] = json!([]);
     assert!(validator.is_valid(&with_fixes), "{with_fixes}");
 
-    let mut null = parse(&format);
-    null["problems"][0]["formatted"] = Value::Null;
-    assert!(!validator.is_valid(&null), "{null}");
+    for (json, field) in [(&format, "formatted"), (&clash, "names"), (&clash, "see")] {
+        let mut null = parse(json);
+        null["problems"][0][field] = Value::Null;
+        assert!(!validator.is_valid(&null), "{null}");
+    }
 
     let version_2 = clean.replace(r#""formatVersion":1"#, r#""formatVersion":2"#);
     assert!(!validator.is_valid(&parse(&version_2)), "{version_2}");

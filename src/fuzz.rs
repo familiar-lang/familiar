@@ -1,9 +1,9 @@
 //! The entry points of the fuzz targets, which only the fuzz build has.
 
 use crate::fmt::{self, properties};
-use crate::{problems, project, syntax};
+use crate::{checker, problems, project, syntax};
 
-/// Runs one file's bytes through decoding, parsing, the format check and rendering, as `fam check` does.
+/// Runs one file's bytes through decoding, parsing, the format check, the checker and rendering, as `fam check` does.
 ///
 /// # Panics
 ///
@@ -15,12 +15,13 @@ pub fn source(bytes: &[u8]) {
             let parse = syntax::parse(path, text);
             assert_eq!(parse.tree.text(), text, "the tree prints back the text");
             parse.tree.check_ranges();
-            fmt::check(path, text, &parse)
+            fmt::check(text, &parse)
                 .into_iter()
+                .chain(checker::check(std::slice::from_ref(&parse)))
                 .chain(parse.problems)
                 .collect()
         }
-        Err(problem) => vec![problem],
+        Err(problem) => vec![*problem],
     };
     let report = problems::Report::new(problems);
     report.text();

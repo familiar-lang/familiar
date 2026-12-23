@@ -248,7 +248,9 @@ fn a_comment_never_silences_a_problem() {
     reason = "the depth stays below the number of nodes"
 )]
 fn outline(text: &str) -> (Vec<(usize, NodeKind, String)>, Vec<Problem>) {
-    let Parse { tree, mut problems } = parse(PATH, text);
+    let Parse {
+        tree, mut problems, ..
+    } = parse(PATH, text);
     tree.check_ranges();
     assert_eq!(tree.text(), text);
     problems.sort_by_key(Problem::position);

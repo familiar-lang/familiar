@@ -37,6 +37,8 @@ How Familiar's own code is written. The first code sets the pattern for all code
 
 - Each component is a private module. Items are `pub(crate)` across components and `pub` only at the crate's edge.
 - Nothing recurses on the native stack over input-shaped data, `Drop` included, unless its depth is bounded. Walk deep trees and values with an explicit stack.
+- Time and memory grow in step with the size of the source, so a search stops at the end of the text it is about, and a new loop over input has a test in `tests/fam/attacks.rs` that a slow one fails.
+- Text that the design allows and `fam` doesn't read yet is never called wrong: its problem says that `fam` doesn't read it yet.
 - Output never depends on hash order, directory listing order or the platform. Sort, or use an ordered collection.
 
 ## Dependencies

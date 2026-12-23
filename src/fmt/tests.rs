@@ -17,7 +17,7 @@ fn formatted(text: &str) -> Option<String> {
 }
 
 fn format_problem(text: &str) -> Option<Problem> {
-    super::check(PATH, text, &parse(PATH, text))
+    super::check(text, &parse(PATH, text))
 }
 
 #[test]

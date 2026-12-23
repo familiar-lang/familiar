@@ -1,5 +1,6 @@
 //! Familiar's `fam` command.
 
+mod checker;
 mod cli;
 mod fmt;
 mod problems;

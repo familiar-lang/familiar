@@ -46,6 +46,9 @@ fn check(name: &str, source: &str) {
     assert_eq!(run.stderr, "", "stderr");
     let json = fam(dir.path(), &["check", "--json"]);
     let report: serde_json::Value = serde_json::from_str(&json.stdout).unwrap();
+    for problem in report["problems"].as_array().unwrap() {
+        assert_names_fill_the_reason(problem);
+    }
     let mut reported: Vec<(u64, String)> = problems(&report)
         .into_iter()
         .map(|(code, _, line)| (line.unwrap(), code.to_owned()))
@@ -84,15 +87,32 @@ fn marks(source: &str) -> Vec<(u64, String)> {
     marks
 }
 
-/// `stdout` with each problem's column after its line. `report` holds the same problems in the same order.
+/// Each name has its number in braces in the reason, `{0}` for the first, and each number in braces has its name.
+fn assert_names_fill_the_reason(problem: &serde_json::Value) {
+    let names = problem["names"].as_array().map_or(0, Vec::len);
+    let reason = problem["reason"].as_str().unwrap();
+    let mut holes: Vec<usize> = reason
+        .split('{')
+        .skip(1)
+        .filter_map(|after| after.split_once('}')?.0.parse().ok())
+        .collect();
+    holes.sort_unstable();
+    holes.dedup();
+    assert_eq!(holes, (0..names).collect::<Vec<_>>(), "{problem}");
+}
+
+/// `stdout` with the column after the line of each problem and of each `see` row. `report` holds the same problems in the same order.
 fn with_columns(stdout: &str, report: &serde_json::Value) -> String {
     let mut problems = report["problems"].as_array().unwrap().iter();
+    let mut problem = &serde_json::Value::Null;
     let mut golden = String::new();
     for line in stdout.lines() {
         golden.push_str(line);
         if line.starts_with("FAM") {
-            let column = &problems.next().unwrap()["location"]["column"];
-            write!(golden, ":{column}").unwrap();
+            problem = problems.next().unwrap();
+            write!(golden, ":{}", problem["location"]["column"]).unwrap();
+        } else if line.starts_with("see") {
+            write!(golden, ":{}", problem["see"]["column"]).unwrap();
         }
         golden.push('\n');
     }

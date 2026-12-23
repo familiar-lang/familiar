@@ -79,6 +79,24 @@ fn fmt_on_a_formatted_project_writes_nothing() {
 }
 
 #[test]
+fn fmt_writes_a_source_with_a_problem_from_checking() {
+    let twice = |text: &str| format!("{text}\n{text}");
+    let dir = project(&[("hello.fam", twice(UNFORMATTED).as_bytes())]);
+    let run = fam(dir.path(), &["fmt"]);
+    assert_eq!(
+        (run.code, run.stdout.as_str(), run.stderr.as_str()),
+        (0, "wrote hello.fam\n", "")
+    );
+    assert_eq!(
+        bytes(&dir.path().join("hello.fam")),
+        twice(FORMATTED).as_bytes()
+    );
+    let run = fam(dir.path(), &["check"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    assert_eq!(codes(&run.stdout), ["FAM0008"], "{}", run.stdout);
+}
+
+#[test]
 fn fmt_leaves_a_file_with_a_syntax_problem_and_exits_1() {
     let a = "// Greets.\r\nfunction greet( -> String\r\n";
     let b = "say hello\r\n";

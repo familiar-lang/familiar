@@ -15,10 +15,10 @@ const GOES_ON_AFTER: [&str; 14] = [
 ];
 
 /// The problems are in the order found.
-pub(super) fn parse_file(path: &str, lines: &LineStarts, tokens: Vec<Token>) -> Parse {
+pub(super) fn parse_file(path: &str, lines: LineStarts, tokens: Vec<Token>) -> Parse {
     let mut parser = Parser {
         path,
-        lines,
+        lines: &lines,
         tree: Tree::new(tokens),
         problems: Vec::new(),
         next_token_index: 0,
@@ -26,8 +26,10 @@ pub(super) fn parse_file(path: &str, lines: &LineStarts, tokens: Vec<Token>) -> 
     };
     parser.file();
     Parse {
+        path: path.to_owned(),
         tree: parser.tree,
         problems: parser.problems,
+        lines,
     }
 }
 
@@ -497,7 +499,7 @@ fn not_a_declaration_reason() -> String {
 }
 
 /// Anything but a space, a line break or a comment.
-fn is_code(token: &Token) -> bool {
+pub(super) fn is_code(token: &Token) -> bool {
     !matches!(
         token.kind,
         TokenKind::Space | TokenKind::Newline | TokenKind::Comment

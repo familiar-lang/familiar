@@ -3,7 +3,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use crate::problems::{Report, ToolError, escape};
-use crate::{fmt, project, syntax};
+use crate::{checker, fmt, project, syntax};
 
 #[cfg(test)]
 mod tests;
@@ -312,11 +312,14 @@ fn print(stdout: &mut dyn Write, text: &str) -> Result<(), ToolError> {
 pub(crate) fn check(root: &Path) -> Result<Report, ToolError> {
     let project = project::read(root)?;
     let mut problems = project.problems;
+    let mut parses = Vec::new();
     for source in &project.sources {
         let parse = syntax::parse(source.path(), source.text());
-        problems.extend(fmt::check(source.path(), source.text(), &parse));
-        problems.extend(parse.problems);
+        problems.extend(fmt::check(source.text(), &parse));
+        parses.push(parse);
     }
+    problems.extend(checker::check(&parses));
+    problems.extend(parses.into_iter().flat_map(|parse| parse.problems));
     Ok(Report::new(problems))
 }
 

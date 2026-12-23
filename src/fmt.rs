@@ -32,7 +32,7 @@ pub(crate) fn rewrite(text: &str, parse: &Parse) -> Option<String> {
     clippy::arithmetic_side_effects,
     reason = "a text held in memory has fewer than `usize::MAX` lines"
 )]
-pub(crate) fn check(path: &str, text: &str, parse: &Parse) -> Option<Problem> {
+pub(crate) fn check(text: &str, parse: &Parse) -> Option<Problem> {
     let formatted = rewrite(text, parse)?;
     let same = text
         .split_inclusive('\n')
@@ -50,7 +50,7 @@ pub(crate) fn check(path: &str, text: &str, parse: &Parse) -> Option<Problem> {
         0 => line.strip_prefix(BYTE_ORDER_MARK).unwrap_or(line),
         _ => line,
     };
-    Some(Problem::format(Location::line(path, same + 1), line))
+    Some(Problem::format(Location::line(&parse.path, same + 1), line))
 }
 
 pub(crate) fn trim_comment(text: &str) -> &str {

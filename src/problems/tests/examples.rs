@@ -52,6 +52,10 @@ fn example(code: Code) -> Option<Build> {
             Some(project(&[("hello.fam", text.as_bytes())]))
         }),
         Code::TooLarge => Some(|| Some(project(&[("big.fam", &vec![b'\n'; FILE_LIMIT + 1])]))),
+        Code::NameClash => Some(|| {
+            let text = FORMATTED.as_bytes();
+            Some(project(&[("a.fam", text), ("b.fam", text)]))
+        }),
         Code::UnhandledFailure => None,
     }
 }
@@ -69,6 +73,13 @@ fn corrected(code: Code) -> Option<Build> {
             Some(|| Some(project(&[("hello.fam", FORMATTED.as_bytes())])))
         }
         Code::TooLarge => Some(|| Some(project(&[("big.fam", b"// Small.\n")]))),
+        Code::NameClash => Some(|| {
+            let goodbye = FORMATTED.replace("hello()", "goodbye()");
+            Some(project(&[
+                ("a.fam", FORMATTED.as_bytes()),
+                ("b.fam", goodbye.as_bytes()),
+            ]))
+        }),
         Code::UnhandledFailure => None,
     }
 }

@@ -192,8 +192,11 @@ fn guarantee_8_links_are_reported_and_never_followed() {
 fn guarantee_8_a_source_with_another_hard_link_is_never_written() {
     attack(
         |project, outside| {
-            fill(project, &[("own.fam", UNFORMATTED.as_bytes())]);
-            std::fs::write(outside.join("h.fam"), UNFORMATTED).unwrap();
+            fill(
+                project,
+                &[("own.fam", own("own.fam", UNFORMATTED).as_bytes())],
+            );
+            std::fs::write(outside.join("h.fam"), own("hard.fam", UNFORMATTED)).unwrap();
             std::fs::hard_link(outside.join("h.fam"), project.join("hard.fam")).unwrap();
         },
         |command, run, project| {
@@ -207,7 +210,11 @@ fn guarantee_8_a_source_with_another_hard_link_is_never_written() {
                     )
                 );
                 for name in ["hard.fam", "own.fam"] {
-                    assert_eq!(bytes(&project.join(name)), UNFORMATTED.as_bytes(), "{name}");
+                    assert_eq!(
+                        bytes(&project.join(name)),
+                        own(name, UNFORMATTED).as_bytes(),
+                        "{name}"
+                    );
                 }
             } else {
                 assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
@@ -229,9 +236,19 @@ fn as_written(dir: &Path) -> PathBuf {
     }
 }
 
-/// The text of the source at `path`, which names it, so each source holds its own text.
+/// `text` with its function named after `path`, so each source holds its own text and no two functions share a name.
 fn own(path: &str, text: &str) -> String {
-    format!("// {path}\n{text}")
+    let name: String = path
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_string()
+            } else {
+                format!("x{}", u32::from(c))
+            }
+        })
+        .collect();
+    text.replace("hello()", &format!("{name}()"))
 }
 
 #[test]
@@ -333,6 +350,34 @@ fn a_giant_file_is_reported_in_time() {
             } else {
                 assert_reports(&run.stdout, &[("FAM0007", 1), ("FAM0006", 1)], &paths);
             }
+        },
+    );
+}
+
+#[test]
+fn many_functions_of_one_name_are_checked_in_time() {
+    let unread = 60_000;
+    let source = format!(
+        "{}function f()\n{{}}\n",
+        "function f(a: Int?)\n{}\n\n".repeat(unread)
+    );
+    attack(
+        |project, _| fill(project, &[("many.fam", source.as_bytes())]),
+        |command, run, _| {
+            assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
+            let (clashes, places): (_, &[&str]) = match command {
+                ["fmt"] => (0, &[]),
+                ["check"] => (1, &["many.fam:180001\n", "see      many.fam:1\n"]),
+                _ => (
+                    1,
+                    &[
+                        r#""location":{"path":"many.fam","line":180001,"column":10}"#,
+                        r#""see":{"path":"many.fam","line":1,"column":10}"#,
+                    ],
+                ),
+            };
+            let codes = [("FAM0005", unread), ("FAM0008", clashes)];
+            assert_reports(&run.stdout, &codes, places);
         },
     );
 }
