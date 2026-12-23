@@ -1,6 +1,6 @@
-use super::check;
+use super::{Signature, check};
 use crate::problems::{Code, Problem};
-use crate::syntax::parse;
+use crate::syntax::{NodeKind, parse};
 
 const F: &str = "function f()\n{}\n";
 
@@ -200,7 +200,11 @@ fn an_unknown_name_is_a_problem_only_when_every_declaration_is_known() {
         ("say hello\n", true, &[]),
         ("function in()\n{}\n", true, &[Code::UnknownName]),
     ] {
-        for function in ["function f() -> Order\n{}\n", "function f(a: Order)\n{}\n"] {
+        for function in [
+            "function f() -> Order\n{}\n",
+            "function f(a: Order)\n{}\n",
+            "function f() -> Int\n{\n    return y\n}\n",
+        ] {
             let codes: Vec<_> = checked(&[("a.fam", function), ("b.fam", beside)], all_read)
                 .iter()
                 .map(Problem::code)
@@ -214,6 +218,40 @@ fn an_unknown_name_is_a_problem_only_when_every_declaration_is_known() {
 }
 
 #[test]
+fn a_broken_first_line_may_declare_any_name() {
+    for (parameters, name, after, expected) in [
+        ("(count)", "other", "", &[][..]),
+        ("(a: Int), b: Int)", "b", "", &[]),
+        ("(var count: Int)", "count", "", &[]),
+        ("(a: Int", "b", "", &[]),
+        ("(a: Int)", "b", " x", &[Code::UnknownName]),
+    ] {
+        let text = format!("function f{parameters} -> Int\n{{\n    return {name}\n}}{after}\n");
+        let codes: Vec<_> = checked(&[("x.fam", &text)], true)
+            .iter()
+            .map(Problem::code)
+            .collect();
+        assert_eq!(codes, expected, "{text}");
+    }
+}
+
+/// Such a function has no body, so no name in one shows it.
+#[test]
+fn a_function_cut_off_before_its_closing_parenthesis_is_broken() {
+    for (text, broken) in [
+        ("function f", true),
+        ("function f(a: Int", true),
+        ("function f(a: Int)", false),
+    ] {
+        let parse = parse("x.fam", text);
+        let tree = &parse.tree;
+        let function = tree.child(tree.root(), NodeKind::Function).unwrap();
+        let signature = Signature::read(&parse, function, &mut Vec::new());
+        assert_eq!(signature.broken, broken, "{text}");
+    }
+}
+
+#[test]
 fn a_function_gives_the_same_problems_whatever_is_checked_before_it() {
     let functions = [
         ("function a() -> Int\n{\n    let x = 1\n}\n", None),
@@ -223,6 +261,10 @@ fn a_function_gives_the_same_problems_whatever_is_checked_before_it() {
             Some((Code::WrongType, 3)),
         ),
         ("function d( -> Int\n{\n    return \"a\"\n}\n", None),
+        (
+            "function e() -> Int\n{\n    return y\n}\n",
+            Some((Code::UnknownName, 3)),
+        ),
     ];
     for (first, of_first) in functions {
         for (second, of_second) in functions {

@@ -127,9 +127,13 @@ pub(crate) enum NodeKind {
     /// A function's braces and the statements in them.
     Body,
     Return,
+    /// A name where a value goes.
+    Name,
+    Int,
+    Bool,
     /// A string with its closing quote.
     String,
-    /// An expression that breaks off, such as a string with no closing quote.
+    /// An expression that breaks off, such as a string with no closing quote, or a use of a reserved word that the function gave a parameter as its name.
     Incomplete,
     /// A form the design allows and `fam` doesn't read yet, or a value and the text that goes on from it, with the value's node as its child.
     Unread,
@@ -275,6 +279,11 @@ impl Tree {
         self.tokens.get(self.node(id).tokens.start)
     }
 
+    /// A line break inside a block comment counts too.
+    pub(crate) fn is_on_one_line(&self, id: NodeId) -> bool {
+        !self.text_of(id).contains('\n')
+    }
+
     /// Gives each node from `id` down as it starts and as it ends, in the order of the text.
     pub(crate) fn visits(&self, id: NodeId) -> Visits<'_> {
         Visits {
@@ -291,10 +300,6 @@ impl Tree {
         }
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "no command calls it yet, and the tests do")
-    )]
     pub(crate) fn text_of(&self, id: NodeId) -> String {
         let range = &self.node(id).tokens;
         join(self.tokens.iter().skip(range.start).take(range.len()))

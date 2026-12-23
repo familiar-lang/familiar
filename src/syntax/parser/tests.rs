@@ -1,10 +1,10 @@
 use crate::problems::Code::{NotADeclaration, Syntax};
 use crate::problems::{Code, Position, Problem};
 use crate::syntax::NodeKind::{
-    self, Body, Declaration, Function, Incomplete, Parameter, Parameters, Return, ReturnType,
-    Skipped, Unread,
+    self, Body, Bool, Declaration, Function, Incomplete, Int, Name, Parameter, Parameters, Return,
+    ReturnType, Skipped, Unread,
 };
-use crate::syntax::tests::PATH;
+use crate::syntax::tests::{PATH, RESERVED};
 use crate::syntax::{Parse, parse};
 use crate::tests::FORMATTED;
 
@@ -635,7 +635,7 @@ fn a_parameter_that_breaks_off_ends_the_list() {
             "(a:",
             " 1)",
             &[(3, Parameter, "a:")],
-            "Expected a type name, found an unknown character.",
+            "Expected a type name, found a number.",
         ),
         (
             "(a:",
@@ -678,6 +678,12 @@ fn a_parameter_that_breaks_off_ends_the_list() {
             " b: Int)",
             &[first],
             "Expected `,` or `)`, found a name.",
+        ),
+        (
+            "(a: Int",
+            " 1)",
+            &[first],
+            "Expected `,` or `)`, found a number.",
         ),
         (
             "(a: Int",
@@ -1033,22 +1039,130 @@ fn header_lines_with_no_body_are_two_problems() {
     );
 }
 
+/// Asserts that `nodes` is every node in a `return` of `value`, and that the `return` on the line below is read. `problem` is the one problem, if any, as its column and its reason.
+fn assert_returned(value: &str, nodes: &[(usize, NodeKind, &str)], problem: Option<(usize, &str)>) {
+    let statement = format!("return {value}");
+    let problem = problem.map(|(column, reason)| (at(3, column), reason));
+    assert_body(
+        &format!("{{\n    {statement}\n    return\n}}"),
+        &[
+            &[(3, Return, statement.as_str())],
+            nodes,
+            &[(3, Return, "return")],
+        ]
+        .concat(),
+        problem.as_slice(),
+    );
+}
+
 #[test]
-fn a_return_of_anything_but_a_string_is_unread() {
-    for value in ["42", "name", "'a'", "('a')", "/* a */", "f(\"a"] {
-        let statement = format!("return {value}");
-        assert_body(
-            &format!("{{\n    {statement}\n    return\n}}"),
-            &[
-                (3, Return, &statement),
-                (4, Unread, value),
-                (3, Return, "return"),
-            ],
-            &[(
-                at(3, 12),
-                "`fam` doesn't read anything but a string after `return` yet.",
-            )],
+fn a_return_holds_one_value() {
+    for (value, kind) in [
+        ("\"a\"", NodeKind::String),
+        ("42", Int),
+        ("true", Bool),
+        ("false", Bool),
+        ("name", Name),
+        ("NotFound", Name),
+    ] {
+        assert_returned(value, &[(4, kind, value)], None);
+    }
+}
+
+#[test]
+fn an_expression_fam_doesnt_read_is_unread() {
+    let reason = "`fam` doesn't read this expression yet.";
+    for form in ["+ a", "? a", "[1]", "!isOpen", ".5", "a.b", "a.b(1)", "a."] {
+        assert_returned(form, &[(4, Unread, form)], Some((12, reason)));
+    }
+    for (kind, value, rest) in [
+        (Name, "a", " + 1"),
+        (Name, "a", " ? 1 : 2"),
+        (Name, "a", "?.b"),
+        (Name, "a", " .b"),
+        (Name, "a", "[0]"),
+        (Int, "1", ".5"),
+        (Int, "1", "(2)"),
+        (Bool, "true", " + 1"),
+        (NodeKind::String, "\"a\"", ".length"),
+        (NodeKind::String, "\"a\"", " (1)"),
+    ] {
+        let spaces = rest.len() - rest.trim_start().len();
+        let expression = format!("{value}{rest}");
+        assert_returned(
+            &expression,
+            &[(4, Unread, &expression), (5, kind, value)],
+            Some((12 + value.len() + spaces, reason)),
         );
+    }
+}
+
+#[test]
+fn a_token_that_starts_no_value_is_a_problem() {
+    for (text, found) in [
+        ("'a'", "a single-quoted string"),
+        ("/* a */", "a block comment"),
+        ("in", "a reserved word"),
+        ("if a {}", "a reserved word"),
+        (";", "`;`"),
+        ("->", "`->`"),
+        (")", "`)`"),
+        (", a", "`,`"),
+        (": a", "`:`"),
+        ("{}", "`{`"),
+        ("=== 1", "`===`"),
+        ("$x", "an unknown character"),
+    ] {
+        let reason = format!("Expected a value, found {found}.");
+        assert_returned(text, &[(4, Skipped, text)], Some((12, &reason)));
+    }
+}
+
+#[test]
+fn a_use_of_a_reserved_word_given_as_a_name_is_no_second_problem() {
+    let reasons = |problems: &[Problem]| -> Vec<String> {
+        let reasons = problems.iter().map(Problem::reason);
+        reasons.map(str::to_owned).collect()
+    };
+    for word in RESERVED {
+        for (type_after, problem) in [
+            (": Int", (Code::ReservedWord, at(1, 12))),
+            ("", (Syntax, at(1, 12 + word.len()))),
+        ] {
+            let body = format!("-> Int\n{{\n    return {word}\n}}\n");
+            let first = format!("function f({word}{type_after}) {body}");
+            let (first_nodes, first_problems) = outline(&first);
+            assert_eq!(found(&first_problems), [problem], "{first}");
+            let last = first_nodes.last();
+            assert_eq!(last, Some(&(4, Incomplete, word.to_owned())));
+            for name in ["g", ""] {
+                let second = format!("function {name}() {body}");
+                let (second_nodes, second_problems) = outline(&second);
+                let (nodes, problems) = outline(&format!("{first}{second}"));
+                assert_eq!(nodes, [first_nodes.clone(), second_nodes].concat());
+                assert_eq!(
+                    reasons(&problems),
+                    [reasons(&first_problems), reasons(&second_problems)].concat(),
+                    "{first}{second}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_reserved_word_given_as_a_functions_name_is_what_it_was_in_its_body() {
+    for word in RESERVED {
+        let body = |name| {
+            let text = format!("function {name}()\n{{\n    return {word}\n}}\n");
+            let (nodes, problems) = outline(&text);
+            // The first node is the function, whose text has its name.
+            let nodes: Vec<_> = nodes.into_iter().skip(1).collect();
+            let mut problems = found(&problems);
+            problems.retain(|&(code, _)| code == Syntax);
+            (nodes, problems)
+        };
+        assert_eq!(body(word), body("f"), "{word}");
     }
 }
 
@@ -1077,12 +1191,9 @@ fn unread_text_ends_where_a_statement_does() {
         );
     }
     assert_body(
-        "{ return 42 }",
-        &[(3, Return, "return 42"), (4, Unread, "42")],
-        &[(
-            at(2, 10),
-            "`fam` doesn't read anything but a string after `return` yet.",
-        )],
+        "{ return -1 }",
+        &[(3, Return, "return -1"), (4, Unread, "-1")],
+        &[(at(2, 10), "`fam` doesn't read this expression yet.")],
     );
 }
 
@@ -1160,15 +1271,12 @@ fn text_that_isnt_read_goes_on_over_a_line_that_starts_with_an_else() {
     let unread = "`fam` doesn't read statements other than `return` yet.";
     for (lines, statements, problems) in [
         (
-            "return a\n    else {}",
+            "return -a\n    else {}",
             &[
-                (3, Return, "return a\n    else {}"),
-                (4, Unread, "a\n    else {}"),
+                (3, Return, "return -a\n    else {}"),
+                (4, Unread, "-a\n    else {}"),
             ][..],
-            &[(
-                at(3, 12),
-                "`fam` doesn't read anything but a string after `return` yet.",
-            )][..],
+            &[(at(3, 12), "`fam` doesn't read this expression yet.")][..],
         ),
         (
             "; x\n    else {}",
@@ -1287,11 +1395,7 @@ fn a_value_goes_on_over_a_line_that_starts_with_an_operator() {
         }
     }
     assert_goes_on(" // why\n\n        // more\n        .b", at(6, 9), unread);
-    assert_goes_on(
-        " +\n        b",
-        at(3, 16),
-        "Expected the end of the line, found an unknown character.",
-    );
+    assert_goes_on(" +\n        b", at(3, 16), unread);
     for (below, found) in [("(1)", "`(`"), ("\"b\"", "a string")] {
         assert_body(
             &format!("{{\n    return \"a\"\n    {below}\n}}"),
@@ -1409,20 +1513,24 @@ fn an_unclosed_string_in_brackets_ends_its_statement() {
 
 #[test]
 fn what_a_return_holds_goes_on_over_lines() {
-    for value in ["g(\n        a\n    )", "(\n        a\n    )"] {
+    let reason = "`fam` doesn't read this expression yet.";
+    for (value, held, column) in [
+        ("g(\n        a\n    )", &[(5, Name, "g")][..], 13),
+        ("(\n        a\n    )", &[], 12),
+    ] {
         let statement = format!("return {value}");
         assert_body(
             &format!("{{\n    {statement}\n    return \"ok\"\n}}"),
             &[
-                (3, Return, &statement),
-                (4, Unread, value),
-                (3, Return, "return \"ok\""),
-                (4, NodeKind::String, "\"ok\""),
-            ],
-            &[(
-                at(3, 12),
-                "`fam` doesn't read anything but a string after `return` yet.",
-            )],
+                &[(3, Return, statement.as_str()), (4, Unread, value)],
+                held,
+                &[
+                    (3, Return, "return \"ok\""),
+                    (4, NodeKind::String, "\"ok\""),
+                ],
+            ]
+            .concat(),
+            &[(at(3, column), reason)],
         );
     }
 }
@@ -1655,7 +1763,8 @@ fn a_found_token_is_named_by_its_kind() {
         ("'a'", "a single-quoted string"),
         ("/* a */", "a block comment"),
         ("===", "`===`"),
-        ("1", "an unknown character"),
+        ("1", "a number"),
+        ("$", "an unknown character"),
     ] {
         assert_function(
             &format!("function {found}\n"),
@@ -1774,17 +1883,14 @@ fn an_unread_statement_doesnt_hide_a_missing_closing_brace() {
         ],
     );
     assert_body(
-        "{\n    return 42",
-        &[(3, Return, "return 42"), (4, Unread, "42")],
+        "{\n    return -1",
+        &[(3, Return, "return -1"), (4, Unread, "-1")],
         &[
             (
                 at(2, 1),
                 "Expected `}` to close the body, found the end of the file.",
             ),
-            (
-                at(3, 12),
-                "`fam` doesn't read anything but a string after `return` yet.",
-            ),
+            (at(3, 12), "`fam` doesn't read this expression yet."),
         ],
     );
 }
@@ -2530,9 +2636,10 @@ fn declaration_words_inside_a_line_dont_start_a_declaration() {
                 (2, Body, "{\n  return x function g() {}\n}"),
                 (3, Return, "return x function g() {}"),
                 (4, Unread, "x function g() {}"),
+                (5, Name, "x"),
             ],
-            at(2, 10),
-            "`fam` doesn't read anything but a string after `return` yet.",
+            at(2, 12),
+            "Expected the end of the line, found a name.",
         ),
         (
             "private function hello( function g()) {}\n",

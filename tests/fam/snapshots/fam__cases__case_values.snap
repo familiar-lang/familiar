@@ -1,0 +1,209 @@
+---
+source: tests/fam/cases.rs
+expression: golden
+---
+FAM0012  wrong type                            case.fam:20:12
+         This function returns `Int`, and this is `Bool`.
+
+FAM0012  wrong type                            case.fam:25:12
+         This function returns `String`, and this is `Int`.
+
+FAM0012  wrong type                            case.fam:30:12
+         This function returns `String`, and this is `Int`.
+
+FAM0011  unknown name                          case.fam:35:12
+         No parameter or local is named `cuont` here. `let` declares a local.
+
+FAM0011  unknown name                          case.fam:36:12
+         No parameter or local is named `cuont` here. `let` declares a local.
+
+FAM0011  unknown name                          case.fam:46:12
+         No parameter or local is named `same` here. `let` declares a local.
+
+FAM0011  unknown name                          case.fam:49:29
+         `fam` reads no type named `Number` yet. It reads `Bool`, `Int` and `String`.
+
+FAM0005  syntax problem                        case.fam:57:18
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:58:19
+         `fam` doesn't read this expression yet.
+
+FAM0011  unknown name                          case.fam:61:35
+         `fam` reads no type named `Text` yet. It reads `Bool`, `Int` and `String`.
+
+FAM0012  wrong type                            case.fam:63:12
+         This function returns nothing, and this `return` has a value. A function's type goes after `->`.
+
+FAM0011  unknown name                          case.fam:73:12
+         `NotFound` is built in, and `fam` doesn't read it yet.
+
+FAM0011  unknown name                          case.fam:74:12
+         `Conflict` is built in, and `fam` doesn't read it yet.
+
+FAM0011  unknown name                          case.fam:75:12
+         `Unauthenticated` is built in, and `fam` doesn't read it yet.
+
+FAM0011  unknown name                          case.fam:76:12
+         `Forbidden` is built in, and `fam` doesn't read it yet.
+
+FAM0005  syntax problem                        case.fam:81:12
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:82:18
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:87:18
+         Expected the end of the line, found an unknown character.
+
+FAM0005  syntax problem                        case.fam:92:12
+         Expected a value, found a single-quoted string.
+
+FAM0005  syntax problem                        case.fam:99:12
+         Expected a value, found a single-quoted string.
+
+FAM0011  unknown name                          case.fam:100:12
+         No parameter or local is named `missing` here. `let` declares a local.
+
+FAM0011  unknown name                          case.fam:105:12
+         No parameter or local is named `missing` here. `let` declares a local.
+
+FAM0005  syntax problem                        case.fam:106:5
+         `fam` doesn't read statements other than `return` yet.
+
+FAM0005  syntax problem                        case.fam:111:18
+         Expected the end of the line, found a block comment.
+
+FAM0005  syntax problem                        case.fam:118:18
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:119:18
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:120:12
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:125:18
+         `fam` doesn't read this expression yet.
+
+FAM0011  unknown name                          case.fam:126:12
+         No parameter or local is named `missing` here. `let` declares a local.
+
+FAM0005  syntax problem                        case.fam:131:18
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:138:12
+         Expected a value, found a single-quoted string.
+
+FAM0005  syntax problem                        case.fam:145:5
+         Expected a statement, found `;`.
+
+FAM0005  syntax problem                        case.fam:151:5
+         Expected a statement, found a reserved word.
+
+FAM0005  syntax problem                        case.fam:157:18
+         Expected the end of the line, found `===`.
+
+FAM0012  wrong type                            case.fam:163:12
+         This function returns `Int`, and this is `String`.
+
+FAM0005  syntax problem                        case.fam:164:9
+         Expected a statement, found a number.
+
+FAM0005  syntax problem                        case.fam:169:5
+         `fam` doesn't read statements other than `return` yet.
+
+FAM0005  syntax problem                        case.fam:170:9
+         Expected a statement, found a number.
+
+FAM0005  syntax problem                        case.fam:175:16
+         Expected the end of the line, found a name.
+
+FAM0005  syntax problem                        case.fam:180:16
+         Expected the end of the line, found a name.
+
+FAM0005  syntax problem                        case.fam:185:5
+         Expected a statement, found a reserved word.
+
+FAM0005  syntax problem                        case.fam:190:5
+         Expected a statement, found a reserved word.
+
+FAM0005  syntax problem                        case.fam:197:9
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:205:9
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:211:9
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:217:9
+         Expected a statement, found an unknown character.
+
+FAM0005  syntax problem                        case.fam:224:9
+         Expected a statement, found an unknown character.
+
+FAM0005  syntax problem                        case.fam:227:9
+         Expected a statement, found an unknown character.
+
+FAM0005  syntax problem                        case.fam:232:16
+         Expected the end of the line, found a name.
+
+FAM0005  syntax problem                        case.fam:238:5
+         `fam` doesn't read statements other than `return` yet.
+
+FAM0012  wrong type                            case.fam:241:12
+         This function returns `Int`, and this is `Bool`.
+
+FAM0005  syntax problem                        case.fam:246:5
+         `fam` doesn't read statements other than `return` yet.
+
+FAM0005  syntax problem                        case.fam:252:18
+         Expected the end of the line, found a name.
+
+FAM0010  reserved word                         case.fam:256:18
+         `in` is a reserved word, so nothing can have it as its name.
+
+FAM0010  reserved word                         case.fam:265:24
+         `in` is a reserved word, so nothing can have it as its name.
+
+FAM0005  syntax problem                        case.fam:267:14
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:270:20
+         Expected `:` and the parameter's type, found `)`.
+
+FAM0010  reserved word                         case.fam:275:20
+         `true` is a reserved word, so nothing can have it as its name.
+
+FAM0010  reserved word                         case.fam:275:31
+         `false` is a reserved word, so nothing can have it as its name.
+
+FAM0010  reserved word                         case.fam:275:43
+         `match` is a reserved word, so nothing can have it as its name.
+
+FAM0010  reserved word                         case.fam:275:55
+         `try` is a reserved word, so nothing can have it as its name.
+
+FAM0010  reserved word                         case.fam:275:65
+         `none` is a reserved word, so nothing can have it as its name.
+
+FAM0012  wrong type                            case.fam:286:12
+         This function returns `Int`, and this is `Bool`.
+
+FAM0005  syntax problem                        case.fam:287:12
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:288:12
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:289:12
+         `fam` doesn't read this expression yet.
+
+FAM0010  reserved word                         case.fam:292:10
+         `true` is a reserved word, so nothing can have it as its name.
+
+FAM0012  wrong type                            case.fam:294:12
+         This function returns `Int`, and this is `Bool`.
+
+68 problems

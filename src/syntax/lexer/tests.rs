@@ -1,6 +1,7 @@
 use super::TokenKind::{
-    Arrow, BlockComment, ByteOrderMark, CloseBrace, CloseParen, Comment, Name, Newline, OpenBrace,
-    OpenParen, Reserved, Semicolon, SingleQuoted, Space, TripleEquals, UnclosedString, Unknown,
+    Arrow, BlockComment, ByteOrderMark, CloseBrace, CloseParen, Comment, Int, Name, Newline,
+    OpenBrace, OpenParen, Reserved, Semicolon, SingleQuoted, Space, TripleEquals, UnclosedString,
+    Unknown,
 };
 use super::{Lexer, RESERVED_WORDS, Token, TokenKind, lex};
 use crate::syntax::tests::{INPUTS, RESERVED};
@@ -195,6 +196,14 @@ fn a_name_with_a_wrong_character_is_one_token() {
     for name in ["_", "_1", "aé1", "é", "user_id", "a1", "a\u{663}"] {
         assert_lexes(name, &[(Name, name)]);
     }
+}
+
+#[test]
+fn a_number_is_its_digits() {
+    assert_lexes("42", &[(Int, "42")]);
+    assert_lexes("1a", &[(Int, "1"), (Name, "a")]);
+    assert_lexes("1.5", &[(Int, "1"), (Unknown, "."), (Int, "5")]);
+    assert_lexes("1²", &[(Int, "1"), (Unknown, "²")]);
 }
 
 #[test]

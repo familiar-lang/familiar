@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use super::lexer::{Token, TokenKind};
 use super::{
     DECLARATION_KEYWORDS, NodeId, NodeKind, Start, Tree, declaration_start, is_code, join,
@@ -11,7 +13,7 @@ const HEADER_WORDS: [&str; 4] = ["uses", "fails", "requires", "ensures"];
 
 /// The tokens after which a statement that `fam` doesn't read goes on over the end of its line.
 /// The lexer gives each character of `==` or `&&` as a token of its own, so such an operator counts by its last one.
-/// The list is wider than the language's operators, since unread text can't tell a `?` that ends a type from a ternary's. A statement that `fam` reads doesn't use it.
+/// The list is wider than the language's operators, since unread text can't tell a `?` that ends a type from a ternary's.
 const GOES_ON_AFTER: [&str; 14] = [
     ",", "+", "-", "*", "/", "%", "=", "<", ">", "&", "|", "!", "?", ":",
 ];
@@ -29,6 +31,7 @@ pub(super) fn parse_file(
         problems: Vec::new(),
         next_token_index: 0,
         place: Place::TopLevel,
+        reserved_names: BTreeSet::new(),
     };
     parser.file();
     (parser.tree, parser.problems)
@@ -43,6 +46,8 @@ struct Parser<'a> {
     /// At the end of the file, the number of tokens.
     next_token_index: usize,
     place: Place,
+    /// The reserved words that the function being read gave its parameters as names.
+    reserved_names: BTreeSet<String>,
 }
 
 /// Says what a declaration line does where the parser is.
@@ -202,11 +207,14 @@ impl Parser<'_> {
     /// Reads from the function's name up to the `{` of its body.
     fn signature(&mut self, function: NodeId) -> Result<(), Unexpected> {
         self.take(TokenKind::Space);
-        self.name(
+        let name = self.name(
             "the function's name",
             |token| token.kind != TokenKind::Space,
             TokenKind::OpenParen,
-        )?;
+        );
+        // The function's own name isn't a value, and the names before it are another function's.
+        self.reserved_names.clear();
+        name?;
         self.parameters(function)?;
         self.take(TokenKind::Space);
         if self.peek() == Some(TokenKind::Arrow) {
@@ -242,7 +250,8 @@ impl Parser<'_> {
             .next_token()
             .filter(|token| token.kind == TokenKind::Reserved)
             .map(|token| token.text.clone());
-        if reserved.is_some() {
+        if let Some(word) = &reserved {
+            self.reserved_names.insert(word.clone());
             self.advance();
         } else {
             self.require(TokenKind::Name, what)?;
@@ -395,30 +404,70 @@ impl Parser<'_> {
         let node = self.tree.add(body, NodeKind::Return, self.next_token_index);
         self.advance();
         self.take(TokenKind::Space);
-        let value = self.peek();
-        match value {
-            Some(TokenKind::String) => {
-                self.leaf(node, NodeKind::String);
-                self.rest_of_value(node);
-            }
-            Some(TokenKind::UnclosedString) => {
+        let unclosed = self.peek() == Some(TokenKind::UnclosedString);
+        if !self.next_token().is_none_or(statement_end()) {
+            self.last_expression(node);
+        }
+        self.end(node);
+        unclosed
+    }
+
+    /// Reads the expression a statement ends with, to the end of the statement.
+    fn last_expression(&mut self, parent: NodeId) {
+        if self.expression(parent) {
+            self.rest_of_value(parent);
+        }
+    }
+
+    /// Reads one expression into a node, `parent`'s last child, and reports what is wrong with it.
+    /// Returns whether text after it may go on from it. When none may, the text up to the end of the statement is taken.
+    fn expression(&mut self, parent: NodeId) -> bool {
+        if self.is_reserved_name() {
+            self.leaf(parent, NodeKind::Incomplete);
+            return true;
+        }
+        let first = self.next_token();
+        // `None` for a form that isn't read.
+        let value = match first.map(|token| (token.kind, token.text.as_str())) {
+            Some((TokenKind::String, _)) => Some(NodeKind::String),
+            Some((TokenKind::Int, _)) => Some(NodeKind::Int),
+            Some((TokenKind::Reserved, "true" | "false")) => Some(NodeKind::Bool),
+            Some((TokenKind::Name, _)) => (!self.dot_follows()).then_some(NodeKind::Name),
+            Some((TokenKind::UnclosedString, _)) => {
                 let line_end = Some(TokenKind::Newline);
                 self.expected_at(
                     self.next_token_index,
                     "the string's closing quote",
                     line_end,
                 );
-                self.leaf(node, NodeKind::Incomplete);
+                self.leaf(parent, NodeKind::Incomplete);
+                return false;
             }
-            _ => self.unread_statement(node, "anything but a string after `return`"),
-        }
-        self.end(node);
-        value == Some(TokenKind::UnclosedString)
+            Some((TokenKind::OpenParen, _) | (TokenKind::Reserved, "match" | "try" | "none")) => {
+                None
+            }
+            _ if first.is_some_and(is_operator) => None,
+            _ => {
+                self.expected("a value");
+                self.skip(parent, statement_end());
+                return false;
+            }
+        };
+        let Some(kind) = value else {
+            self.unread_statement(parent, "this expression");
+            return false;
+        };
+        self.leaf(parent, kind);
+        true
     }
 
     /// The value is `parent`'s last child. Text that goes on from it, on its line or below, is one problem, and goes into one `Unread` node with the value.
     fn rest_of_value(&mut self, parent: NodeId) {
-        if self.require_end(statement_end()).is_ok() {
+        self.take(TokenKind::Space);
+        let goes_on = |token: &Token| token.kind == TokenKind::OpenParen || is_operator(token);
+        if self.next_token().is_some_and(goes_on) {
+            self.report_unread(self.next_token_index, "this expression");
+        } else if self.require_end(statement_end()).is_ok() {
             if !self.take_to_code(goes_on_from_value) {
                 return;
             }
@@ -435,7 +484,6 @@ impl Parser<'_> {
         self.end(node);
     }
 
-    /// Text that ends at once gives nothing.
     fn unread_statement(&mut self, parent: NodeId, form: &str) {
         self.unread(self.next_token_index, parent, form, statement_end());
     }
@@ -516,6 +564,18 @@ impl Parser<'_> {
         self.next_token()
             .filter(|token| matches!(token.kind, TokenKind::Name | TokenKind::Reserved))
             .map(|token| token.text.as_str())
+    }
+
+    /// Whether the next token is a reserved word that the function gave a parameter as its name. Each reader of a value asks it first.
+    fn is_reserved_name(&self) -> bool {
+        self.next_token()
+            .is_some_and(|token| self.reserved_names.contains(&token.text))
+    }
+
+    /// Whether a `.` is right after the next token.
+    fn dot_follows(&self) -> bool {
+        let mut ahead = self.tree.tokens.iter().skip(self.next_token_index);
+        ahead.nth(1).is_some_and(|token| token.text == ".")
     }
 
     /// Takes the spaces, line breaks and comments before the next code, on this line or below it, when that code is `wanted`. Returns whether it is.
@@ -641,6 +701,13 @@ fn starts_header_line(token: &Token) -> bool {
     HEADER_WORDS.contains(&token.text.as_str())
 }
 
+/// Whether `token` is an operator or the first character of one. A `.` and a `[` count as operators.
+/// The kind alone doesn't say, since a character that is no token of the language, such as `#`, has the same one.
+fn is_operator(token: &Token) -> bool {
+    let text = token.text.as_str();
+    token.kind == TokenKind::Unknown && (matches!(text, "." | "[") || GOES_ON_AFTER.contains(&text))
+}
+
 /// Whether a line that starts with `token` goes on from the value above it.
 /// The lexer has no kind of its own for most operators, for a `.` or for a character that is no token of the language, such as `#`.
 fn goes_on_from_value(token: &Token) -> bool {
@@ -760,6 +827,7 @@ fn kind_name(kind: TokenKind) -> &'static str {
         TokenKind::Comment => "a comment",
         TokenKind::Name => "a name",
         TokenKind::Reserved => "a reserved word",
+        TokenKind::Int => "a number",
         TokenKind::String => "a string",
         TokenKind::UnclosedString => "an unclosed string",
         TokenKind::OpenParen => "`(`",

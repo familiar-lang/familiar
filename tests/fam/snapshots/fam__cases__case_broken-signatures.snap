@@ -32,22 +32,31 @@ FAM0005  syntax problem                        case.fam:44:1
 FAM0005  syntax problem                        case.fam:49:22
          `fam` doesn't read this return type yet.
 
-FAM0005  syntax problem                        case.fam:55:16
+FAM0005  syntax problem                        case.fam:55:12
+         Expected `(`, found a name.
+
+FAM0005  syntax problem                        case.fam:60:16
          Expected `:` and the parameter's type, found a name.
 
-FAM0005  syntax problem                        case.fam:60:17
+FAM0005  syntax problem                        case.fam:65:17
+         Expected `:` and the parameter's type, found `)`.
+
+FAM0005  syntax problem                        case.fam:70:19
+         Expected `->` and a type, or `{`, found `,`.
+
+FAM0005  syntax problem                        case.fam:75:17
          Expected `:` and the parameter's type, found `,`.
 
-FAM0005  syntax problem                        case.fam:66:1
+FAM0005  syntax problem                        case.fam:81:1
          Expected `,` or `)`, found `{`.
 
-FAM0005  syntax problem                        case.fam:70:23
+FAM0005  syntax problem                        case.fam:85:23
          Expected `->` and a type, or `{`, found `:`.
 
-FAM0005  syntax problem                        case.fam:77:1
+FAM0005  syntax problem                        case.fam:92:1
          Expected `}` to close the body, found a declaration line.
 
-FAM0005  syntax problem                        case.fam:78:14
+FAM0005  syntax problem                        case.fam:93:14
          Expected `->` and a type, or `{`, found a name.
 
-16 problems
+19 problems

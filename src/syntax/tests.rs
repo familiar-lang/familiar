@@ -43,7 +43,7 @@ pub(super) const RESERVED: [&str; 16] = [
 ];
 
 /// A text that holds every kind of token, and `é`.
-const SAMPLE: &str = "\u{feff}// Says hello.\r\nfunction hello(a: Int, b: Int) -> String\n{\n\treturn \"Hello, é\";\n}\n/* a\n*/ x === 'c' $ _1\n\"open";
+const SAMPLE: &str = "\u{feff}// Says hello.\r\nfunction hello(a: Int, b: Int) -> String\n{\n\treturn \"Hello, é\";\n}\n/* a\n*/ x === 'c' $ 1 _1\n\"open";
 
 #[test]
 fn the_sample_holds_every_kind_of_token() {

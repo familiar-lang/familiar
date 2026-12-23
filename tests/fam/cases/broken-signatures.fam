@@ -52,9 +52,24 @@ function t() -> Gift // FAM0005
     return "a"
 }
 
+function p a: Int -> Int // FAM0005
+{
+    return a
+}
+
 function o(var count: Int) -> Int // FAM0005
 {
-    return "a"
+    return other
+}
+
+function e(count) -> Int // FAM0005
+{
+    return other
+}
+
+function q(a: Int), b: Int) -> Int // FAM0005
+{
+    return b
 }
 
 function u(count, other: Text) -> Int // FAM0005

@@ -35,6 +35,11 @@ function noType()
     return "a" // FAM0012
 }
 
+function noTypeAndNoName()
+{
+    return missing // FAM0011 FAM0012
+}
+
 function onlyAComment() -> String
 {
     // Nothing yet.
