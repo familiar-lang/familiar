@@ -1,4 +1,4 @@
-# What CI's `mutants` job leaves out. "Mutants" in dev/testing.md says when a line may go here.
+# What CI's `mutants` job leaves out. "Missed mutants" in dev/testing.md says when a line may go here.
 
 # Only the fuzz build compiles it, so no test can catch a mutant in it.
 exclude_globs = ["src/fuzz.rs"]
