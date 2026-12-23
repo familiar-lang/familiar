@@ -199,7 +199,7 @@ fn a_name_with_a_wrong_character_is_one_token() {
 
 #[test]
 fn a_reserved_word_is_a_token_of_its_own_kind_and_only_whole() {
-    assert_eq!(RESERVED_WORDS, RESERVED);
+    assert_eq!(RESERVED_WORDS.as_slice(), RESERVED);
     for word in RESERVED {
         assert_lexes(word, &[(Reserved, word)]);
     }
