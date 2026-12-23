@@ -903,6 +903,14 @@ fn text_that_isnt_read_goes_on_over_a_line_that_starts_with_an_else() {
             ],
         ),
         (
+            "elif a {}\n    true",
+            &[(3, Unread, "elif a {}"), (3, Skipped, "true")],
+            &[
+                (at(3, 5), unread),
+                (at(4, 5), "Expected a statement, found a reserved word."),
+            ],
+        ),
+        (
             "elif a {}\n    elsewhere()",
             &[(3, Unread, "elif a {}"), (3, Unread, "elsewhere()")],
             &[(at(3, 5), unread), (at(4, 5), unread)],
@@ -1068,6 +1076,21 @@ fn a_reserved_word_is_a_name_only_with_what_follows_one() {
             &[(at(1, column), &format!("Expected `(`, found {found}."))],
         );
     }
+}
+
+#[test]
+fn the_first_line_after_a_reserved_word_is_read() {
+    let (nodes, problems) = outline("function match() -> String\n{}\n");
+    assert_eq!(found(&problems), [(Code::ReservedWord, at(1, 10))]);
+    assert_eq!(
+        nodes,
+        [
+            (1, Function, "function match() -> String\n{}".to_owned()),
+            (2, Parameters, "()".to_owned()),
+            (2, ReturnType, "-> String".to_owned()),
+            (2, Body, "{}".to_owned()),
+        ]
+    );
 }
 
 #[test]
@@ -1618,6 +1641,25 @@ fn a_skip_after_the_closing_brace_ends_with_its_line() {
             (at(3, 3), "Expected the end of the line, found `{`."),
             (at(4, 10), "Expected the function's name, found `(`."),
         ],
+    );
+}
+
+#[test]
+fn an_else_under_the_text_after_the_closing_brace_is_at_the_top_level() {
+    let (nodes, problems) = outline("function f()\n{\n} x\nelse {\n}\n");
+    assert_eq!(
+        found(&problems),
+        [(Syntax, at(3, 3)), (NotADeclaration, at(4, 1))]
+    );
+    assert_eq!(
+        nodes,
+        [
+            (1, Function, "function f()\n{\n} x".to_owned()),
+            (2, Parameters, "()".to_owned()),
+            (2, Body, "{\n}".to_owned()),
+            (2, Skipped, "x".to_owned()),
+            (1, Skipped, "else {\n}".to_owned()),
+        ]
     );
 }
 

@@ -191,7 +191,11 @@ impl Parser<'_> {
         if self.peek() == Some(TokenKind::OpenBrace) {
             self.body(node);
             if self.require_end(ends_line).is_err() {
-                self.skip(node, ends_line);
+                // Not `skip`, whose text goes on over an `else`: no `if` is open here.
+                let start = self.next_token_index;
+                self.take_until(ends_line);
+                let skipped = self.tree.add(node, NodeKind::Skipped, start);
+                self.end(skipped);
             }
         }
         // `file` still has to read a declaration line that ended the function, and the comments above it.
