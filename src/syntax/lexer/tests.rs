@@ -2,7 +2,7 @@ use super::TokenKind::{
     Arrow, BlockComment, ByteOrderMark, CloseBrace, CloseParen, Comment, Name, Newline, OpenBrace,
     OpenParen, Reserved, Semicolon, SingleQuoted, Space, TripleEquals, UnclosedString, Unknown,
 };
-use super::{Lexer, Token, TokenKind, lex};
+use super::{Lexer, RESERVED_WORDS, Token, TokenKind, lex};
 use crate::syntax::tests::{INPUTS, RESERVED};
 
 /// The tokens of `text`, and how many bytes the searches for `*/` read.
@@ -199,6 +199,7 @@ fn a_name_with_a_wrong_character_is_one_token() {
 
 #[test]
 fn a_reserved_word_is_a_token_of_its_own_kind_and_only_whole() {
+    assert_eq!(RESERVED_WORDS, RESERVED);
     for word in RESERVED {
         assert_lexes(word, &[(Reserved, word)]);
     }

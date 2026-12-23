@@ -921,6 +921,20 @@ fn text_that_isnt_read_goes_on_over_a_line_that_starts_with_an_else() {
 }
 
 #[test]
+fn a_return_type_that_isnt_read_goes_on_over_an_else() {
+    assert_function(
+        "function f() -> A?\nelse x\n{}\n",
+        &[
+            (2, Parameters, "()"),
+            (2, ReturnType, "-> A?\nelse x"),
+            (3, Unread, "?\nelse x"),
+            (2, Body, "{}"),
+        ],
+        &[(at(1, 18), "`fam` doesn't read this return type yet.")],
+    );
+}
+
+#[test]
 fn other_ends_of_a_line_end_the_statement() {
     for statement in [
         "let x = a;",

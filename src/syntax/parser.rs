@@ -233,19 +233,21 @@ impl Parser<'_> {
     /// A reserved word is taken too, and is a problem when `followed_by` comes next. When something else does, the caller finds that and reports it.
     fn name(&mut self, what: &str, followed_by: TokenKind) -> Result<(), Unexpected> {
         let index = self.next_token_index;
-        let reserved = self.take(TokenKind::Reserved);
-        if !reserved {
+        let reserved = self
+            .next_token()
+            .filter(|token| token.kind == TokenKind::Reserved)
+            .map(|token| token.text.clone());
+        if reserved.is_some() {
+            self.advance();
+        } else {
             self.require(TokenKind::Name, what)?;
         }
         self.take(TokenKind::Space);
-        if reserved
+        if let Some(word) = reserved
             && self.peek() == Some(followed_by)
-            && let Some(word) = self.tree.tokens.get(index)
         {
-            let reason = format!(
-                "`{}` is a reserved word, so nothing can have it as its name.",
-                word.text
-            );
+            let reason =
+                format!("`{word}` is a reserved word, so nothing can have it as its name.");
             self.report(index, Code::ReservedWord, reason);
         }
         Ok(())
