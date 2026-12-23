@@ -89,40 +89,46 @@ FAM0012  wrong type                            case.fam:150:12
 FAM0005  syntax problem                        case.fam:154:5
          `fam` doesn't read parameters yet.
 
-FAM0005  syntax problem                        case.fam:162:1
-         `fam` doesn't read header lines yet.
+FAM0005  syntax problem                        case.fam:161:18
+         `fam` doesn't read parameters yet.
 
-FAM0012  wrong type                            case.fam:164:12
+FAM0012  wrong type                            case.fam:163:12
          This function returns nothing, and this `return` has a value. A function's type goes after `->`.
 
-FAM0005  syntax problem                        case.fam:168:1
+FAM0005  syntax problem                        case.fam:167:1
          `fam` doesn't read header lines yet.
 
-FAM0012  wrong type                            case.fam:170:12
+FAM0012  wrong type                            case.fam:169:12
+         This function returns nothing, and this `return` has a value. A function's type goes after `->`.
+
+FAM0005  syntax problem                        case.fam:173:1
+         `fam` doesn't read header lines yet.
+
+FAM0012  wrong type                            case.fam:175:12
          This function returns `Int`, and this is `String`.
 
-FAM0010  reserved word                         case.fam:173:10
+FAM0010  reserved word                         case.fam:178:10
          `match` is a reserved word, so nothing can have it as its name.
 
-FAM0013  missing return                        case.fam:175:1
+FAM0013  missing return                        case.fam:180:1
          This function returns `Int`, and its body can end here without a `return`.
 
-FAM0012  wrong type                            case.fam:179:12
+FAM0012  wrong type                            case.fam:184:12
          This function returns nothing, and this `return` has a value. A function's type goes after `->`.
 
-FAM0005  syntax problem                        case.fam:180:3
+FAM0005  syntax problem                        case.fam:185:3
          Expected the end of the line, found a reserved word.
 
-FAM0013  missing return                        case.fam:184:1
+FAM0013  missing return                        case.fam:189:1
          This function returns `Int`, and its body can end here without a `return`.
 
-FAM0005  syntax problem                        case.fam:184:3
+FAM0005  syntax problem                        case.fam:189:3
          Expected the end of the line, found a reserved word.
 
-FAM0005  syntax problem                        case.fam:187:1
+FAM0005  syntax problem                        case.fam:192:1
          Expected `{`, found a name.
 
-FAM0013  missing return                        case.fam:188:2
+FAM0013  missing return                        case.fam:193:2
          This function returns `Int`, and its body can end here without a `return`.
 
-41 problems
+43 problems

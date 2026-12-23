@@ -1017,6 +1017,11 @@ fn a_value_goes_on_over_a_line_that_starts_with_an_operator() {
         }
     }
     assert_goes_on(" // why\n\n        // more\n        .b", at(6, 9), unread);
+    assert_goes_on(
+        " +\n        b",
+        at(3, 16),
+        "Expected the end of the line, found an unknown character.",
+    );
     for (below, found) in [("(1)", "`(`"), ("\"b\"", "a string")] {
         assert_body(
             &format!("{{\n    return \"a\"\n    {below}\n}}"),
