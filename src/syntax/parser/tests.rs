@@ -683,6 +683,15 @@ fn a_function_typed_parameter_is_unread_whole() {
         &[(at(1, 12), reason)],
     );
     assert_function(
+        "function f(a: ((A | B)?) -> Int)\n{\n}\n",
+        &[
+            (2, Parameters, "(a: ((A | B)?) -> Int)"),
+            (3, Unread, "a: ((A | B)?) -> Int"),
+            (2, Body, "{\n}"),
+        ],
+        &[(at(1, 12), reason)],
+    );
+    assert_function(
         "function f(a: () -> Int, b: Int -> String\n{\n}\n",
         &[
             (2, Parameters, "(a: () -> Int, b: Int"),

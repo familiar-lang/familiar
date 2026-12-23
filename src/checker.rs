@@ -146,7 +146,7 @@ fn read_type(parse: &Parse, return_type: NodeId) -> (Returns, Option<Problem>) {
     (Returns::Hidden, Some(problem.naming(&name.text)))
 }
 
-/// For a function whose `->` wasn't read. After a `( )` that breaks off, the text before the body was skipped.
+/// For a function whose `->` wasn't read. When it has a body after a `( )` that breaks off, the text before the body was skipped.
 fn may_hide_an_arrow(tree: &Tree, function: NodeId) -> bool {
     let children = tree.children(function).iter();
     let mut first_lines = children.take_while(|&&id| tree.kind(id) != NodeKind::Body);

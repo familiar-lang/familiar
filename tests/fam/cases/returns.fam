@@ -20,6 +20,11 @@ function otherType() -> Int
     return "a" // FAM0012
 }
 
+function boolType() -> Bool
+{
+    return "a" // FAM0012
+}
+
 function noValue() -> Int
 {
     return // FAM0012
@@ -176,8 +181,7 @@ uses     Clock // FAM0005
 }
 
 function match() -> Int // FAM0010
-{
-} // FAM0013
+{} // FAM0013
 
 function elseBelow()
 {
