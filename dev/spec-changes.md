@@ -12,7 +12,7 @@ The writer searches the tracked files and the open issues for the words of the r
 
 It has no guess check. Reviewers get the diff, the examples and the spec, and never the issue, which can hold the answers.
 
-1. Is it clear? The main session writes a list of short examples from the change, each a source, a command or a request, with what each should give. It shows its answers to neither reader. The fresh reviewer and the cross-provider reviewer, both cold, each write down what the new words say about every example. They give no verdict.
+1. Is it clear? The main session writes a list of short examples from the change, each a source, a command or a request, with what each should give. It shows its answers to neither reader. The fresh reviewer and the cross-provider reviewer, both cold, each write down what the new words say about every example. That and the open cases below are their whole job here, and not what "Every review" looks for. They rate nothing and give no verdict.
     - Where an answer differs from the other reader's or from the main session's, the words change. When a reader misread words that are clear, the main session may rule so instead, quoting them. When its own answer was the mistake, it corrects the answer, with the reason in the ledger.
     - Both readers also name any case a real user reaches that the words leave open, and search `dev/design.md` for lines that disagree. For an open case, when an issue of this stage depends on the answer, the maintainer is asked, and the answer goes in the same PR, with an example of its own for the last read. When none does, it becomes a line in the workbench's `plan/sequence/stages.md`.
     - A change that no example can show, such as a moved line, gets no examples.

@@ -1,6 +1,6 @@
 # Workflow
 
-How an issue becomes merged code. Planning and closing a stage is in `dev/planning.md`, and a PR that changes the spec in `dev/spec-changes.md`. Paths under `plan/` and `stages/` are in the workbench, `../.workbench/familiar/`. Its `machine.md` says which model fills each role and which commands make each step's prompt. Issues, PRs and the code live here.
+How an issue becomes merged code. Planning and closing a stage is in `dev/planning.md`, and a PR that changes the spec in `dev/spec-changes.md`. Paths under `stages/` are in the workbench, `../.workbench/familiar/`. Its `machine.md` says which model fills each role and which commands make each step's prompt. Issues, PRs and the code live here.
 
 ## Roles
 
@@ -13,7 +13,7 @@ Docs name roles, not models, since models change fast. Every review names the re
 - Collector: a fast model for search, fetch and lists. It cites sources and says NOT FOUND rather than guess.
 - The main session routes, runs the gate, makes the simplify changes, adjudicates and records, in a context apart from the writer's.
 
-Each read, guess check and simplify angle gets a new agent that has seen none of the writing. A check of a fix goes back to the agent that raised the finding, and the lead reviewer's rulings and checks after a last read to the one that gave it.
+Each cold read, guess check and simplify angle gets a new agent that has seen none of the writing. A check of a fix, and a read of changed work against earlier findings, go to an agent that gave an earlier read. The lead reviewer's rulings and checks after a last read go to the one that gave it.
 
 ## Issues and the queue
 
@@ -40,10 +40,10 @@ One branch and one PR per issue, named `<issue>-<slug>`, as in `12-check-reads-a
 
 - A PR that changes only a check that the gate or CI runs, and the docs that describe it, gets one early round, read by both the fresh and the cross-provider reviewer, and no last read.
 - A PR that only updates dependency versions gets no review.
-- A PR that changes the spec, and besides it only `GLOSSARY.md` and the docs that follow from the spec, takes the steps of `dev/spec-changes.md`.
+- A PR that changes the spec, and besides it only `GLOSSARY.md` and the docs that follow from the spec, takes the steps of `dev/spec-changes.md`. A page in `dev/` on how we work isn't one of those docs.
 - Every other PR gets both steps. So does one of the first two kinds when it also changes product code, test code, the spec, this page, `dev/planning.md` or `dev/spec-changes.md`. When a PR changes the spec, the lead reviewer also does the security read of `dev/security-read.md`.
 
-When the last early round or the last read finds something, or the lead reviewer upholds a finding: the main session checks a minor fix against its finding. An important or critical fix goes back to the reviewer that raised it, which reads the fix and not the whole work again. The cross-provider reviewer reads only once, so the lead reviewer checks the fix of a finding it raised, or the fresh reviewer when there is no last read. A finding still open after that parks the work for the maintainer.
+When the last early round or the last read finds something, or the lead reviewer upholds a finding: the main session checks a minor fix against its finding. An important or critical fix goes back to the reviewer that raised it, which reads the fix and not the whole work again. The cross-provider reviewer reads only once, so the lead reviewer checks the fix of a finding the cross-provider reviewer raised, or the fresh reviewer does when there is no last read. A finding still open after that parks the work for the maintainer.
 
 A skill's own reviews don't run on top of these.
 
@@ -80,7 +80,7 @@ When a ruling changes what an issue asks for, or a name it uses, the main sessio
 
 After the last read, the main session checks the fix for a minor finding, and every other change also goes to the lead reviewer, such as an important fix, a fix for red CI or a rebase with conflicts. The lead reviewer ends each ruling and each check with a verdict, so its approval covers what lands. A new last read never replaces one that asked for changes. A finding still open after the lead reviewer's check parks the work for the maintainer.
 
-The PR's reviews table shows each reviewer's last verdict and the range it covers, with no lead row when there was no last read. A change that no reviewer read, such as a fix for a minor finding, is named under "Not verified".
+The PR's reviews table shows each reviewer's last verdict and the range it covers, with no lead row when there was no last read. A second early round's two fresh reviewers get a row each. A change that no reviewer read, such as a fix for a minor finding, is named under "Not verified".
 
 ## The ledger
 
@@ -90,7 +90,7 @@ The PR's reviews table shows each reviewer's last verdict and the range it cover
 - Ruling: problem codes are four digits. Reason: the design fixes FAM0031. If wrong: a rename across goldens, hours.
 - Correction: the maintainer asked for <what>. Changed: <what>.
 - For the close: <a mistake that a review found, or that came twice>.
-Next: #14, its guess check.
+Next: #14, the second early round.
 ```
 
 A question put to the maintainer goes in with its answer, word for word. So does a model that isn't its role's usual one, with the reason.
@@ -111,7 +111,7 @@ A question put to the maintainer goes in with its answer, word for word. So does
 A session that runs without the maintainer watching:
 
 - pins its model
-- proves success from records, such as the ledger and the CI run, never from an exit code alone
+- proves success from records, such as the PR's reviews table and the CI run, never from an exit code alone
 - fails closed and puts back what it changed
 - holds a lock, with a timeout on each step and one on the whole run
 - commits only the paths its task names
