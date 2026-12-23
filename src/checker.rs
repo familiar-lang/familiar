@@ -24,7 +24,7 @@ enum Group<'a> {
     PrivateIn(&'a str),
 }
 
-/// Takes the parses in any order, and gives the problems in the order of the report.
+/// Takes the parses in any order.
 pub(crate) fn check(parses: &[Parse]) -> Vec<Problem> {
     let mut parses: Vec<&Parse> = parses.iter().collect();
     parses.sort_by(|a, b| a.path.cmp(&b.path));
@@ -33,6 +33,7 @@ pub(crate) fn check(parses: &[Parse]) -> Vec<Problem> {
     let mut first_called_by_name = BTreeMap::new();
     let mut problems = Vec::new();
     for (order, function) in parses.into_iter().flat_map(functions).enumerate() {
+        problems.extend(check_style(function.parse, function.name));
         let name = function.name.text.as_str();
         // For each function in these two groups, one folder can call both it and this one.
         let (own, other) = match function.private_in {
@@ -68,6 +69,18 @@ pub(crate) fn check(parses: &[Parse]) -> Vec<Problem> {
         }
     }
     problems
+}
+
+/// For a name that is to be `camelCase`.
+fn check_style(parse: &Parse, name: &Token) -> Option<Problem> {
+    let text = name.text.as_str();
+    if text.starts_with(|c: char| c.is_ascii_lowercase())
+        && text.bytes().all(|byte| byte.is_ascii_alphanumeric())
+    {
+        return None;
+    }
+    let reason = "`{0}` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.";
+    Some(Problem::new(Code::NameStyle, parse.location(name), reason).naming(text))
 }
 
 /// Those whose name can be read, in the order of the text.
