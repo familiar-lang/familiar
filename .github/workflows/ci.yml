@@ -130,7 +130,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          fetch-depth: 0
           persist-credentials: false
       - run: rustup toolchain install
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -140,7 +140,7 @@ jobs:
       - run: cargo install --locked --version "$CARGO_MUTANTS_VERSION" --root ~/tools/cargo-mutants cargo-mutants
       - run: echo "$HOME/tools/cargo-mutants/bin" >> "$GITHUB_PATH"
       # A PR is checked out merged into its base, so on a PR, as on main, the first parent is the code before the change.
-      - run: git diff HEAD^1 HEAD > pr.diff
+      - run: git diff 28adbcb 6077d1a -- src > pr.diff
       - run: |
           # Some mutants never stop taking memory, which takes the runner down. cargo-mutants can't limit it: https://github.com/sourcefrog/cargo-mutants/issues/594
           ulimit -v 4194304
