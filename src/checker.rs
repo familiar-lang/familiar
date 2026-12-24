@@ -359,6 +359,19 @@ impl<'a> Body<'a> {
         }
     }
 
+    /// Whether the value is known to be one, also when its type isn't known. A call may give nothing.
+    fn has_value(&self, value: NodeId) -> bool {
+        let tree = &self.parse.tree;
+        match tree.kind(value) {
+            NodeKind::String | NodeKind::Int | NodeKind::Bool | NodeKind::Name => true,
+            NodeKind::Call => tree.name(value).is_some_and(|name| {
+                matches!(self.called(name), Called::Function(function, _)
+                    if function.parse.tree.child(function.id, NodeKind::ReturnType).is_some())
+            }),
+            _ => false,
+        }
+    }
+
     /// What a call to `name` means.
     fn called(&self, name: &Token) -> Called<'a> {
         let text = name.text.as_str();
@@ -440,10 +453,7 @@ impl<'a> Body<'a> {
                 wanted.name(),
                 found.name()
             ),
-            // A name has a value, also when its type isn't known.
-            (Returns::Nothing, Some(value), _)
-                if found.is_some() || tree.kind(value) == NodeKind::Name =>
-            {
+            (Returns::Nothing, Some(value), _) if self.has_value(value) => {
                 "This function returns nothing, and this `return` has a value. A function's type goes after `->`."
                     .to_owned()
             }

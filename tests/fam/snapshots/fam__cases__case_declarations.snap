@@ -14,4 +14,7 @@ FAM0005  syntax problem                        case.fam:7:1
 FAM0011  unknown name                          case.fam:31:12
          `max` is built in, and `fam` doesn't read it yet.
 
-4 problems
+FAM0012  wrong type                            case.fam:37:12
+         This function returns nothing, and this `return` has a value. A function's type goes after `->`.
+
+5 problems

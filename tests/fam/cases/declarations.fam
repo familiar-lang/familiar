@@ -31,8 +31,8 @@ function most() -> Int
     return max(1, 2) // FAM0011
 }
 
-// What `title` gives isn't known, so nothing is said about its value.
+// A call to a function with a return type gives a value, also when the type isn't known.
 function noArrow()
 {
-    return title()
+    return title() // FAM0012
 }

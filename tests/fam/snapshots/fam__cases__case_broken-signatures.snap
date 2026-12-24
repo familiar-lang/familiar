@@ -65,10 +65,10 @@ FAM0005  syntax problem                        case.fam:101:1
 FAM0005  syntax problem                        case.fam:108:1
          Expected `,` or `)`, found a declaration line.
 
-FAM0005  syntax problem                        case.fam:119:1
+FAM0005  syntax problem                        case.fam:125:1
          Expected `}` to close the body, found a declaration line.
 
-FAM0005  syntax problem                        case.fam:120:14
+FAM0005  syntax problem                        case.fam:126:14
          Expected `->` and a type, or `{`, found a name.
 
 23 problems
