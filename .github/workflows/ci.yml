@@ -122,6 +122,10 @@ jobs:
 
   mutants:
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -141,7 +145,8 @@ jobs:
           # Some mutants never stop taking memory, which takes the runner down. cargo-mutants can't limit it: https://github.com/sourcefrog/cargo-mutants/issues/594
           ulimit -v 4194304
           # 3 means that one timed out, which counts as caught. It is 3 even when another was missed.
-          cargo mutants --in-place --cargo-arg=--locked --in-diff pr.diff || [ $? -eq 3 ]
+          # Mutants that time out often stand next to each other, and the default sharding would give them all to one job.
+          cargo mutants --in-place --cargo-arg=--locked --in-diff pr.diff --shard ${{ matrix.shard }}/${{ strategy.job-total }} --sharding round-robin || [ $? -eq 3 ]
           [ ! -s mutants.out/missed.txt ]
 
   fuzz:

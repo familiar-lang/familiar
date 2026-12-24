@@ -29,6 +29,7 @@ Background for changing or debugging one of these. What every change must do is 
 
 A mutant is the code with one small change, such as `<` to `<=`, a `match` arm deleted or a function's body replaced with a fixed value. CI's `mutants` job makes them with cargo-mutants.
 
+- CI splits the job into parts that run side by side and take the mutants in turn. A part with no mutant to run passes.
 - A mutant whose tests run past the time limit is listed as a timeout, and counts as caught. Nearly always it never ends. One that is only slow counts too.
 - cargo-mutants changes nothing in a method named `new`.
 - A PR that changes only tests, or only a function's signature, runs no mutants.
