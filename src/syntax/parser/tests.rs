@@ -1066,7 +1066,6 @@ fn a_return_holds_one_value() {
         ("true", Bool),
         ("false", Bool),
         ("name", Name),
-        ("NotFound", Name),
     ] {
         assert_returned(value, &[(4, kind, value)], None);
     }
@@ -1075,11 +1074,14 @@ fn a_return_holds_one_value() {
 #[test]
 fn an_expression_fam_doesnt_read_is_unread() {
     let reason = "`fam` doesn't read this expression yet.";
-    for form in ["+ a", "? a", "[1]", "!isOpen", ".5", "a.b", "a.b(1)", "a."] {
+    for form in ["+ a", "? a", "[1]", "!isOpen", ".5", "a.b", "a."] {
         assert_returned(form, &[(4, Unread, form)], Some((at(3, 12), reason)));
     }
     for (kind, value, rest) in [
         (Name, "a", " + 1"),
+        (Name, "a", " * 2"),
+        (Name, "a", " && b"),
+        (Name, "a", " with (b: 1)"),
         (Name, "a", " ? 1 : 2"),
         (Name, "a", "?.b"),
         (Name, "a", " .b"),

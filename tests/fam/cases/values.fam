@@ -10,11 +10,6 @@ function truth() -> Bool
     return true
 }
 
-function parameter(count: Int) -> Int
-{
-    return count
-}
-
 function otherValue() -> Int
 {
     return false // FAM0012
@@ -247,6 +242,12 @@ function belowAVar() -> Int
     return total
 }
 
+function parameterBelowAVar(count: Int) -> String
+{
+    var total = 0 // FAM0005
+    return count // FAM0012
+}
+
 function wordBetween(count: Int) -> Bool
 {
     return count and count // FAM0005
@@ -270,6 +271,17 @@ function dotAfterAWord(in: String) -> Int // FAM0010
 function takesIn(in) -> Int // FAM0005
 {
     return in
+}
+
+function wordInSkippedText(text, match) // FAM0005
+{
+    return match
+    return match
+}
+
+function wordOfTheFunctionAbove(text) // FAM0005
+{
+    return match // FAM0005
 }
 
 function fiveWords(true: Int, false: Int, match: Int, try: Int, none: Int) -> Int // FAM0010 FAM0010 FAM0010 FAM0010 FAM0010

@@ -303,7 +303,7 @@ impl<'a> Body<'a> {
                     self.unknown_names.push(name);
                 }
             }
-            // An expression that ends on its line holds no statement, so it declares nothing.
+            // An expression that ends on its line is taken to hold no statement, so it hides nothing.
             NodeKind::Unread | NodeKind::Skipped if id == statement || !tree.is_on_one_line(id) => {
                 self.may_declare_any = true;
             }

@@ -46,7 +46,7 @@ struct Parser<'a> {
     /// At the end of the file, the number of tokens.
     next_token_index: usize,
     place: Place,
-    /// The reserved words that the function being read gave its parameters as names.
+    /// The reserved words that are names of parameters in the function being read, or may be, in the text of its first lines that was skipped.
     reserved_names: BTreeSet<String>,
 }
 
@@ -186,7 +186,15 @@ impl Parser<'_> {
         if self.signature(node).is_err() {
             // The token found is never the body's `{`, so a `{` found is skipped with its block.
             let found_brace = self.peek() == Some(TokenKind::OpenBrace);
+            let start = self.next_token_index;
             self.skip(node, outside_braces(opens_body(!found_brace)));
+            // The text skipped may hold parameters, so each reserved word in it may be a name.
+            let taken = self.tree.tokens.iter().take(self.next_token_index);
+            for token in taken.skip(start) {
+                if token.kind == TokenKind::Reserved {
+                    self.reserved_names.insert(token.text.clone());
+                }
+            }
         }
         if self.peek() == Some(TokenKind::OpenBrace) {
             self.body(node);
@@ -695,12 +703,13 @@ fn starts_header_line(token: &Token) -> bool {
     HEADER_WORDS.contains(&token.text.as_str())
 }
 
-/// Whether `token` starts text that `fam` doesn't read yet, where a value starts or after one: a `(` or an operator, which a `.` and a `[` count as.
+/// Whether `token` starts text that `fam` doesn't read yet, where a value starts or after one: a `(`, a `with` or an operator, which a `.` and a `[` count as.
 /// `GOES_ON_AFTER` also holds a `,` and a `:`, which have kinds of their own and are neither.
 fn starts_unread(token: &Token) -> bool {
     let text = token.text.as_str();
     match token.kind {
         TokenKind::OpenParen => true,
+        TokenKind::Name => text == "with",
         TokenKind::Unknown => matches!(text, "." | "[") || GOES_ON_AFTER.contains(&text),
         _ => false,
     }
