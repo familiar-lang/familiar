@@ -6,7 +6,7 @@ use crate::syntax::NodeKind::{
 };
 use crate::syntax::tests::{PATH, RESERVED};
 use crate::syntax::{Parse, parse};
-use crate::tests::FORMATTED;
+use crate::tests::files::FORMATTED;
 
 /// The root's children, each as its kind and its text, and the problems.
 /// It also checks the tree's ranges, and that the tree prints back `text`.

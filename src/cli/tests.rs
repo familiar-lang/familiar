@@ -3,7 +3,7 @@ use std::io::{self, Write};
 use std::path::Path;
 
 use super::{check, nearest, run};
-use crate::tests::{bytes, project};
+use crate::tests::files::{bytes, project};
 
 /// `run`'s exit code, stdout and stderr.
 fn call(args: &[OsString], cwd: &Path) -> (u8, String, String) {

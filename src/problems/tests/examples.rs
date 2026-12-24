@@ -4,7 +4,8 @@ use tempfile::TempDir;
 use crate::cli;
 use crate::fmt::properties;
 use crate::problems::Code;
-use crate::tests::{FILE_LIMIT, FORMATTED, language_line, link_file, project};
+use crate::tests::files::{FILE_LIMIT, FORMATTED, link_file, project};
+use crate::tests::language_line;
 
 /// Builds the example's project, or gives `None` when it needs a file link that can't be made.
 type Build = fn() -> Option<TempDir>;

@@ -7,7 +7,10 @@ use super::{
     Source, check_project_file, find, is_source, list, read, read_at_most, refuse_hard_links, write,
 };
 use crate::problems::{Code, Position};
-use crate::tests::{FILE_LIMIT, bytes, language_line, link_file, link_folder, project};
+use crate::tests::files::{
+    FILE_LIMIT, bytes, can_open_for_writing, link_file, link_folder, project, set_read_only,
+};
+use crate::tests::language_line;
 
 /// A project, with each file in `files` holding the language line.
 fn layout(folders: &[&str], files: &[&str]) -> TempDir {
@@ -701,13 +704,9 @@ fn as_written(dir: &Path) -> std::path::PathBuf {
 
 #[cfg(windows)]
 fn project_as_written(files: &[(&str, &[u8])]) -> TempDir {
-    let dir = project(&[]);
-    let root = as_written(dir.path());
-    for (path, bytes) in files {
-        let path = root.join(path);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, bytes).unwrap();
-    }
+    use crate::tests::files::fill;
+    let dir = tempfile::tempdir().unwrap();
+    fill(&as_written(dir.path()), files);
     dir
 }
 
@@ -1244,21 +1243,6 @@ fn a_folder_whose_name_ends_in_a_space_is_written_with_no_plain_folder_beside_it
         bytes(&as_written(dir.path()).join("sub /b.fam")),
         NEW.as_bytes()
     );
-}
-
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test checks that the file really can't be opened for writing"
-)]
-fn can_open_for_writing(path: &Path) -> bool {
-    std::fs::File::options().write(true).open(path).is_ok()
-}
-
-#[expect(clippy::disallowed_methods, reason = "the test reads the permissions")]
-fn set_read_only(path: &Path, read_only: bool) {
-    let mut permissions = std::fs::metadata(path).unwrap().permissions();
-    permissions.set_readonly(read_only);
-    std::fs::set_permissions(path, permissions).unwrap();
 }
 
 #[test]

@@ -1,29 +1,12 @@
 use std::path::Path;
 
-use crate::common::{
-    FILE_LIMIT, FORMATTED, UNFORMATTED, bytes, codes, fam, link_file, problems, project,
+use crate::common::{UNFORMATTED, codes, fam, problems};
+use crate::files::{
+    FILE_LIMIT, FORMATTED, bytes, can_open_for_writing, link_file, project, set_read_only,
 };
 
 const BROKEN: &str =
     "// Says hello.\nfunction hello( -> String\n{\n    return \"Hello, world!\"\n}\n";
-
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test reads the permissions to change them"
-)]
-fn set_read_only(path: &Path, read_only: bool) {
-    let mut permissions = std::fs::metadata(path).unwrap().permissions();
-    permissions.set_readonly(read_only);
-    std::fs::set_permissions(path, permissions).unwrap();
-}
-
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test checks that the file really can't be opened for writing"
-)]
-fn can_open_for_writing(path: &Path) -> bool {
-    std::fs::File::options().write(true).open(path).is_ok()
-}
 
 /// Checks that write access is really gone.
 fn make_read_only(path: &Path) {

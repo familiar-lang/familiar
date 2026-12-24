@@ -7,7 +7,7 @@ use super::properties::{
 };
 use crate::problems::{Code, Position, Problem};
 use crate::syntax::{NodeKind, Step, TokenKind, parse};
-use crate::tests::FORMATTED;
+use crate::tests::files::FORMATTED;
 
 const PATH: &str = "test.fam";
 
