@@ -43,7 +43,7 @@ pub(super) const RESERVED: [&str; 16] = [
 ];
 
 /// A text that holds every kind of token, and `é`.
-const SAMPLE: &str = "\u{feff}// Says hello.\r\nfunction hello(a: Int, b: Int) -> String\n{\n\treturn \"Hello, é\";\n}\n/* a\n*/ x === 'c' $ 1 _1\n\"open";
+const SAMPLE: &str = "\u{feff}// Says hello.\r\nfunction hello(a: Int, b: Int) -> String\n{\n\treturn \"Hello, é\";\n}\n/* a\n*/ x === 'c' $ 1 _1 = => <\n\"open";
 
 #[test]
 fn the_sample_holds_every_kind_of_token() {
@@ -250,6 +250,23 @@ fn a_brace_inside_a_body_doesnt_close_it() {
         let body = tree.child(function, NodeKind::Body).unwrap();
         let brace = tree.closing(body, TokenKind::CloseBrace);
         assert_eq!(brace.is_some(), closed, "{text:?}");
+    }
+}
+
+#[test]
+fn a_comparison_has_the_operator_among_its_own_tokens_alone() {
+    for (value, operator) in [
+        ("a < b(a == 1)", Some("<")),
+        ("a = b(a > 1)", None),
+        ("a = 1", None),
+    ] {
+        let text = format!("function f()\n{{\n    return {value}\n    return a != 1\n}}\n");
+        let tree = parse(PATH, &text).tree;
+        let comparison = nodes(&tree)
+            .into_iter()
+            .find(|&id| tree.kind(id) == NodeKind::Comparison);
+        let found = comparison.map(|id| tree.operator(id).map(|token| token.text.as_str()));
+        assert_eq!(found, Some(operator), "{value:?}");
     }
 }
 

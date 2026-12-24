@@ -135,6 +135,8 @@ pub(crate) enum NodeKind {
     String,
     /// Its name is its own first token, and its children are its arguments and nothing else.
     Call,
+    /// Its children are its two values and nothing else.
+    Comparison,
     /// An expression that breaks off, such as a string with no closing quote or a call that isn't read to its `)`, or a use of a reserved word that the function gave a parameter as its name.
     Incomplete,
     /// A form the design allows and `fam` doesn't read yet, or a value and the text that goes on from it, with the value's node as its child.
@@ -266,6 +268,12 @@ impl Tree {
     /// The `)` or `}`, as `kind` says, that ends the node. `None` when the node breaks off before it.
     pub(crate) fn closing(&self, id: NodeId, kind: TokenKind) -> Option<&Token> {
         self.own(id).last().filter(|token| token.kind == kind)
+    }
+
+    /// A comparison's operator. `None` when it was written with a `=`.
+    pub(crate) fn operator(&self, id: NodeId) -> Option<&Token> {
+        self.own(id)
+            .find(|token| token.kind == TokenKind::Comparison)
     }
 
     /// Whether one of the node's own tokens is of `kind`.

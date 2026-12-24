@@ -322,6 +322,7 @@ impl<'a> Body<'a> {
         match kind {
             NodeKind::Return => self.problems.extend(self.check_return(id)),
             NodeKind::Call => self.problems.extend(self.check_call(id)),
+            NodeKind::Comparison => self.problems.extend(self.compare(id)),
             NodeKind::Name => {
                 if let Some(name) = tree.name(id)
                     && !self.may_declare_any
@@ -339,6 +340,7 @@ impl<'a> Body<'a> {
     }
 
     /// The type a value gives, or `None` when that isn't known.
+    /// It never asks about a value inside this one, since values nest as deep as the source allows.
     fn type_of(&self, value: NodeId) -> Option<Type> {
         let tree = &self.parse.tree;
         match tree.kind(value) {
@@ -355,6 +357,7 @@ impl<'a> Body<'a> {
                     Returns::Nothing | Returns::Hidden => None,
                 }
             }
+            NodeKind::Comparison => tree.operator(value).map(|_| Type::Bool),
             _ => None,
         }
     }
@@ -368,6 +371,7 @@ impl<'a> Body<'a> {
                 matches!(self.called(name), Called::Function(function, _)
                     if function.parse.tree.child(function.id, NodeKind::ReturnType).is_some())
             }),
+            NodeKind::Comparison => tree.operator(value).is_some(),
             _ => false,
         }
     }
@@ -437,6 +441,30 @@ impl<'a> Body<'a> {
             problems.push(problem(Code::WrongType, name, reason));
         }
         problems
+    }
+
+    /// Judges a comparison's two values against each other, but not the names in them.
+    fn compare(&self, id: NodeId) -> Option<Problem> {
+        let tree = &self.parse.tree;
+        let operator = tree.operator(id)?;
+        let &[first, second] = tree.children(id) else {
+            return None;
+        };
+        let (first, second) = (self.type_of(first)?, self.type_of(second)?);
+        let text = operator.text.as_str();
+        let reason = if first != second {
+            format!(
+                "`{text}` compares two values of one type, and these are `{}` and `{}`.",
+                first.name(),
+                second.name()
+            )
+        } else if first == Type::Bool && !matches!(text, "==" | "!=") {
+            format!("`{text}` compares two `Int`s or two `String`s, never a `Bool`.")
+        } else {
+            return None;
+        };
+        let location = self.parse.location(operator);
+        Some(Problem::new(Code::WrongType, location, reason))
     }
 
     fn check_return(&self, id: NodeId) -> Option<Problem> {

@@ -41,7 +41,7 @@ function p( // one
     "\u{feff}// marked\nfunction m()\n{}\n",
     "function q(a: Int, b: Bool)\n{}\n",
     "function v(a: Int)\n{\n    return 1\n    return true\n    return a\n}\n",
-    "function c()\n{\n    return t(1, u())\n}\n",
+    "function c()\n{\n    return t(1, u()) == 2\n}\n",
 ];
 
 pub(crate) const GAPS: [&str; 10] = [

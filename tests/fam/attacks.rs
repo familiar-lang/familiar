@@ -453,11 +453,42 @@ fn source_that_never_closes_what_it_opens_is_checked_in_time() {
         "g(".repeat(20_000),
         "\n".repeat(160_000)
     );
+    // A count of the open calls at each value is slow here.
+    let comparisons = format!(
+        "function h(b: Bool)\n{{\n    return {}",
+        "d(b == ".repeat(20_000)
+    );
     attack(
-        |project, _| fill(project, &[("calls.fam", calls.as_bytes())]),
+        |project, _| {
+            fill(
+                project,
+                &[
+                    ("calls.fam", calls.as_bytes()),
+                    ("comparisons.fam", comparisons.as_bytes()),
+                ],
+            );
+        },
         |command, run, _| {
             assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
-            assert_reports(&run.stdout, &[("FAM0005", 2)], &["calls.fam"]);
+            let codes = [("FAM0005", 2), ("FAM0005", 2)];
+            assert_reports(&run.stdout, &codes, &["calls.fam", "comparisons.fam"]);
+        },
+    );
+}
+
+#[test]
+fn many_comparisons_with_no_operator_are_checked_in_time() {
+    let many = 30_000;
+    // A search for the operator that goes on past the comparison is slow on these.
+    let source = format!(
+        "function f(a: Int, b: Int) -> Bool\n{{\n{}}}\n",
+        "    return a = b\n".repeat(many)
+    );
+    attack(
+        |project, _| fill(project, &[("equals.fam", source.as_bytes())]),
+        |command, run, _| {
+            assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
+            assert_reports(&run.stdout, &[("FAM0005", many)], &["equals.fam"]);
         },
     );
 }

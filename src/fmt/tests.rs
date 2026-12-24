@@ -20,6 +20,13 @@ fn format_problem(text: &str) -> Option<Problem> {
     super::check(text, &parse(PATH, text))
 }
 
+/// Asserts that `text` is written as `expected`, and that it keeps the formatter's properties.
+#[track_caller]
+fn assert_formats(text: &str, expected: &str) {
+    assert_eq!(formatted(text).as_deref(), Some(expected), "{text:?}");
+    assert!(check(text), "{text:?}");
+}
+
 #[test]
 fn format_writes_the_one_format() {
     for (text, expected) in [
@@ -124,8 +131,17 @@ fn format_writes_the_one_format() {
             "\u{feff}// a\n\nfunction f()\n{}\n",
         ),
     ] {
-        assert_eq!(formatted(text).as_deref(), Some(expected), "{text:?}");
-        assert!(check(text), "{text:?}");
+        assert_formats(text, expected);
+    }
+}
+
+#[test]
+fn a_comparison_is_written_on_one_line() {
+    for (value, expected) in [("a==\n\n1", "a == 1"), ("g(b\n\n== 1,\n2)", "g(b == 1, 2)")] {
+        assert_formats(
+            &format!("function f()\n{{\nreturn {value}\n}}\n"),
+            &format!("function f()\n{{\n    return {expected}\n}}\n"),
+        );
     }
 }
 
@@ -328,7 +344,8 @@ fn every_kind_of_node_is_in_a_source_or_only_in_broken_text() {
             | NodeKind::Int
             | NodeKind::Bool
             | NodeKind::String
-            | NodeKind::Call => false,
+            | NodeKind::Call
+            | NodeKind::Comparison => false,
         };
         let found = in_sources(|step| step == Step::Enter(kind));
         assert_ne!(found, only_broken, "{kind:?}");
@@ -340,6 +357,8 @@ fn every_kind_of_token_is_in_a_source_or_only_in_broken_text() {
     for kind in TokenKind::iter() {
         let only_broken = match kind {
             TokenKind::UnclosedString
+            | TokenKind::Equals
+            | TokenKind::FatArrow
             | TokenKind::Semicolon
             | TokenKind::SingleQuoted
             | TokenKind::BlockComment
@@ -359,6 +378,7 @@ fn every_kind_of_token_is_in_a_source_or_only_in_broken_text() {
             | TokenKind::Arrow
             | TokenKind::Colon
             | TokenKind::Comma
+            | TokenKind::Comparison
             | TokenKind::ByteOrderMark => false,
         };
         let found = in_sources(|step| matches!(step, Step::Token(found, _) if found == kind));

@@ -26,6 +26,9 @@ const RESERVED_WORDS: [&str; 16] = [
     "none",
 ];
 
+/// One that starts with another stands before it, since the first that fits is taken.
+const COMPARISONS: [&str; 6] = ["==", "!=", "<=", "<", ">=", ">"];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(test, derive(strum::EnumIter))]
 pub(crate) enum TokenKind {
@@ -44,12 +47,16 @@ pub(crate) enum TokenKind {
     Arrow,
     Colon,
     Comma,
+    Equals,
+    FatArrow,
+    /// One of `COMPARISONS`.
+    Comparison,
     Semicolon,
     SingleQuoted,
     BlockComment,
     TripleEquals,
     ByteOrderMark,
-    /// Most operators, a `.`, a `[`, a `]`, and a character that is no token of the language, such as `#`.
+    /// A character of any other operator, a `.`, a `[`, a `]`, or a character that is no token of the language, such as `#`.
     Unknown,
 }
 
@@ -153,6 +160,9 @@ impl<'a> Lexer<'a> {
             ',' => TokenKind::Comma,
             ';' => TokenKind::Semicolon,
             '=' if take(chars, text, "==") => TokenKind::TripleEquals,
+            '=' if take(chars, text, ">") => TokenKind::FatArrow,
+            _ if take_comparison(first, chars, text) => TokenKind::Comparison,
+            '=' => TokenKind::Equals,
             c if c.is_ascii_digit() => {
                 take_while(chars, text, |c| c.is_ascii_digit());
                 TokenKind::Int
@@ -227,6 +237,14 @@ fn take(cursor: &mut Cursor, text: &mut String, s: &str) -> bool {
         text.push_str(s);
     }
     found
+}
+
+/// Like `take`, for one of `COMPARISONS` that starts with `first`, which is already taken.
+fn take_comparison(first: char, cursor: &mut Cursor, text: &mut String) -> bool {
+    let mut rests = COMPARISONS
+        .iter()
+        .filter_map(|operator| operator.strip_prefix(first));
+    rests.any(|rest| take(cursor, text, rest))
 }
 
 fn take_while(cursor: &mut Cursor, text: &mut String, keep: fn(char) -> bool) {

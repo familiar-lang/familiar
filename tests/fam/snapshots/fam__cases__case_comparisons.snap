@@ -1,0 +1,168 @@
+---
+source: tests/fam/cases.rs
+expression: golden
+---
+FAM0012  wrong type                            case.fam:15:18
+         `==` compares two values of one type, and these are `Int` and `String`.
+
+FAM0012  wrong type                            case.fam:16:18
+         `<=` compares two values of one type, and these are `Int` and `String`.
+
+FAM0012  wrong type                            case.fam:23:19
+         `>` compares two `Int`s or two `String`s, never a `Bool`.
+
+FAM0012  wrong type                            case.fam:24:19
+         `<=` compares two `Int`s or two `String`s, never a `Bool`.
+
+FAM0012  wrong type                            case.fam:25:19
+         `<` compares two values of one type, and these are `Bool` and `Int`.
+
+FAM0012  wrong type                            case.fam:32:12
+         This function returns `Int`, and this is `Bool`.
+
+FAM0012  wrong type                            case.fam:33:12
+         This function returns `Int`, and this is `Bool`.
+
+FAM0012  wrong type                            case.fam:33:18
+         `==` compares two values of one type, and these are `Int` and `String`.
+
+FAM0012  wrong type                            case.fam:38:12
+         This function returns nothing, and this `return` has a value. A function's type goes after `->`.
+
+FAM0005  syntax problem                        case.fam:45:22
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:46:23
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:47:25
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:48:25
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:49:22
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:50:26
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:51:23
+         Expected the end of the line, found `=`.
+
+FAM0005  syntax problem                        case.fam:52:23
+         Expected the end of the line, found a name.
+
+FAM0012  wrong type                            case.fam:64:28
+         `==` compares two values of one type, and these are `Bool` and `Int`.
+
+FAM0012  wrong type                            case.fam:74:12
+         `nothing` returns nothing, so this call has no value.
+
+see      case.fam:69:10
+
+FAM0012  wrong type                            case.fam:75:17
+         `nothing` returns nothing, so this call has no value.
+
+see      case.fam:69:10
+
+FAM0012  wrong type                            case.fam:80:12
+         `nothing` returns nothing, so this call has no value.
+
+see      case.fam:69:10
+
+FAM0012  wrong type                            case.fam:80:12
+         This function returns `Int`, and this is `Bool`.
+
+FAM0011  unknown name                          case.fam:87:12
+         No parameter or local is named `cuont` here. `let` declares a local.
+
+FAM0005  syntax problem                        case.fam:87:21
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:92:20
+         Expected a value, found `=`.
+
+FAM0005  syntax problem                        case.fam:104:18
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:105:18
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:113:9
+         Expected a statement, found a comparison operator.
+
+FAM0005  syntax problem                        case.fam:119:9
+         Expected a statement, found `=`.
+
+FAM0005  syntax problem                        case.fam:125:9
+         Expected a statement, found an unknown character.
+
+FAM0005  syntax problem                        case.fam:132:18
+         Expected `==`, found `=`.
+
+FAM0005  syntax problem                        case.fam:137:18
+         Expected `==`, found `=`.
+
+FAM0005  syntax problem                        case.fam:142:18
+         Expected `==`, found `=`.
+
+FAM0005  syntax problem                        case.fam:147:18
+         Expected `==`, found `=`.
+
+FAM0005  syntax problem                        case.fam:162:18
+         Expected `==`, found `=`.
+
+FAM0005  syntax problem                        case.fam:162:26
+         `fam` doesn't read this expression yet.
+
+FAM0012  wrong type                            case.fam:163:12
+         `nothing` returns nothing, so this call has no value.
+
+see      case.fam:69:10
+
+FAM0005  syntax problem                        case.fam:163:22
+         Expected `==`, found `=`.
+
+FAM0014  argument count                        case.fam:164:12
+         `same` takes 2 arguments, and this call passes 1.
+
+see      case.fam:155:10
+
+FAM0005  syntax problem                        case.fam:164:23
+         Expected `==`, found `=`.
+
+FAM0011  unknown name                          case.fam:169:12
+         No parameter or local is named `cuont` here. `let` declares a local.
+
+FAM0005  syntax problem                        case.fam:169:18
+         Expected `==`, found `=`.
+
+FAM0005  syntax problem                        case.fam:181:22
+         Expected `,` or `)`, found `=`.
+
+FAM0005  syntax problem                        case.fam:188:18
+         Expected `==`, found `=`.
+
+FAM0005  syntax problem                        case.fam:189:5
+         Expected a value, found a reserved word.
+
+FAM0005  syntax problem                        case.fam:196:21
+         `fam` doesn't read a comment inside an expression yet.
+
+FAM0005  syntax problem                        case.fam:198:21
+         `fam` doesn't read a comment inside an expression yet.
+
+FAM0010  reserved word                         case.fam:203:23
+         `match` is a reserved word, so nothing can have it as its name.
+
+FAM0005  syntax problem                        case.fam:217:5
+         Expected a value, found a reserved word.
+
+FAM0011  unknown name                          case.fam:222:12
+         No parameter or local is named `cuont` here. `let` declares a local.
+
+FAM0005  syntax problem                        case.fam:223:5
+         Expected a value, found a reserved word.
+
+51 problems

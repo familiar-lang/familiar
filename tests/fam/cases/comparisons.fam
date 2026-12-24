@@ -1,0 +1,230 @@
+// Comparisons, right and wrong. Each compares two values of one type and gives a `Bool`.
+
+function sameTypes(count: Int, name: String, isOpen: Bool) -> Bool
+{
+    return count == 1
+    return name != "a"
+    return isOpen == true
+    return isOpen != true
+    return count < 1
+    return name >= "a"
+}
+
+function otherTypes(count: Int, name: String) -> Bool
+{
+    return count == name // FAM0012
+    return count <= name // FAM0012
+}
+
+// Two `Bool`s have no order. When only one side is a `Bool`, the types are what is wrong.
+
+function orderOfBools(count: Int, isOpen: Bool) -> Bool
+{
+    return isOpen > true // FAM0012
+    return isOpen <= isOpen // FAM0012
+    return isOpen < count // FAM0012
+}
+
+// A comparison is a `Bool`, also when its two sides don't match.
+
+function otherResult(count: Int, name: String) -> Int
+{
+    return count > 1 // FAM0012
+    return count == name // FAM0012 FAM0012
+}
+
+function noArrow(count: Int)
+{
+    return count == 1 // FAM0012
+}
+
+// A comparison and any text after it are one problem, and its two values aren't compared.
+
+function textAfter(count: Int, name: String, isOpen: Bool) -> Int
+{
+    return 1 < count < 3 // FAM0005
+    return count == 1 ? 2 : 3 // FAM0005
+    return count == name[0] // FAM0005
+    return count == "a" ? 1 : 2 // FAM0005
+    return isOpen == cuont.length // FAM0005
+    return count == name + 1 // FAM0005
+    return count == 1 = 2 // FAM0005
+    return count == 1 foo // FAM0005
+}
+
+// A comparison inside the left value isn't taken for the one around it.
+
+function not(isOpen: Bool) -> Bool
+{
+    return isOpen == false
+}
+
+function comparisonInside(count: Int) -> Bool
+{
+    return not(count == 1) == count // FAM0012
+}
+
+// Nothing is said about a comparison when the type of one side isn't known, and it is still a `Bool`.
+
+function nothing()
+{}
+
+function noValue() -> Bool
+{
+    return nothing() == 1 // FAM0012
+    return 1 == nothing() // FAM0012
+}
+
+function noValueAndOtherResult() -> Int
+{
+    return nothing() == 1 // FAM0012 FAM0012
+}
+
+// The first value is judged, also when the second one isn't read.
+
+function secondNotRead(name: String) -> Bool
+{
+    return cuont == name.length // FAM0011 FAM0005
+}
+
+function strictNotEquals(count: Int) -> Bool
+{
+    return count !== 1 // FAM0005
+}
+
+// Nothing in an inline function is judged.
+
+function one(count: Int) -> Int
+{
+    return count
+}
+
+function inlineFunction(count: Int) -> Int
+{
+    return one(x => x + 1) // FAM0005
+    return count => 1 // FAM0005
+}
+
+// A line that starts with an operator is one problem, and nothing is said about the value above it.
+
+function comparisonBelow(count: Int) -> Int
+{
+    return count
+        == 1 // FAM0005
+}
+
+function equalsBelow(count: Int) -> Bool
+{
+    return count
+        = 1 // FAM0005
+}
+
+function operatorBelow(isOpen: Bool) -> Int
+{
+    return cuont == 1
+        && isOpen // FAM0005
+}
+
+// A comparison written with a `=` has no type, so nothing else follows from it.
+
+function equals(count: Int) -> Bool
+{
+    return count = 1 // FAM0005
+}
+
+function equalsAndOtherResult(count: Int) -> Int
+{
+    return count = 1 // FAM0005
+}
+
+function equalsAndNoArrow(count: Int)
+{
+    return count = 1 // FAM0005
+}
+
+function equalsAndOtherTypes(count: Int, name: String) -> Bool
+{
+    return count = name // FAM0005
+}
+
+function belowEquals(count: Int) -> Bool
+{
+    return count == 1
+}
+
+function same(isOpen: Bool, isFull: Bool) -> Bool
+{
+    return isOpen == isFull
+}
+
+function equalsAndMore(count: Int) -> Bool
+{
+    return count = count == 1 // FAM0005 FAM0005
+    return nothing() = 1 // FAM0012 FAM0005
+    return same(true) = 2 // FAM0014 FAM0005
+}
+
+function equalsAndUnknownName() -> Int
+{
+    return cuont = 1 // FAM0011 FAM0005
+}
+
+// In a call, a `=` is likely meant to name an argument.
+
+function add(count: Int, other: Int) -> Int
+{
+    return count
+}
+
+function equalsInACall(count: Int) -> Int
+{
+    return add(count = 1) // FAM0005
+}
+
+// The next code is read as the second value, wherever it stands.
+
+function equalsAndNoValue(count: Int) -> Bool
+{
+    return count = // FAM0005
+    return 1 // FAM0005
+}
+
+// The comments between the two values are one problem, at the first of them.
+
+function comments(count: Int) -> Bool
+{
+    return count == // FAM0005
+        1
+    return count == // FAM0005
+        // Another one.
+        1
+}
+
+function reservedWord(match: Int) -> Bool // FAM0010
+{
+    return match == 1
+}
+
+function valueBelow(count: Int) -> Bool
+{
+    return count ==
+        1
+}
+
+function statementBelow(count: Int) -> String
+{
+    return count ==
+    return 1 // FAM0005
+}
+
+function statementBelowAnUnknownName() -> String
+{
+    return cuont == // FAM0011
+    return 1 // FAM0005
+}
+
+function comparisonBelowInACall(count: Int) -> Bool
+{
+    return same(count
+        == 1, true)
+}
