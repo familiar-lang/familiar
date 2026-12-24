@@ -46,7 +46,7 @@ In the first two steps, when only one of the two readers asks for another approa
     - Where is one idea held in two ways, and do the seams between the modules still sit right?
     - Where did the code leave the stage's plan with no ruling? This one reads the plan and the ledger too.
     - What no longer earns its place in the code, such as what is there only for a form that `fam` reads by now?
-    - What do the tests hold twice?
+    - What do the tests hold twice, and which of them no longer earn their place?
 
     Settle what they find, and each line of the list in the workbench's `seams/seams.md`: fixed, an issue, or kept with the reason it won't be fixed.
 - Find the mistakes that happened twice in the stage's accepted review findings, reverts and the maintainer's corrections. Two count as one mistake when one fix would have stopped both. Also find each rule that changed twice. Fix each at the highest level that works: the design, then a type, then a check, then a test. Prose comes last, with the reason in the ledger. A change to `dev/design.md` is the maintainer's call.
