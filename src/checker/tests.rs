@@ -226,6 +226,7 @@ fn a_broken_first_line_may_declare_any_name() {
         ("(a: Int), b: Int)", "b", "", &[]),
         ("(var count: Int)", "count", "", &[]),
         ("(a: Int", "b", "", &[]),
+        ("(a: Int) -> Int\nwhere a > 0", "b", "", &[]),
         ("(a: Int)", "b", " x", &[Code::UnknownName]),
     ] {
         let text = format!("function f{parameters} -> Int\n{{\n    return {name}\n}}{after}\n");

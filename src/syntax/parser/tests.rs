@@ -1074,7 +1074,9 @@ fn a_return_holds_one_value() {
 #[test]
 fn an_expression_fam_doesnt_read_is_unread() {
     let reason = "`fam` doesn't read this expression yet.";
-    for form in ["+ a", "? a", "[1]", "!isOpen", ".5", "a.b", "a."] {
+    for form in [
+        "+ a", "? a", "[1]", "!isOpen", ".5", "a.b", "a.", "1e-9", "1E5",
+    ] {
         assert_returned(form, &[(4, Unread, form)], Some((at(3, 12), reason)));
     }
     for (kind, value, rest) in [

@@ -279,7 +279,7 @@ function wordInSkippedText(text, match) // FAM0005
     return match
 }
 
-function wordOfTheFunctionAbove(text) // FAM0005
+function match(text) // FAM0005 FAM0010
 {
     return match // FAM0005
 }

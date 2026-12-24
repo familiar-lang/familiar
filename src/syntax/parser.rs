@@ -186,11 +186,11 @@ impl Parser<'_> {
         if self.signature(node).is_err() {
             // The token found is never the body's `{`, so a `{` found is skipped with its block.
             let found_brace = self.peek() == Some(TokenKind::OpenBrace);
-            let start = self.next_token_index;
+            let from = self.next_token_index;
             self.skip(node, outside_braces(opens_body(!found_brace)));
             // The text skipped may hold parameters, so each reserved word in it may be a name.
             let taken = self.tree.tokens.iter().take(self.next_token_index);
-            for token in taken.skip(start) {
+            for token in taken.skip(from) {
                 if token.kind == TokenKind::Reserved {
                     self.reserved_names.insert(token.text.clone());
                 }
@@ -431,13 +431,16 @@ impl Parser<'_> {
     /// Returns whether text after it may go on from it. When none may, the text up to the end of the statement is taken.
     fn expression(&mut self, parent: NodeId) -> bool {
         let first = self.next_token();
+        // What is right after it, such as the exponent of `1e-9` or the `.` of `a.b`.
+        let mut ahead = self.tree.tokens.iter().skip(self.next_token_index);
+        let second = ahead.nth(1).map_or("", |token| token.text.as_str());
         // `None` for a form that isn't read.
         let value = match first.map(|token| (token.kind, token.text.as_str())) {
             _ if self.is_reserved_name() => Some(NodeKind::Incomplete),
             Some((TokenKind::String, _)) => Some(NodeKind::String),
-            Some((TokenKind::Int, _)) => Some(NodeKind::Int),
+            Some((TokenKind::Int, _)) if !second.starts_with(['e', 'E']) => Some(NodeKind::Int),
             Some((TokenKind::Reserved, "true" | "false")) => Some(NodeKind::Bool),
-            Some((TokenKind::Name, _)) if !self.dot_follows() => Some(NodeKind::Name),
+            Some((TokenKind::Name, _)) if second != "." => Some(NodeKind::Name),
             Some((TokenKind::UnclosedString, _)) => {
                 let line_end = Some(TokenKind::Newline);
                 self.expected_at(
@@ -448,7 +451,10 @@ impl Parser<'_> {
                 self.leaf(parent, NodeKind::Incomplete);
                 return false;
             }
-            Some((TokenKind::Name, _) | (TokenKind::Reserved, "match" | "try" | "none")) => None,
+            Some(
+                (TokenKind::Int | TokenKind::Name, _)
+                | (TokenKind::Reserved, "match" | "try" | "none"),
+            ) => None,
             _ if first.is_some_and(starts_unread) => None,
             _ => {
                 self.expected("a value");
@@ -574,12 +580,6 @@ impl Parser<'_> {
             .is_some_and(|token| self.reserved_names.contains(&token.text))
     }
 
-    /// Whether a `.` is right after the next token.
-    fn dot_follows(&self) -> bool {
-        let mut ahead = self.tree.tokens.iter().skip(self.next_token_index);
-        ahead.nth(1).is_some_and(|token| token.text == ".")
-    }
-
     /// Takes the spaces, line breaks and comments before the next code, on this line or below it, when that code is `wanted`. Returns whether it is.
     /// The code may be the first word of a declaration line, which is past the text to read.
     fn take_to_code(&mut self, wanted: impl FnOnce(&Token) -> bool) -> bool {
@@ -703,7 +703,7 @@ fn starts_header_line(token: &Token) -> bool {
     HEADER_WORDS.contains(&token.text.as_str())
 }
 
-/// Whether `token` starts text that `fam` doesn't read yet, where a value starts or after one: a `(`, a `with` or an operator, which a `.` and a `[` count as.
+/// Whether `token` starts text that `fam` doesn't read yet, where a value starts or after one: a `(` or an operator, which a `.` and a `[` count as, or a `with` after a value.
 /// `GOES_ON_AFTER` also holds a `,` and a `:`, which have kinds of their own and are neither.
 fn starts_unread(token: &Token) -> bool {
     let text = token.text.as_str();

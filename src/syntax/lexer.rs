@@ -49,7 +49,7 @@ pub(crate) enum TokenKind {
     BlockComment,
     TripleEquals,
     ByteOrderMark,
-    /// Most operators, a `.`, a `[`, and a character that is no token of the language, such as `#`.
+    /// Most operators, a `.`, a `[`, a `]`, and a character that is no token of the language, such as `#`.
     Unknown,
 }
 

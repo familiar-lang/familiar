@@ -87,6 +87,12 @@ function n(seats: Int): String // FAM0005
     return "a"
 }
 
+function x(a: Int) -> String
+where a > 0 // FAM0005
+{
+    return a // FAM0012
+}
+
 // Nothing is missing in a body that the next function cuts off.
 function w() -> Int
 { // FAM0005
