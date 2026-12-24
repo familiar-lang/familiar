@@ -279,18 +279,19 @@ fn a_call_isnt_checked_against_another_folders_private_function_when_a_source_is
 #[test]
 fn a_call_that_isnt_checked_gives_no_type() {
     const G: &str = "function g() -> String\n{\n    return \"a\"\n}\n";
-    const CALL: &str = "function f() -> Int\n{\n    return g()\n}\n";
-    for first_lines in [
-        "function f(g: () -> Int) -> Int",
-        "function f(a: Int) -> Int\nwhere a > 0",
-    ] {
-        let text = CALL.replace("function f() -> Int", first_lines);
-        assert_eq!(codes(&[("x.fam", &text), ("y.fam", G)], true), [], "{text}");
-    }
+    const BODY: &str = "{\n    return g()\n}\n";
     let private = format!("private {G}");
-    let folders = [("a/x.fam", private.as_str()), ("b/y.fam", CALL)];
-    assert_eq!(codes(&folders, false), []);
-    assert_eq!(codes(&folders, true), [Code::WrongType]);
+    // With no `->`, the question is whether the call gives a value at all.
+    for arrow in [" -> Int", ""] {
+        for (parameters, clause) in [("g: () -> Int", ""), ("a: Int", "\nwhere a > 0")] {
+            let text = format!("function f({parameters}){arrow}{clause}\n{BODY}");
+            assert_eq!(codes(&[("x.fam", &text), ("y.fam", G)], true), [], "{text}");
+        }
+        let caller = format!("function f(){arrow}\n{BODY}");
+        let folders = [("a/x.fam", private.as_str()), ("b/y.fam", &caller)];
+        assert_eq!(codes(&folders, false), [], "{caller}");
+        assert_eq!(codes(&folders, true), [Code::WrongType], "{caller}");
+    }
 }
 
 /// A name that the code wrote goes in `names`, so the reason holds only its number.
