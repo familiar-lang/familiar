@@ -219,7 +219,12 @@ function save()
 
 function brokenCall()
 {
-    return good(1 2) // FAM0005
+    return sameType(1 2) // FAM0005
+}
+
+function callToValue()
+{
+    return sameType() // FAM0012
 }
 
 function callToNothing()

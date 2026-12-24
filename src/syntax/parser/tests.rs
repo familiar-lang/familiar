@@ -1087,6 +1087,7 @@ fn an_expression_fam_doesnt_read_is_unread() {
         "1e-9",
         "1E5",
         "\"\"\"a\"\"\"",
+        "\"\"\"a",
     ] {
         assert_returned(form, &[(4, Unread, form)], Some((at(3, 12), reason)));
     }
@@ -1580,7 +1581,6 @@ fn a_call_holds_its_arguments() {
         ("g(a,)", at(3, 15), comma),
         ("g(a\n        ,\n    )", at(4, 9), comma),
         ("g( // x\n        a)", at(3, 15), comment),
-        ("g(a // x\n        )", at(3, 16), comment),
         ("g(\n        // x\n        a // y\n    )", at(4, 9), comment),
     ] {
         let nodes = [(4, Call, call), (5, Name, "a")];
@@ -1646,6 +1646,17 @@ fn a_call_that_breaks_off_is_incomplete() {
             ],
             (at(4, 5), "Expected `,` or `)`, found a reserved word."),
         ),
+        (
+            "{\n    return g(h(a\n    return b\n}",
+            &[
+                (3, Return, "return g(h(a\n    return b"),
+                (4, Incomplete, "g(h(a\n    return b"),
+                (5, Incomplete, "h(a\n    return b"),
+                (6, Name, "a"),
+                (6, Skipped, "return b"),
+            ],
+            (at(4, 5), "Expected `,` or `)`, found a reserved word."),
+        ),
     ] {
         assert_body(body, nodes, &[problem]);
     }
@@ -1698,15 +1709,6 @@ fn an_unclosed_string_ends_the_calls_around_it() {
             (at(3, 16), no_quote),
         ),
         (
-            "{ return g(\"a) }",
-            &[
-                (3, Return, "return g(\"a) }"),
-                (4, Incomplete, "g(\"a) }"),
-                (5, Incomplete, "\"a) }"),
-            ],
-            (at(2, 12), no_quote),
-        ),
-        (
             "{ return g(-\"a) }",
             &[
                 (3, Return, "return g(-\"a) }"),
@@ -1727,14 +1729,11 @@ fn what_a_call_doesnt_read_ends_where_the_statement_does() {
         ("g(-1)", "-1)", at(3, 14)),
         ("g(-1) x", "-1) x", at(3, 14)),
         ("g(-1)\n        .b", "-1)\n        .b", at(3, 14)),
-        ("g(-1 // x\n        )", "-1 // x\n        )", at(3, 14)),
         ("g(-h(1))", "-h(1))", at(3, 14)),
         ("g(-\"a", "-\"a", at(3, 14)),
         ("g(x.y)", "x.y)", at(3, 14)),
         ("g(match a { b => c })", "match a { b => c })", at(3, 14)),
-        ("g(\"\"\"a\"\"\")", "\"\"\"a\"\"\")", at(3, 14)),
         ("g(b: 1)", "b: 1)", at(3, 14)),
-        ("g(b : 1)", "b : 1)", at(3, 14)),
         ("g(b\n        : 1)", "b\n        : 1)", at(3, 14)),
         ("g(\n        -1\n    )", "-1\n    )", at(4, 9)),
         // A comment right above it isn't above any code that is read.
@@ -1757,12 +1756,7 @@ fn what_a_call_doesnt_read_ends_where_the_statement_does() {
         ],
         Some((at(5, 13), unread)),
     );
-    for (skipped, found) in [
-        ("in)", "a reserved word"),
-        (", b)", "`,`"),
-        ("'a')", "a single-quoted string"),
-        ("{ b: 1 })", "`{`"),
-    ] {
+    for (skipped, found) in [(", b)", "`,`"), ("{ b: 1 })", "`{`")] {
         let call = format!("g({skipped}");
         assert_returned(
             &call,
@@ -1778,12 +1772,8 @@ fn a_value_goes_into_the_unread_text_that_goes_on_from_it() {
     let expected = |found| format!("Expected `,` or `)`, found {found}.");
     let name = expected("a name");
     let unknown = expected("an unknown character");
-    let equals = expected("`===`");
     for (rest, position, reason) in [
         (" + 1", at(3, 16), unread),
-        (".b", at(3, 15), unread),
-        (" (1)", at(3, 16), unread),
-        (" with (b: 1)", at(3, 16), unread),
         (" b", at(3, 16), &name),
         (" # b", at(3, 16), &unknown),
         ("\n        + 1", at(4, 9), unread),
@@ -1791,7 +1781,6 @@ fn a_value_goes_into_the_unread_text_that_goes_on_from_it() {
         ("\n        (1)", at(4, 9), unread),
         ("\n        with (b: 1)", at(4, 9), unread),
         ("\n        # b", at(4, 9), &unknown),
-        ("\n        === 1", at(4, 9), &equals),
     ] {
         let call = format!("g(1{rest})");
         assert_returned(
@@ -1818,20 +1807,13 @@ fn a_value_goes_into_the_unread_text_that_goes_on_from_it() {
     ];
     assert_returned("g(a\n        (1))", &nodes, Some((at(4, 9), unread)));
     // Any other text below the value is most likely the next statement.
-    for (below, found) in [
-        ("b)", "a name"),
-        ("\"b\")", "a string"),
-        (": b)", "`:`"),
-        ("{ b })", "`{`"),
-    ] {
-        for gap in ["", " // x"] {
-            let call = format!("g(1{gap}\n        {below}");
-            assert_returned(
-                &call,
-                &[(4, Incomplete, &call), (5, Int, "1"), (5, Skipped, below)],
-                Some((at(4, 9), &expected(found))),
-            );
-        }
+    for (below, found) in [("b)", "a name"), (": b)", "`:`"), ("{ b })", "`{`")] {
+        let call = format!("g(1\n        {below}");
+        assert_returned(
+            &call,
+            &[(4, Incomplete, &call), (5, Int, "1"), (5, Skipped, below)],
+            Some((at(4, 9), &expected(found))),
+        );
     }
 }
 

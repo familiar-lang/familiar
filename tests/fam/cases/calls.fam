@@ -57,6 +57,7 @@ function otherArgumentInside() -> String
 function noValue() -> Int
 {
     return nothing() // FAM0012
+    return nothing(1) // FAM0012 FAM0014
     return add(nothing(), "a") // FAM0012
 }
 
@@ -92,11 +93,12 @@ function belowALet() -> Int
     return sub(1) // FAM0011
 }
 
-// A parameter of a type that isn't read may be a function.
+// A parameter of a type that isn't read may be a function, and any argument may be right for it.
 
 function callsAParameter(ready: () -> Bool) -> Bool // FAM0005
 {
     return ready()
+    return callsAParameter(1)
 }
 
 function reservedArgument(in: Int) -> Int // FAM0010

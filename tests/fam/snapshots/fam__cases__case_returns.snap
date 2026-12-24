@@ -152,12 +152,15 @@ FAM0005  syntax problem                        case.fam:212:1
 FAM0013  missing return                        case.fam:213:2
          This function returns `Int`, and its body can end here without a `return`.
 
-FAM0005  syntax problem                        case.fam:222:19
+FAM0005  syntax problem                        case.fam:222:23
          Expected `,` or `)`, found a number.
 
 FAM0012  wrong type                            case.fam:227:12
+         This function returns nothing, and this `return` has a value. A function's type goes after `->`.
+
+FAM0012  wrong type                            case.fam:232:12
          `save` returns nothing, so this call has no value.
 
 see      case.fam:217:10
 
-52 problems
+53 problems
