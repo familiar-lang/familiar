@@ -5,9 +5,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
-use crate::common::{
-    FORMATTED, Run, UNFORMATTED, bytes, fam, fam_command, fill, link_file, link_folder,
-};
+use crate::common::{Run, UNFORMATTED, fam, fam_command};
+use crate::files::{FORMATTED, bytes, fill, link_file, link_folder};
 
 /// What `attack` runs on each hostile project.
 const COMMANDS: [&[&str]; 3] = [&["check"], &["check", "--json"], &["fmt"]];

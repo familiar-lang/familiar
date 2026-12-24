@@ -3,7 +3,8 @@ use std::fmt::Write;
 use std::panic::catch_unwind;
 use std::path::Path;
 
-use crate::common::{fam, problems, project};
+use crate::common::{fam, problems};
+use crate::files::project;
 
 #[test]
 fn each_case_gives_the_problems_it_expects_and_no_other() {

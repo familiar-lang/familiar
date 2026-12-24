@@ -5,4 +5,5 @@ mod cases;
 mod check;
 mod cli;
 mod common;
+mod files;
 mod fmt;

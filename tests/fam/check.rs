@@ -1,8 +1,7 @@
 use std::path::Path;
 
-use crate::common::{
-    FILE_LIMIT, FORMATTED, Run, UNFORMATTED, codes, fam, link_file, link_folder, problems, project,
-};
+use crate::common::{Run, UNFORMATTED, codes, fam, problems};
+use crate::files::{FILE_LIMIT, FORMATTED, link_file, link_folder, project};
 
 #[test]
 fn a_bad_project_file_prints_its_problem_and_exits_1() {

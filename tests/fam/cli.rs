@@ -1,4 +1,5 @@
-use crate::common::{bytes, fam, project};
+use crate::common::fam;
+use crate::files::{bytes, project};
 
 #[test]
 fn check_in_a_project_folder_prints_no_problems_and_exits_0() {

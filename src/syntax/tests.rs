@@ -4,7 +4,7 @@ use strum::IntoEnumIterator;
 
 use super::lexer::{TokenKind, lex};
 use super::{Node, NodeId, NodeKind, Start, Step, Tree, Visit, declaration_start, parse};
-use crate::tests::FORMATTED;
+use crate::tests::files::FORMATTED;
 
 pub(super) const PATH: &str = "test.fam";
 
