@@ -32,7 +32,7 @@ The new tests, and each frozen test that changes, with its reason.
 
 ## What goes
 
-The code, tests and docs that this makes needless, which the same PR takes out. "none" when nothing is.
+The code, test helpers and docs that this makes needless, which the same PR takes out. A frozen test that goes stands under Tests. "none" when nothing is.
 
 ## Names other issues use
 
