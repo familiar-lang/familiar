@@ -258,6 +258,24 @@ fn a_private_function_is_looked_up_in_the_whole_project() {
     assert_eq!(codes(&three, true), []);
 }
 
+/// The caller's folder may have a private function of its own in what wasn't read.
+#[test]
+fn a_call_isnt_checked_against_another_folders_private_function_when_a_source_isnt_read() {
+    const FUNCTION: &str = "function f(a: Int) -> Int\n{\n    return a\n}\n";
+    const CALL: &str = "function g() -> Int\n{\n    return f()\n}\n";
+    let private = format!("private {FUNCTION}");
+    let own = format!("private function f -> Int\n{{\n    return 1\n}}\n\n{CALL}");
+    for (path, function, call, all_read, expected) in [
+        ("a/x.fam", private.as_str(), CALL, false, &[][..]),
+        ("a/x.fam", &private, &own, true, &[]),
+        ("b/x.fam", &private, CALL, false, &[Code::ArgumentCount]),
+        ("a/x.fam", FUNCTION, CALL, false, &[Code::ArgumentCount]),
+    ] {
+        let sources = [(path, function), ("b/y.fam", call)];
+        assert_eq!(codes(&sources, all_read), expected, "{sources:?}");
+    }
+}
+
 #[test]
 fn a_call_to_a_parameter_that_may_be_a_function_is_no_problem() {
     for (parameters, call, expected) in [

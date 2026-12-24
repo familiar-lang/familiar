@@ -2187,6 +2187,11 @@ fn an_unclosed_string_may_hold_the_closing_brace() {
             "Expected the string's closing quote, found the end of the line.",
         )],
     );
+    assert_body(
+        "{ return -\"a }",
+        &[(3, Return, "return -\"a }"), (4, Unread, "-\"a }")],
+        &[(at(2, 10), "`fam` doesn't read this expression yet.")],
+    );
 }
 
 #[test]

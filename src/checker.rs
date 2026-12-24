@@ -353,7 +353,11 @@ impl<'a> Body<'a> {
         if self.may_be_parameter(text) {
             return None;
         }
-        *self.functions.get(text)?
+        let (function, declared) = (*self.functions.get(text)?)?;
+        let is_another_folders = function.parse.tree.is_private(function.id)
+            && top_folder(&function.parse.path) != top_folder(&self.parse.path);
+        // This folder may have a private function of the name in what wasn't read.
+        (self.all_known || !is_another_folders).then_some((function, declared))
     }
 
     /// Whether a call to `name` may mean a parameter: one of a type `fam` doesn't know, which may be a function, or one that wasn't read.

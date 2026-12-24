@@ -30,3 +30,9 @@ function most() -> Int
 {
     return max(1, 2) // FAM0011
 }
+
+// What `title` gives isn't known, so nothing is said about its value.
+function noArrow()
+{
+    return title()
+}
