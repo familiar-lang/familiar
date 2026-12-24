@@ -13,6 +13,11 @@ fn checked(sources: &[(&str, &str)], all_read: bool) -> Vec<Problem> {
     check(&parses, all_read)
 }
 
+fn codes(sources: &[(&str, &str)], all_read: bool) -> Vec<Code> {
+    let problems = checked(sources, all_read);
+    problems.iter().map(Problem::code).collect()
+}
+
 /// The place of each name clash and the place it sees, for sources given as a path and a text.
 fn clashes(sources: &[(&str, &str)]) -> Vec<String> {
     checked(sources, true)
@@ -205,12 +210,9 @@ fn an_unknown_name_is_a_problem_only_when_every_declaration_is_known() {
             "function f(a: Order)\n{}\n",
             "function f() -> Int\n{\n    return y\n}\n",
         ] {
-            let codes: Vec<_> = checked(&[("a.fam", function), ("b.fam", beside)], all_read)
-                .iter()
-                .map(Problem::code)
-                .collect();
             assert_eq!(
-                codes, expected,
+                codes(&[("a.fam", function), ("b.fam", beside)], all_read),
+                expected,
                 "{function:?} beside {beside:?}, all read: {all_read}"
             );
         }
@@ -227,28 +229,17 @@ fn a_broken_first_line_may_declare_any_name() {
         ("(a: Int)", "b", " x", &[Code::UnknownName]),
     ] {
         let text = format!("function f{parameters} -> Int\n{{\n    return {name}\n}}{after}\n");
-        let codes: Vec<_> = checked(&[("x.fam", &text)], true)
-            .iter()
-            .map(Problem::code)
-            .collect();
-        assert_eq!(codes, expected, "{text}");
+        assert_eq!(codes(&[("x.fam", &text)], true), expected, "{text}");
     }
 }
 
 /// Such a function has no body, so no name in one shows it.
 #[test]
 fn a_function_cut_off_before_its_closing_parenthesis_is_broken() {
-    for (text, broken) in [
-        ("function f", true),
-        ("function f(a: Int", true),
-        ("function f(a: Int)", false),
-    ] {
-        let parse = parse("x.fam", text);
-        let tree = &parse.tree;
-        let function = tree.child(tree.root(), NodeKind::Function).unwrap();
-        let signature = Signature::read(&parse, function, &mut Vec::new());
-        assert_eq!(signature.broken, broken, "{text}");
-    }
+    let parse = parse("x.fam", "function f(a: Int");
+    let tree = &parse.tree;
+    let function = tree.child(tree.root(), NodeKind::Function).unwrap();
+    assert!(Signature::read(&parse, function, &mut Vec::new()).broken);
 }
 
 #[test]

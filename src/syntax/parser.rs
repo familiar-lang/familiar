@@ -250,19 +250,19 @@ impl Parser<'_> {
             .next_token()
             .filter(|token| token.kind == TokenKind::Reserved)
             .map(|token| token.text.clone());
-        if let Some(word) = &reserved {
-            self.reserved_names.insert(word.clone());
+        if reserved.is_some() {
             self.advance();
         } else {
             self.require(TokenKind::Name, what)?;
         }
         self.take_until(ends_gap);
-        if let Some(word) = reserved
-            && self.peek() == Some(followed_by)
-        {
-            let reason =
-                format!("`{word}` is a reserved word, so nothing can have it as its name.");
-            self.report(index, Code::ReservedWord, reason);
+        if let Some(word) = reserved {
+            if self.peek() == Some(followed_by) {
+                let reason =
+                    format!("`{word}` is a reserved word, so nothing can have it as its name.");
+                self.report(index, Code::ReservedWord, reason);
+            }
+            self.reserved_names.insert(word);
         }
         Ok(())
     }
@@ -422,17 +422,14 @@ impl Parser<'_> {
     /// Reads one expression into a node, `parent`'s last child, and reports what is wrong with it.
     /// Returns whether text after it may go on from it. When none may, the text up to the end of the statement is taken.
     fn expression(&mut self, parent: NodeId) -> bool {
-        if self.is_reserved_name() {
-            self.leaf(parent, NodeKind::Incomplete);
-            return true;
-        }
         let first = self.next_token();
         // `None` for a form that isn't read.
         let value = match first.map(|token| (token.kind, token.text.as_str())) {
+            _ if self.is_reserved_name() => Some(NodeKind::Incomplete),
             Some((TokenKind::String, _)) => Some(NodeKind::String),
             Some((TokenKind::Int, _)) => Some(NodeKind::Int),
             Some((TokenKind::Reserved, "true" | "false")) => Some(NodeKind::Bool),
-            Some((TokenKind::Name, _)) => (!self.dot_follows()).then_some(NodeKind::Name),
+            Some((TokenKind::Name, _)) if !self.dot_follows() => Some(NodeKind::Name),
             Some((TokenKind::UnclosedString, _)) => {
                 let line_end = Some(TokenKind::Newline);
                 self.expected_at(
@@ -443,10 +440,8 @@ impl Parser<'_> {
                 self.leaf(parent, NodeKind::Incomplete);
                 return false;
             }
-            Some((TokenKind::OpenParen, _) | (TokenKind::Reserved, "match" | "try" | "none")) => {
-                None
-            }
-            _ if first.is_some_and(is_operator) => None,
+            Some((TokenKind::Name, _) | (TokenKind::Reserved, "match" | "try" | "none")) => None,
+            _ if first.is_some_and(starts_unread) => None,
             _ => {
                 self.expected("a value");
                 self.skip(parent, statement_end());
@@ -464,8 +459,7 @@ impl Parser<'_> {
     /// The value is `parent`'s last child. Text that goes on from it, on its line or below, is one problem, and goes into one `Unread` node with the value.
     fn rest_of_value(&mut self, parent: NodeId) {
         self.take(TokenKind::Space);
-        let goes_on = |token: &Token| token.kind == TokenKind::OpenParen || is_operator(token);
-        if self.next_token().is_some_and(goes_on) {
+        if self.next_token().is_some_and(starts_unread) {
             self.report_unread(self.next_token_index, "this expression");
         } else if self.require_end(statement_end()).is_ok() {
             if !self.take_to_code(goes_on_from_value) {
@@ -566,7 +560,7 @@ impl Parser<'_> {
             .map(|token| token.text.as_str())
     }
 
-    /// Whether the next token is a reserved word that the function gave a parameter as its name. Each reader of a value asks it first.
+    /// Each reader of a value asks this first, since the word is that name wherever a value goes.
     fn is_reserved_name(&self) -> bool {
         self.next_token()
             .is_some_and(|token| self.reserved_names.contains(&token.text))
@@ -701,15 +695,18 @@ fn starts_header_line(token: &Token) -> bool {
     HEADER_WORDS.contains(&token.text.as_str())
 }
 
-/// Whether `token` is an operator or the first character of one. A `.` and a `[` count as operators.
-/// The kind alone doesn't say, since a character that is no token of the language, such as `#`, has the same one.
-fn is_operator(token: &Token) -> bool {
+/// Whether `token` starts text that `fam` doesn't read yet, where a value starts or after one: a `(` or an operator, which a `.` and a `[` count as.
+/// `GOES_ON_AFTER` also holds a `,` and a `:`, which have kinds of their own and are neither.
+fn starts_unread(token: &Token) -> bool {
     let text = token.text.as_str();
-    token.kind == TokenKind::Unknown && (matches!(text, "." | "[") || GOES_ON_AFTER.contains(&text))
+    match token.kind {
+        TokenKind::OpenParen => true,
+        TokenKind::Unknown => matches!(text, "." | "[") || GOES_ON_AFTER.contains(&text),
+        _ => false,
+    }
 }
 
 /// Whether a line that starts with `token` goes on from the value above it.
-/// The lexer has no kind of its own for most operators, for a `.` or for a character that is no token of the language, such as `#`.
 fn goes_on_from_value(token: &Token) -> bool {
     matches!(token.kind, TokenKind::Unknown | TokenKind::TripleEquals)
 }

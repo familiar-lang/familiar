@@ -1039,10 +1039,13 @@ fn header_lines_with_no_body_are_two_problems() {
     );
 }
 
-/// Asserts that `nodes` is every node in a `return` of `value`, and that the `return` on the line below is read. `problem` is the one problem, if any, as its column and its reason.
-fn assert_returned(value: &str, nodes: &[(usize, NodeKind, &str)], problem: Option<(usize, &str)>) {
+/// Asserts that `nodes` is every node in a `return` of `value`, that `problem` is the one problem, if any, and that the `return` on the line below is read.
+fn assert_returned(
+    value: &str,
+    nodes: &[(usize, NodeKind, &str)],
+    problem: Option<(Position, &str)>,
+) {
     let statement = format!("return {value}");
-    let problem = problem.map(|(column, reason)| (at(3, column), reason));
     assert_body(
         &format!("{{\n    {statement}\n    return\n}}"),
         &[
@@ -1073,7 +1076,7 @@ fn a_return_holds_one_value() {
 fn an_expression_fam_doesnt_read_is_unread() {
     let reason = "`fam` doesn't read this expression yet.";
     for form in ["+ a", "? a", "[1]", "!isOpen", ".5", "a.b", "a.b(1)", "a."] {
-        assert_returned(form, &[(4, Unread, form)], Some((12, reason)));
+        assert_returned(form, &[(4, Unread, form)], Some((at(3, 12), reason)));
     }
     for (kind, value, rest) in [
         (Name, "a", " + 1"),
@@ -1092,7 +1095,7 @@ fn an_expression_fam_doesnt_read_is_unread() {
         assert_returned(
             &expression,
             &[(4, Unread, &expression), (5, kind, value)],
-            Some((12 + value.len() + spaces, reason)),
+            Some((at(3, 12 + value.len() + spaces), reason)),
         );
     }
 }
@@ -1114,16 +1117,15 @@ fn a_token_that_starts_no_value_is_a_problem() {
         ("$x", "an unknown character"),
     ] {
         let reason = format!("Expected a value, found {found}.");
-        assert_returned(text, &[(4, Skipped, text)], Some((12, &reason)));
+        assert_returned(text, &[(4, Skipped, text)], Some((at(3, 12), &reason)));
     }
 }
 
 #[test]
 fn a_use_of_a_reserved_word_given_as_a_name_is_no_second_problem() {
-    let reasons = |problems: &[Problem]| -> Vec<String> {
-        let reasons = problems.iter().map(Problem::reason);
-        reasons.map(str::to_owned).collect()
-    };
+    fn reasons(problems: &[Problem]) -> Vec<&str> {
+        problems.iter().map(Problem::reason).collect()
+    }
     for word in RESERVED {
         for (type_after, problem) in [
             (": Int", (Code::ReservedWord, at(1, 12))),
@@ -1345,17 +1347,8 @@ fn a_return_type_that_isnt_read_goes_on_over_an_else() {
 /// Asserts that a returned `"a"` and `rest` after it are one `Unread` that gives one problem, and that the `return` on the line below is read.
 fn assert_goes_on(rest: &str, position: Position, reason: &str) {
     let value = format!("\"a\"{rest}");
-    let statement = format!("return {value}");
-    assert_body(
-        &format!("{{\n    {statement}\n    return\n}}"),
-        &[
-            (3, Return, &statement),
-            (4, Unread, &value),
-            (5, NodeKind::String, "\"a\""),
-            (3, Return, "return"),
-        ],
-        &[(position, reason)],
-    );
+    let nodes = [(4, Unread, value.as_str()), (5, NodeKind::String, "\"a\"")];
+    assert_returned(&value, &nodes, Some((position, reason)));
 }
 
 #[test]
@@ -1514,25 +1507,12 @@ fn an_unclosed_string_in_brackets_ends_its_statement() {
 #[test]
 fn what_a_return_holds_goes_on_over_lines() {
     let reason = "`fam` doesn't read this expression yet.";
-    for (value, held, column) in [
-        ("g(\n        a\n    )", &[(5, Name, "g")][..], 13),
-        ("(\n        a\n    )", &[], 12),
-    ] {
-        let statement = format!("return {value}");
-        assert_body(
-            &format!("{{\n    {statement}\n    return \"ok\"\n}}"),
-            &[
-                &[(3, Return, statement.as_str()), (4, Unread, value)],
-                held,
-                &[
-                    (3, Return, "return \"ok\""),
-                    (4, NodeKind::String, "\"ok\""),
-                ],
-            ]
-            .concat(),
-            &[(at(3, column), reason)],
-        );
-    }
+    let call = "g(\n        a\n    )";
+    let nodes = [(4, Unread, call), (5, Name, "g")];
+    assert_returned(call, &nodes, Some((at(3, 13), reason)));
+    let parentheses = "(\n        a\n    )";
+    let nodes = [(4, Unread, parentheses)];
+    assert_returned(parentheses, &nodes, Some((at(3, 12), reason)));
 }
 
 #[test]

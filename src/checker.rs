@@ -24,7 +24,6 @@ enum Group<'a> {
 /// The types `fam` reads.
 const TYPES: [Type; 3] = [Type::Bool, Type::Int, Type::String];
 
-/// The built-in failures that have no fields, so each name alone may be a value.
 const BUILT_IN_FAILURES: [&str; 4] = ["NotFound", "Conflict", "Unauthenticated", "Forbidden"];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -239,7 +238,7 @@ fn check_body(function: &Function, all_known: bool) -> Vec<Problem> {
     problems
 }
 
-/// What the check of one body needs. It judges each node once, as the walk leaves it.
+/// Judges each node once, as the walk leaves it.
 struct Body<'a> {
     parse: &'a Parse,
     signature: &'a Signature<'a>,
@@ -349,7 +348,6 @@ impl<'a> Body<'a> {
     }
 }
 
-/// The problem of a name that no parameter or local has.
 fn unknown_name(parse: &Parse, name: &Token) -> Problem {
     let text = name.text.as_str();
     let location = parse.location(name);
