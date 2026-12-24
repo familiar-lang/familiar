@@ -30,6 +30,10 @@ What a user of `fam` can do when this is done. One or two sentences.
 
 The new tests, and each frozen test that changes, with its reason.
 
+## What goes
+
+The code, test helpers and docs that this makes needless, which the same PR takes out. A frozen test that goes stands under Tests. "none" when nothing is.
+
 ## Names other issues use
 
 The modules and functions that a later issue builds on. "none" when there are none.
