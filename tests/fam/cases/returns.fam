@@ -231,3 +231,8 @@ function callToNothing()
 {
     return save() // FAM0012
 }
+
+function brokenCallToAnotherType() -> Int
+{
+    return sameType(1 2) // FAM0005
+}

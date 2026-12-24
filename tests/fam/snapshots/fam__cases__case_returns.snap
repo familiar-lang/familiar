@@ -163,4 +163,7 @@ FAM0012  wrong type                            case.fam:232:12
 
 see      case.fam:217:10
 
-53 problems
+FAM0005  syntax problem                        case.fam:237:23
+         Expected `,` or `)`, found a number.
+
+54 problems
