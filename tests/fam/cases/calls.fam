@@ -68,9 +68,9 @@ function unknownFunctions(count: Int) -> Int
     return Élan(1) // FAM0011
 }
 
-// A call means the function, also where a parameter has its name.
+// A call means the function, also where a number has its name.
 
-function parameterOfItsName(add: () -> Bool) -> Int // FAM0005
+function parameterOfItsName(add: Int) -> Int
 {
     return add(1) // FAM0014
 }

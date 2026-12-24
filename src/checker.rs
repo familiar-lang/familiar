@@ -349,8 +349,17 @@ impl<'a> Body<'a> {
 
     /// The function that a call to `name` means, with the token of its name. `None` when that isn't known, or when the function may have parameters that weren't read.
     fn called(&self, name: &Token) -> Option<(&'a Function<'a>, &'a Token)> {
-        let called = *self.functions.get(name.text.as_str())?;
+        let text = name.text.as_str();
+        if self.may_be_parameter(text) {
+            return None;
+        }
+        let called = *self.functions.get(text)?;
         called.filter(|(function, _)| !function.signature.broken)
+    }
+
+    /// Whether a call to `name` may mean a parameter. One of a type `fam` doesn't know may be a function.
+    fn may_be_parameter(&self, name: &str) -> bool {
+        self.names.get(name) == Some(&None)
     }
 
     /// Judges a call, but not the names in its arguments. A call stands only where a value is needed, so one that gives nothing is a problem.
@@ -400,8 +409,7 @@ impl<'a> Body<'a> {
     /// The problem of a call to a function that nothing declares. `None` when one may have the name.
     fn unknown_function(&self, name: &Token) -> Option<Problem> {
         let text = name.text.as_str();
-        // A parameter of a type `fam` doesn't know may be a function.
-        let may_be_parameter = self.signature.broken || self.names.get(text) == Some(&None);
+        let may_be_parameter = self.signature.broken || self.may_be_parameter(text);
         let may_be_unread = !self.all_known && !BUILT_IN_FUNCTIONS.contains(&text);
         if self.functions.contains_key(text) || may_be_parameter || may_be_unread {
             return None;

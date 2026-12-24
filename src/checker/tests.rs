@@ -261,6 +261,9 @@ fn a_call_to_a_parameter_that_may_be_a_function_is_no_problem() {
     for (parameters, call, expected) in [
         ("a: () -> Int", "a()", &[][..]),
         ("a: Int", "a()", &[Code::UnknownName]),
+        // The parameter has the name of a function of the project.
+        ("f: () -> Int", "f()", &[]),
+        ("f: Int", "f()", &[Code::ArgumentCount]),
         ("a", "b()", &[]),
         ("a: Int", "b()", &[Code::UnknownName]),
         ("max: () -> Int", "max(1)", &[]),
