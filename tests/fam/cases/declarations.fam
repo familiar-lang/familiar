@@ -20,3 +20,19 @@ function label() -> Date
 {
     return "a"
 }
+
+function title() -> Title
+{
+    return Title("a")
+}
+
+function most() -> Int
+{
+    return max(1, 2) // FAM0011
+}
+
+// A call to a function with a return type gives a value, also when the type isn't known.
+function noArrow()
+{
+    return title() // FAM0012
+}

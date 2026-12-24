@@ -18,12 +18,17 @@ fn codes(sources: &[(&str, &str)], all_read: bool) -> Vec<Code> {
     problems.iter().map(Problem::code).collect()
 }
 
-/// The place of each name clash and the place it sees, for sources given as a path and a text.
+/// The problem's place and the place it sees.
+fn sees(problem: &Problem) -> String {
+    format!("{} sees {}", problem.location(), problem.see().unwrap())
+}
+
+/// What each name clash sees, for sources given as a path and a text.
 fn clashes(sources: &[(&str, &str)]) -> Vec<String> {
     checked(sources, true)
         .iter()
         .filter(|problem| problem.code() == Code::NameClash)
-        .map(|problem| format!("{} sees {}", problem.location(), problem.see().unwrap()))
+        .map(sees)
         .collect()
 }
 
@@ -209,6 +214,7 @@ fn an_unknown_name_is_a_problem_only_when_every_declaration_is_known() {
             "function f() -> Order\n{}\n",
             "function f(a: Order)\n{}\n",
             "function f() -> Int\n{\n    return y\n}\n",
+            "function f() -> Int\n{\n    return g()\n}\n",
         ] {
             assert_eq!(
                 codes(&[("a.fam", function), ("b.fam", beside)], all_read),
@@ -216,6 +222,109 @@ fn an_unknown_name_is_a_problem_only_when_every_declaration_is_known() {
                 "{function:?} beside {beside:?}, all read: {all_read}"
             );
         }
+    }
+}
+
+#[test]
+fn a_built_in_function_is_named_as_one_unless_the_project_has_its_own() {
+    for name in ["min", "max", "abs"] {
+        let call = format!("function f() -> Int\n{{\n    return {name}(1)\n}}\n");
+        let own = format!("function {name}(a: Int, b: Int) -> Int\n{{\n    return a\n}}\n");
+        // The source that isn't read may declare a function of any name.
+        for all_read in [true, false] {
+            let problems = checked(&[("a.fam", &call)], all_read);
+            let found: Vec<_> = problems.iter().map(|p| (p.code(), p.reason())).collect();
+            let reason = format!("`{name}` is built in, and `fam` doesn't read it yet.");
+            assert_eq!(found, [(Code::UnknownName, reason.as_str())]);
+            assert_eq!(
+                codes(&[("a.fam", &call), ("b.fam", &own)], all_read),
+                [Code::ArgumentCount],
+                "{name}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_private_function_is_looked_up_in_the_whole_project() {
+    const PRIVATE: &str = "private function f(a: Int) -> Int\n{\n    return a\n}\n";
+    const CALL: &str = "function g() -> Int\n{\n    return f()\n}\n";
+    let two = [("a/x.fam", PRIVATE), ("b/y.fam", CALL)];
+    let problems = checked(&two, true);
+    let found: Vec<_> = problems.iter().map(|p| (p.code(), sees(p))).collect();
+    let expected = "b/y.fam:3 sees a/x.fam:1".to_owned();
+    assert_eq!(found, [(Code::ArgumentCount, expected)]);
+    let three = [&two[..], &[("c/z.fam", PRIVATE)]].concat();
+    assert_eq!(codes(&three, true), []);
+}
+
+/// The caller's folder may have a private function of its own in what wasn't read.
+#[test]
+fn a_call_isnt_checked_against_another_folders_private_function_when_a_source_isnt_read() {
+    const FUNCTION: &str = "function f(a: Int) -> Int\n{\n    return a\n}\n";
+    const CALL: &str = "function g() -> Int\n{\n    return f()\n}\n";
+    let private = format!("private {FUNCTION}");
+    let own = format!("private function f -> Int\n{{\n    return 1\n}}\n\n{CALL}");
+    for (path, function, call, all_read, expected) in [
+        ("a/x.fam", private.as_str(), CALL, false, &[][..]),
+        ("a/x.fam", &private, &own, true, &[]),
+        ("b/x.fam", &private, CALL, false, &[Code::ArgumentCount]),
+        ("a/x.fam", FUNCTION, CALL, false, &[Code::ArgumentCount]),
+    ] {
+        let sources = [(path, function), ("b/y.fam", call)];
+        assert_eq!(codes(&sources, all_read), expected, "{sources:?}");
+    }
+}
+
+#[test]
+fn a_call_that_isnt_checked_gives_no_type() {
+    const G: &str = "function g() -> String\n{\n    return \"a\"\n}\n";
+    const BODY: &str = "{\n    return g()\n}\n";
+    let private = format!("private {G}");
+    // With no `->`, the question is whether the call gives a value at all.
+    for arrow in [" -> Int", ""] {
+        for (parameters, clause) in [("g: () -> Int", ""), ("a: Int", "\nwhere a > 0")] {
+            let text = format!("function f({parameters}){arrow}{clause}\n{BODY}");
+            assert_eq!(codes(&[("x.fam", &text), ("y.fam", G)], true), [], "{text}");
+        }
+        let caller = format!("function f(){arrow}\n{BODY}");
+        let folders = [("a/x.fam", private.as_str()), ("b/y.fam", &caller)];
+        assert_eq!(codes(&folders, false), [], "{caller}");
+        assert_eq!(codes(&folders, true), [Code::WrongType], "{caller}");
+    }
+}
+
+/// A name that the code wrote goes in `names`, so the reason holds only its number.
+#[test]
+fn the_reason_of_a_call_holds_no_name_that_the_code_wrote() {
+    const G: &str = "function g(a: Int) -> Int\n{\n    return a\n}\n";
+    for call in ["f()", "g()", "g(\"a\")", "h()", "Int(1)"] {
+        let text = format!("function caller() -> Int\n{{\n    return {call}\n}}\n");
+        let problems = checked(&[("x.fam", &text), ("y.fam", F), ("z.fam", G)], true);
+        let reasons: Vec<_> = problems.iter().map(Problem::reason).collect();
+        assert!(
+            matches!(reasons[..], [reason] if reason.contains("`{0}`")),
+            "{call}: {reasons:?}"
+        );
+    }
+}
+
+#[test]
+fn a_call_to_a_parameter_that_may_be_a_function_is_no_problem() {
+    for (parameters, call, expected) in [
+        ("a: () -> Int", "a()", &[][..]),
+        ("a: Int", "a()", &[Code::UnknownName]),
+        // The parameter has the name of a function of the project.
+        ("f: () -> Int", "f()", &[]),
+        ("f: Int", "f()", &[Code::ArgumentCount]),
+        ("a", "b()", &[]),
+        ("a: Int", "b()", &[Code::UnknownName]),
+        ("max: () -> Int", "max(1)", &[]),
+        ("max: Int", "max(1)", &[Code::UnknownName]),
+        ("a", "max(1)", &[]),
+    ] {
+        let text = format!("function f({parameters}) -> Int\n{{\n    return {call}\n}}\n");
+        assert_eq!(codes(&[("x.fam", &text)], true), expected, "{text}");
     }
 }
 

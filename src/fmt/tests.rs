@@ -49,6 +49,15 @@ fn format_writes_the_one_format() {
             "function f() { return \"a\"\n return \"b\" }",
             "function f()\n{\n    return \"a\"\n    return \"b\"\n}\n",
         ),
+        // A call's arguments, on one line and on several.
+        (
+            "function f() { return g ( h( ),1 ,  a ) }",
+            "function f()\n{\n    return g(h(), 1, a)\n}\n",
+        ),
+        (
+            "function f() { return g(\nh(\n)\n,\n1) }",
+            "function f()\n{\n    return g(h(), 1)\n}\n",
+        ),
         // Parameters on one line, and on several.
         (
             "function f( a :Int,b:  Bool ) {}",
@@ -318,7 +327,8 @@ fn every_kind_of_node_is_in_a_source_or_only_in_broken_text() {
             | NodeKind::Name
             | NodeKind::Int
             | NodeKind::Bool
-            | NodeKind::String => false,
+            | NodeKind::String
+            | NodeKind::Call => false,
         };
         let found = in_sources(|step| step == Step::Enter(kind));
         assert_ne!(found, only_broken, "{kind:?}");

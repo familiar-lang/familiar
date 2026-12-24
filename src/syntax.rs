@@ -133,7 +133,9 @@ pub(crate) enum NodeKind {
     Bool,
     /// A string with its closing quote.
     String,
-    /// An expression that breaks off, such as a string with no closing quote, or a use of a reserved word that the function gave a parameter as its name.
+    /// Its name is its own first token, and its children are its arguments and nothing else.
+    Call,
+    /// An expression that breaks off, such as a string with no closing quote or a call that isn't read to its `)`, or a use of a reserved word that the function gave a parameter as its name.
     Incomplete,
     /// A form the design allows and `fam` doesn't read yet, or a value and the text that goes on from it, with the value's node as its child.
     Unread,
@@ -188,6 +190,10 @@ impl Tree {
         let id = self.add(parent, kind, self.node(child).tokens.start);
         self.node_mut(id).children.push(child);
         id
+    }
+
+    fn set_kind(&mut self, id: NodeId, kind: NodeKind) {
+        self.node_mut(id).kind = kind;
     }
 
     /// The node ends before the token at `end`.
@@ -279,9 +285,17 @@ impl Tree {
         self.tokens.get(self.node(id).tokens.start)
     }
 
-    /// A line break inside a block comment counts too.
+    /// Whether the node starts on the line of the code before it and ends on that line. A line break inside a block comment counts too.
     pub(crate) fn is_on_one_line(&self, id: NodeId) -> bool {
-        !self.text_of(id).contains('\n')
+        self.follows_code(self.node(id).tokens.start) && !self.text_of(id).contains('\n')
+    }
+
+    /// Whether code stands before the token at `index` on its line.
+    fn follows_code(&self, index: usize) -> bool {
+        let before = self.tokens.iter().take(index).rev();
+        before
+            .take_while(|token| token.kind != TokenKind::Newline)
+            .any(is_code)
     }
 
     /// Gives each node from `id` down as it starts and as it ends, in the order of the text.

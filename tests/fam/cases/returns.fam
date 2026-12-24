@@ -211,3 +211,28 @@ function elseAlone() -> Int
 function textBelow() -> Int
 say x // FAM0005
 {} // FAM0013
+
+// Nothing is said about what a call gives when it isn't read, and a call that gives nothing is one problem.
+
+function save()
+{}
+
+function brokenCall()
+{
+    return sameType(1 2) // FAM0005
+}
+
+function callToValue()
+{
+    return sameType() // FAM0012
+}
+
+function callToNothing()
+{
+    return save() // FAM0012
+}
+
+function brokenCallToAnotherType() -> Int
+{
+    return sameType(1 2) // FAM0005
+}

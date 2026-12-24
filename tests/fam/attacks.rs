@@ -429,6 +429,41 @@ fn a_function_with_many_parameters_is_checked_in_time() {
 }
 
 #[test]
+fn a_call_with_many_arguments_is_checked_in_time() {
+    // A search for a comment from each argument to the end of the call is slow here.
+    let names: Vec<_> = (0..40_000).map(|n| format!("p{n}")).collect();
+    let source = format!(
+        "function f({}: Int) -> Int\n{{\n    return f({})\n}}\n",
+        names.join(": Int, "),
+        names.join(", ")
+    );
+    attack(
+        |project, _| fill(project, &[("arguments.fam", source.as_bytes())]),
+        |command, run, _| {
+            assert_eq!((run.code, run.stderr.as_str()), (0, ""), "{command:?}");
+            assert_reports(&run.stdout, &[], &[]);
+        },
+    );
+}
+
+#[test]
+fn source_that_never_closes_what_it_opens_is_checked_in_time() {
+    // A look back over the blank lines for the end of each call is slow here.
+    let calls = format!(
+        "function f()\n{{\n    return {}{}",
+        "g(".repeat(20_000),
+        "\n".repeat(160_000)
+    );
+    attack(
+        |project, _| fill(project, &[("calls.fam", calls.as_bytes())]),
+        |command, run, _| {
+            assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
+            assert_reports(&run.stdout, &[("FAM0005", 2)], &["calls.fam"]);
+        },
+    );
+}
+
+#[test]
 fn text_that_goes_on_over_many_lines_is_checked_in_time() {
     let unread = 30_000;
     let goes_on = format!(

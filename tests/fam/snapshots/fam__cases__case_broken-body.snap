@@ -1,0 +1,19 @@
+---
+source: tests/fam/cases.rs
+expression: golden
+---
+FAM0005  syntax problem                        case.fam:5:5
+         `fam` doesn't read statements other than `return` yet.
+
+FAM0005  syntax problem                        case.fam:6:18
+         `fam` doesn't read this expression yet.
+
+FAM0012  wrong type                            case.fam:11:12
+         This function returns `String`, and this is `Int`.
+
+FAM0012  wrong type                            case.fam:11:19
+         `broken` takes `Int` here, and this is `String`.
+
+see      case.fam:3:10
+
+4 problems

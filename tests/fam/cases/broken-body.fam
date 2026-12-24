@@ -1,0 +1,12 @@
+// A call is checked against the signature of a function whose body is broken.
+
+function broken(count: Int) -> Int
+{
+    let = 1 // FAM0005
+    return count +* 2 // FAM0005
+}
+
+function caller() -> String
+{
+    return broken("a") // FAM0012 FAM0012
+}
