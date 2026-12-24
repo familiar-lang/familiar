@@ -34,6 +34,7 @@ pub(crate) enum TokenKind {
     Comment,
     Name,
     Reserved,
+    Int,
     String,
     UnclosedString,
     OpenParen,
@@ -48,6 +49,7 @@ pub(crate) enum TokenKind {
     BlockComment,
     TripleEquals,
     ByteOrderMark,
+    /// Most operators, a `.`, a `[`, a `]`, and a character that is no token of the language, such as `#`.
     Unknown,
 }
 
@@ -151,6 +153,10 @@ impl<'a> Lexer<'a> {
             ',' => TokenKind::Comma,
             ';' => TokenKind::Semicolon,
             '=' if take(chars, text, "==") => TokenKind::TripleEquals,
+            c if c.is_ascii_digit() => {
+                take_while(chars, text, |c| c.is_ascii_digit());
+                TokenKind::Int
+            }
             c if starts_name(c) => {
                 take_while(chars, text, continues_name);
                 if RESERVED_WORDS.contains(&text.as_str()) {

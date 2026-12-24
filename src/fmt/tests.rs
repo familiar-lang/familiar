@@ -315,6 +315,9 @@ fn every_kind_of_node_is_in_a_source_or_only_in_broken_text() {
             | NodeKind::ReturnType
             | NodeKind::Body
             | NodeKind::Return
+            | NodeKind::Name
+            | NodeKind::Int
+            | NodeKind::Bool
             | NodeKind::String => false,
         };
         let found = in_sources(|step| step == Step::Enter(kind));
@@ -337,6 +340,7 @@ fn every_kind_of_token_is_in_a_source_or_only_in_broken_text() {
             | TokenKind::Comment
             | TokenKind::Name
             | TokenKind::Reserved
+            | TokenKind::Int
             | TokenKind::String
             | TokenKind::OpenParen
             | TokenKind::CloseParen

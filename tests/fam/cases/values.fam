@@ -1,0 +1,318 @@
+// Numbers, `true`, `false` and names as values, right and wrong.
+
+function number() -> Int
+{
+    return 42
+}
+
+function truth() -> Bool
+{
+    return true
+}
+
+function otherValue() -> Int
+{
+    return false // FAM0012
+}
+
+function otherNumber() -> String
+{
+    return 42 // FAM0012
+}
+
+function otherParameter(count: Int) -> String
+{
+    return count // FAM0012
+}
+
+function misspelled(count: Int) -> Int
+{
+    return cuont // FAM0011
+    return cuont // FAM0011
+}
+
+function same(count: Int) -> Int
+{
+    return count
+}
+
+function functionName() -> Int
+{
+    return same // FAM0011
+}
+
+function unknownType(count: Number) -> String // FAM0011
+{
+    return count
+}
+
+// An expression that isn't read is one problem, and nothing is said about its type.
+function operators(count: Int, isOpen: Bool) -> String
+{
+    return count + 1 // FAM0005
+    return isOpen ? "a" : "b" // FAM0005
+}
+
+function unknownTypeAndNoArrow(a: Text) // FAM0011
+{
+    return a // FAM0012
+}
+
+function twoOfOneName(a: Int, a: String) -> String
+{
+    return a
+}
+
+function builtIn() -> Int
+{
+    return NotFound // FAM0011
+    return Conflict // FAM0011
+    return Unauthenticated // FAM0011
+    return Forbidden // FAM0011
+}
+
+function dots(count: Int) -> String
+{
+    return Directory.name // FAM0005
+    return count .length // FAM0005
+}
+
+function hashAfter(count: Int) -> String
+{
+    return count # note // FAM0005
+}
+
+function noValue()
+{
+    return 'a' // FAM0005
+    return
+}
+
+// Text that isn't read hides the names below it only when it may hold a statement.
+function belowNoValue() -> Int
+{
+    return 'a' // FAM0005
+    return missing // FAM0011
+}
+
+function aboveAStatement() -> Int
+{
+    return missing // FAM0011
+    var total = 0 // FAM0005
+}
+
+function belowABlockComment() -> Int
+{
+    return cuont /* a // FAM0005
+        b */
+    return missing
+}
+
+function unknownInUnread() -> Int
+{
+    return cuont + 1 // FAM0005
+    return cuont ?? 1 // FAM0005
+    return cuont.length // FAM0005
+}
+
+function belowOneLine() -> Int
+{
+    return cuont + 1 // FAM0005
+    return missing // FAM0011
+}
+
+function belowTwoLines() -> Int
+{
+    return cuont + // FAM0005
+        1
+    return missing
+}
+
+function belowTwoLinesOfNoValue() -> Int
+{
+    return 'a' + // FAM0005
+        1
+    return missing
+}
+
+function belowASemicolon() -> Int
+{
+    ; x // FAM0005
+    return missing
+}
+
+function belowAnElse() -> Int
+{
+    else { } // FAM0005
+    return missing
+}
+
+function tripleEquals(count: Int) -> Int
+{
+    return count === 1 // FAM0005
+}
+
+// A line that starts with a number is a problem of its own.
+function numberBelow() -> Int
+{
+    return "a" // FAM0012
+        1 // FAM0005
+}
+
+function numberBelowAStatement() -> Int
+{
+    var total = 1 // FAM0005
+        1 // FAM0005
+}
+
+function wordBefore(isOpen: Bool) -> Bool
+{
+    return not isOpen // FAM0005
+}
+
+function newBefore() -> Int
+{
+    return new Person(1) // FAM0005
+}
+
+function onlyTrue() -> Int
+{
+    true // FAM0005
+}
+
+function onlyIn() -> Int
+{
+    in // FAM0005
+}
+
+// A line that starts with an operator or a dot is a part of the expression above it.
+function dotBelow() -> Int
+{
+    return Directory
+        .size // FAM0005
+}
+
+function dotBelowComments() -> Int
+{
+    return Directory // Why.
+
+        // More.
+        .size // FAM0005
+}
+
+function questionMarkAndDotBelow(count: Int) -> String
+{
+    return count
+        ?.toString() // FAM0005
+}
+
+function ternaryBelow(isOpen: Bool) -> String
+{
+    return isOpen
+        ? "open" // FAM0005
+        : "closed"
+}
+
+function operatorsBelow(count: Int) -> String
+{
+    return count
+        + 1 // FAM0005
+        + 2
+    return count
+        -1 // FAM0005
+}
+
+function operatorBelowAWord(isOpen: Bool) -> Int
+{
+    return not isOpen // FAM0005
+        && isOpen
+}
+
+function dotsBelowAStatement(count: Int) -> Int
+{
+    var total = count // FAM0005
+        .size()
+        .half()
+    return true // FAM0012
+}
+
+function belowAVar() -> Int
+{
+    var total = 0 // FAM0005
+    return total
+}
+
+function parameterBelowAVar(count: Int) -> String
+{
+    var total = 0 // FAM0005
+    return count // FAM0012
+}
+
+function wordBetween(count: Int) -> Bool
+{
+    return count and count // FAM0005
+}
+
+function wordAfterANumber() -> Int
+{
+    return 1 each // FAM0005
+}
+
+// A reserved word as a parameter's name is one problem, however often it is used.
+function oneWord(in: Int) -> Int // FAM0010
+{
+    return in
+    return in
+    return in
+    return in
+    return in
+}
+
+function otherWords(in: Int) -> Int // FAM0010
+{
+    return true // FAM0012
+    return none // FAM0005
+}
+
+function dotAfterAWord(in: String) -> Int // FAM0010
+{
+    return in.length // FAM0005
+}
+
+function takesIn(in) -> Int // FAM0005
+{
+    return in
+}
+
+function wordInSkippedText(text, match) // FAM0005
+{
+    return match
+    return match
+}
+
+function match(text) // FAM0005 FAM0010
+{
+    return match // FAM0005
+}
+
+function fiveWords(true: Int, false: Int, match: Int, try: Int, none: Int) -> Int // FAM0010 FAM0010 FAM0010 FAM0010 FAM0010
+{
+    return true
+    return false
+    return match
+    return try
+    return none
+}
+
+function wordsAgain(count: Int) -> Int
+{
+    return true // FAM0012
+    return match count // FAM0005
+    return try same(count) // FAM0005
+    return none // FAM0005
+}
+
+function true() -> Int // FAM0010
+{
+    return true // FAM0012
+}

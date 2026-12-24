@@ -6,6 +6,11 @@ type Title = String // FAM0005
 
 const maxSeats = 10 // FAM0005
 
+function seatsLeft() -> Int
+{
+    return maxSeats
+}
+
 function seats() -> Booking
 {
     return "a"

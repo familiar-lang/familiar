@@ -1,6 +1,6 @@
-use super::check;
+use super::{Signature, check};
 use crate::problems::{Code, Problem};
-use crate::syntax::parse;
+use crate::syntax::{NodeKind, parse};
 
 const F: &str = "function f()\n{}\n";
 
@@ -11,6 +11,11 @@ fn checked(sources: &[(&str, &str)], all_read: bool) -> Vec<Problem> {
         .map(|(path, text)| parse(path, text))
         .collect();
     check(&parses, all_read)
+}
+
+fn codes(sources: &[(&str, &str)], all_read: bool) -> Vec<Code> {
+    let problems = checked(sources, all_read);
+    problems.iter().map(Problem::code).collect()
 }
 
 /// The place of each name clash and the place it sees, for sources given as a path and a text.
@@ -200,17 +205,44 @@ fn an_unknown_name_is_a_problem_only_when_every_declaration_is_known() {
         ("say hello\n", true, &[]),
         ("function in()\n{}\n", true, &[Code::UnknownName]),
     ] {
-        for function in ["function f() -> Order\n{}\n", "function f(a: Order)\n{}\n"] {
-            let codes: Vec<_> = checked(&[("a.fam", function), ("b.fam", beside)], all_read)
-                .iter()
-                .map(Problem::code)
-                .collect();
+        for function in [
+            "function f() -> Order\n{}\n",
+            "function f(a: Order)\n{}\n",
+            "function f() -> Int\n{\n    return y\n}\n",
+        ] {
             assert_eq!(
-                codes, expected,
+                codes(&[("a.fam", function), ("b.fam", beside)], all_read),
+                expected,
                 "{function:?} beside {beside:?}, all read: {all_read}"
             );
         }
     }
+}
+
+#[test]
+fn a_broken_first_line_may_declare_any_name() {
+    for (first_lines, name, after, expected) in [
+        ("(count) -> Int", "other", "", &[][..]),
+        ("(a: Int), b: Int) -> Int", "b", "", &[]),
+        ("(var count: Int) -> Int", "count", "", &[]),
+        ("(a: Int -> Int", "b", "", &[]),
+        ("(a: Int) -> Int\nwhere a > 0", "b", "", &[]),
+        ("(a: Int) -> Int?", "b", "", &[Code::UnknownName]),
+        ("(a: Int) -> Int\nuses Clock", "b", "", &[Code::UnknownName]),
+        ("(a: Int) -> Int", "b", " x", &[Code::UnknownName]),
+    ] {
+        let text = format!("function f{first_lines}\n{{\n    return {name}\n}}{after}\n");
+        assert_eq!(codes(&[("x.fam", &text)], true), expected, "{text}");
+    }
+}
+
+/// Such a function has no body, so no name in one shows it.
+#[test]
+fn a_function_cut_off_before_its_closing_parenthesis_is_broken() {
+    let parse = parse("x.fam", "function f(a: Int");
+    let tree = &parse.tree;
+    let function = tree.child(tree.root(), NodeKind::Function).unwrap();
+    assert!(Signature::read(&parse, function, &mut Vec::new()).broken);
 }
 
 #[test]
@@ -223,6 +255,10 @@ fn a_function_gives_the_same_problems_whatever_is_checked_before_it() {
             Some((Code::WrongType, 3)),
         ),
         ("function d( -> Int\n{\n    return \"a\"\n}\n", None),
+        (
+            "function e() -> Int\n{\n    return y\n}\n",
+            Some((Code::UnknownName, 3)),
+        ),
     ];
     for (first, of_first) in functions {
         for (second, of_second) in functions {

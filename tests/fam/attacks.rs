@@ -361,7 +361,7 @@ fn many_functions_of_one_name_are_checked_in_time() {
         "{}function f()\n{{}}\n",
         "function f(a: Int?)\n{}\n\n".repeat(unread)
     );
-    // Only when a `( )` holds nothing does `fam` look for its `)`. A search that goes on past it is slow on these.
+    // `fam` looks for the `)` of each `( )`. A search that goes on past it is slow on these.
     let empty: Vec<_> = (0..20_000)
         .map(|n| format!("function g{n}()\n{{}}\n"))
         .collect();
@@ -397,14 +397,33 @@ fn many_functions_of_one_name_are_checked_in_time() {
 
 #[test]
 fn a_function_with_many_parameters_is_checked_in_time() {
-    // A search for a comment from each parameter to the end of the file is slow here.
-    let parameters: Vec<_> = (0..40_000).map(|n| format!("p{n}: Int")).collect();
-    let source = format!("function f({})\n{{}}\n", parameters.join(", "));
+    let many = 60_000;
+    // A search for a comment from each parameter to the end of the file is slow here, and so is one through the parameters for each name.
+    let names: Vec<_> = (0..many).map(|n| format!("p{n}")).collect();
+    let source = format!(
+        "function f({}: Int) -> Int\n{{\n    return {}\n}}\n",
+        names.join(": Int, "),
+        names.join("\n    return ")
+    );
+    // A search through every reserved word that was given as a name is slow here.
+    let reserved = format!(
+        "function g({}in: Int) -> Int\n{{\n    return var\n{}}}\n",
+        "var: Int, ".repeat(many),
+        "    return in\n".repeat(many)
+    );
     attack(
-        |project, _| fill(project, &[("parameters.fam", source.as_bytes())]),
+        |project, _| {
+            fill(
+                project,
+                &[
+                    ("parameters.fam", source.as_bytes()),
+                    ("reserved.fam", reserved.as_bytes()),
+                ],
+            );
+        },
         |command, run, _| {
-            assert_eq!((run.code, run.stderr.as_str()), (0, ""), "{command:?}");
-            assert_reports(&run.stdout, &[], &[]);
+            assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
+            assert_reports(&run.stdout, &[("FAM0010", many + 1)], &[]);
         },
     );
 }

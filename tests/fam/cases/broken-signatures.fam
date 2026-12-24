@@ -1,4 +1,4 @@
-// First lines that break off or aren't read. Each is one problem, and nothing is said about what the function returns.
+// First lines that break off or aren't read. Each is one problem, and nothing is said about a return type that isn't read.
 
 function a( -> String // FAM0005
 {
@@ -52,9 +52,24 @@ function t() -> Gift // FAM0005
     return "a"
 }
 
+function p a: Int -> Int // FAM0005
+{
+    return a
+}
+
 function o(var count: Int) -> Int // FAM0005
 {
-    return "a"
+    return other
+}
+
+function e(count) -> Int // FAM0005
+{
+    return other
+}
+
+function q(a: Int), b: Int) -> Int // FAM0005
+{
+    return b
 }
 
 function u(count, other: Text) -> Int // FAM0005
@@ -70,6 +85,13 @@ function v(a: Int // Breaks off here.
 function n(seats: Int): String // FAM0005
 {
     return "a"
+}
+
+// A return type that was read still holds when the line below it isn't read.
+function x(a: Int) -> String
+where a > 0 // FAM0005
+{
+    return a // FAM0012
 }
 
 // Nothing is missing in a body that the next function cuts off.
