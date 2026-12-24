@@ -1,3 +1,5 @@
+//! Both test crates include this file, so each uses every item here, on Windows and on Linux.
+
 use std::path::Path;
 
 use tempfile::TempDir;
