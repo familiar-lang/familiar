@@ -1660,21 +1660,6 @@ fn a_call_that_breaks_off_is_incomplete() {
     ] {
         assert_body(body, nodes, &[problem]);
     }
-    assert_body(
-        "{\n    return g(h(",
-        &[
-            (3, Return, "return g(h("),
-            (4, Incomplete, "g(h("),
-            (5, Incomplete, "h("),
-        ],
-        &[
-            (
-                at(2, 1),
-                "Expected `}` to close the body, found the end of the file.",
-            ),
-            (at(4, 1), "Expected a value, found the end of the file."),
-        ],
-    );
     assert_cut_off(
         "function f()\n{\n    return g(a\n",
         &[
@@ -1689,6 +1674,38 @@ fn a_call_that_breaks_off_is_incomplete() {
             "Expected `}` to close the body, found a declaration line.",
         )],
         Some("`,` or `)`"),
+    );
+}
+
+#[test]
+fn a_call_that_the_end_of_the_file_breaks_off_is_incomplete() {
+    let no_brace = "Expected `}` to close the body, found the end of the file.";
+    assert_body(
+        "{\n    return g(h(",
+        &[
+            (3, Return, "return g(h("),
+            (4, Incomplete, "g(h("),
+            (5, Incomplete, "h("),
+        ],
+        &[
+            (at(2, 1), no_brace),
+            (at(4, 1), "Expected a value, found the end of the file."),
+        ],
+    );
+    // No line break comes before the end of the file.
+    assert_function(
+        "function f()\n{ return g(a",
+        &[
+            (2, Parameters, "()"),
+            (2, Body, "{ return g(a"),
+            (3, Return, "return g(a"),
+            (4, Incomplete, "g(a"),
+            (5, Name, "a"),
+        ],
+        &[
+            (at(2, 1), no_brace),
+            (at(2, 13), "Expected `,` or `)`, found the end of the file."),
+        ],
     );
 }
 

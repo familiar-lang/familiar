@@ -277,6 +277,38 @@ fn a_call_isnt_checked_against_another_folders_private_function_when_a_source_is
 }
 
 #[test]
+fn a_call_that_isnt_checked_gives_no_type() {
+    const G: &str = "function g() -> String\n{\n    return \"a\"\n}\n";
+    const CALL: &str = "function f() -> Int\n{\n    return g()\n}\n";
+    for first_lines in [
+        "function f(g: () -> Int) -> Int",
+        "function f(a: Int) -> Int\nwhere a > 0",
+    ] {
+        let text = CALL.replace("function f() -> Int", first_lines);
+        assert_eq!(codes(&[("x.fam", &text), ("y.fam", G)], true), [], "{text}");
+    }
+    let private = format!("private {G}");
+    let folders = [("a/x.fam", private.as_str()), ("b/y.fam", CALL)];
+    assert_eq!(codes(&folders, false), []);
+    assert_eq!(codes(&folders, true), [Code::WrongType]);
+}
+
+/// A name that the code wrote goes in `names`, so the reason holds only its number.
+#[test]
+fn the_reason_of_a_call_holds_no_name_that_the_code_wrote() {
+    const G: &str = "function g(a: Int) -> Int\n{\n    return a\n}\n";
+    for call in ["f()", "g()", "g(\"a\")", "h()", "Int(1)"] {
+        let text = format!("function caller() -> Int\n{{\n    return {call}\n}}\n");
+        let problems = checked(&[("x.fam", &text), ("y.fam", F), ("z.fam", G)], true);
+        let reasons: Vec<_> = problems.iter().map(Problem::reason).collect();
+        assert!(
+            matches!(reasons[..], [reason] if reason.contains("`{0}`")),
+            "{call}: {reasons:?}"
+        );
+    }
+}
+
+#[test]
 fn a_call_to_a_parameter_that_may_be_a_function_is_no_problem() {
     for (parameters, call, expected) in [
         ("a: () -> Int", "a()", &[][..]),

@@ -47,6 +47,7 @@ function otherNumberAndType() -> String
 function otherArguments() -> Int
 {
     return add("a", 1) // FAM0012 FAM0012
+    return add(1, oneArgument(1)) // FAM0012
 }
 
 function otherArgumentInside() -> String

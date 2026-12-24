@@ -248,6 +248,16 @@ fn check_body(function: &Function, functions: &Functions, all_known: bool) -> Ve
     problems
 }
 
+/// What a call means.
+enum Called<'a> {
+    /// The function, with the token of its name.
+    Function(&'a Function<'a>, &'a Token),
+    /// A function that nothing declares.
+    Unknown,
+    /// It isn't known, so nothing is said about the call.
+    Hidden,
+}
+
 /// Judges each node once, as the walk leaves it.
 struct Body<'a> {
     parse: &'a Parse,
@@ -337,7 +347,9 @@ impl<'a> Body<'a> {
             NodeKind::Bool => Some(Type::Bool),
             NodeKind::Name => *self.names.get(tree.name(value)?.text.as_str())?,
             NodeKind::Call => {
-                let (function, _) = self.called(tree.name(value)?)?;
+                let Called::Function(function, _) = self.called(tree.name(value)?) else {
+                    return None;
+                };
                 match function.signature.returns {
                     Returns::Type(returned) => Some(returned),
                     Returns::Nothing | Returns::Hidden => None,
@@ -347,22 +359,27 @@ impl<'a> Body<'a> {
         }
     }
 
-    /// The function that a call to `name` means, with the token of its name. `None` when the call can't be judged.
-    fn called(&self, name: &Token) -> Option<(&'a Function<'a>, &'a Token)> {
+    /// What a call to `name` means.
+    fn called(&self, name: &Token) -> Called<'a> {
         let text = name.text.as_str();
-        if self.may_be_parameter(text) {
-            return None;
+        // It may mean a parameter: one that wasn't read, or one of a type `fam` doesn't know, which may be a function.
+        if self.signature.broken || self.names.get(text) == Some(&None) {
+            return Called::Hidden;
         }
-        let (function, declared) = (*self.functions.get(text)?)?;
-        let is_another_folders = function.parse.tree.is_private(function.id)
-            && top_folder(&function.parse.path) != top_folder(&self.parse.path);
-        // This folder may have a private function of the name in what wasn't read.
-        (self.all_known || !is_another_folders).then_some((function, declared))
-    }
-
-    /// Whether a call to `name` may mean a parameter: one of a type `fam` doesn't know, which may be a function, or one that wasn't read.
-    fn may_be_parameter(&self, name: &str) -> bool {
-        self.signature.broken || self.names.get(name) == Some(&None)
+        match self.functions.get(text) {
+            Some(&Some((function, declared))) => {
+                let is_another_folders = function.parse.tree.is_private(function.id)
+                    && top_folder(&function.parse.path) != top_folder(&self.parse.path);
+                // This folder may have a private function of the name in what wasn't read.
+                if is_another_folders && !self.all_known {
+                    Called::Hidden
+                } else {
+                    Called::Function(function, declared)
+                }
+            }
+            None if self.all_known || BUILT_IN_FUNCTIONS.contains(&text) => Called::Unknown,
+            Some(None) | None => Called::Hidden,
+        }
     }
 
     /// Judges a call, but not the names in its arguments.
@@ -371,8 +388,10 @@ impl<'a> Body<'a> {
         let Some(name) = tree.name(id) else {
             return Vec::new();
         };
-        let Some((function, declared)) = self.called(name) else {
-            return Vec::from_iter(self.unknown_function(name));
+        let (function, declared) = match self.called(name) {
+            Called::Function(function, declared) => (function, declared),
+            Called::Unknown => return vec![unknown_function(self.parse, name)],
+            Called::Hidden => return Vec::new(),
         };
         let problem = |code, token, reason: &str| {
             Problem::new(code, self.parse.location(token), reason)
@@ -407,21 +426,6 @@ impl<'a> Body<'a> {
         problems
     }
 
-    /// The problem of a call to a function that nothing declares. `None` when one may have the name.
-    fn unknown_function(&self, name: &Token) -> Option<Problem> {
-        let text = name.text.as_str();
-        let may_be_unread = !self.all_known && !BUILT_IN_FUNCTIONS.contains(&text);
-        if self.functions.contains_key(text) || self.may_be_parameter(text) || may_be_unread {
-            return None;
-        }
-        let reason = if text.starts_with(|c: char| c.is_ascii_uppercase()) {
-            "`{0}` is written as a type, and `fam` doesn't read a call to one yet."
-        } else {
-            "No function is named `{0}`."
-        };
-        Some(unknown_name(self.parse, name, &BUILT_IN_FUNCTIONS, reason))
-    }
-
     fn check_return(&self, id: NodeId) -> Option<Problem> {
         let tree = &self.parse.tree;
         let value = tree.children(id).first().copied();
@@ -449,6 +453,16 @@ impl<'a> Body<'a> {
         let location = self.parse.location(start);
         Some(Problem::new(Code::WrongType, location, reason))
     }
+}
+
+/// `name` is the one in a call.
+fn unknown_function(parse: &Parse, name: &Token) -> Problem {
+    let reason = if name.text.starts_with(|c: char| c.is_ascii_uppercase()) {
+        "`{0}` is written as a type, and `fam` doesn't read a call to one yet."
+    } else {
+        "No function is named `{0}`."
+    };
+    unknown_name(parse, name, &BUILT_IN_FUNCTIONS, reason)
 }
 
 /// `reason` is for a name that isn't one of `built_in`.
