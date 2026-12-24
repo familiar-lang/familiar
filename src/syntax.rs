@@ -287,9 +287,15 @@ impl Tree {
 
     /// Whether the node starts on the line of the code before it and ends on that line. A line break inside a block comment counts too.
     pub(crate) fn is_on_one_line(&self, id: NodeId) -> bool {
-        let mut before = self.tokens.iter().take(self.node(id).tokens.start).rev();
-        let starts_after = before.find(|token| is_code(token) || token.kind == TokenKind::Newline);
-        starts_after.is_some_and(is_code) && !self.text_of(id).contains('\n')
+        self.follows_code(self.node(id).tokens.start) && !self.text_of(id).contains('\n')
+    }
+
+    /// Whether code stands before the token at `index` on its line.
+    fn follows_code(&self, index: usize) -> bool {
+        let before = self.tokens.iter().take(index).rev();
+        before
+            .take_while(|token| token.kind != TokenKind::Newline)
+            .any(is_code)
     }
 
     /// Gives each node from `id` down as it starts and as it ends, in the order of the text.

@@ -1062,6 +1062,7 @@ fn assert_returned(
 fn a_return_holds_one_value() {
     for (value, kind) in [
         ("\"a\"", NodeKind::String),
+        ("\"\"", NodeKind::String),
         ("42", Int),
         ("true", Bool),
         ("false", Bool),
@@ -1076,7 +1077,16 @@ fn a_return_holds_one_value() {
 fn an_expression_fam_doesnt_read_is_unread() {
     let reason = "`fam` doesn't read this expression yet.";
     for form in [
-        "+ a", "? a", "[1]", "!isOpen", ".5", "a.b", "a.", "1e-9", "1E5",
+        "+ a",
+        "? a",
+        "[1]",
+        "!isOpen",
+        ".5",
+        "a.b",
+        "a.",
+        "1e-9",
+        "1E5",
+        "\"\"\"a\"\"\"",
     ] {
         assert_returned(form, &[(4, Unread, form)], Some((at(3, 12), reason)));
     }
@@ -1760,8 +1770,6 @@ fn what_a_call_doesnt_read_ends_where_the_statement_does() {
             Some((at(3, 14), &format!("Expected a value, found {found}."))),
         );
     }
-    let raw = "\"\"\"a\"\"\"";
-    assert_returned(raw, &[(4, Unread, raw)], Some((at(3, 12), unread)));
 }
 
 #[test]

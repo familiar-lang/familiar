@@ -18,12 +18,17 @@ fn codes(sources: &[(&str, &str)], all_read: bool) -> Vec<Code> {
     problems.iter().map(Problem::code).collect()
 }
 
-/// The place of each name clash and the place it sees, for sources given as a path and a text.
+/// The problem's place and the place it sees.
+fn sees(problem: &Problem) -> String {
+    format!("{} sees {}", problem.location(), problem.see().unwrap())
+}
+
+/// What each name clash sees, for sources given as a path and a text.
 fn clashes(sources: &[(&str, &str)]) -> Vec<String> {
     checked(sources, true)
         .iter()
         .filter(|problem| problem.code() == Code::NameClash)
-        .map(|problem| format!("{} sees {}", problem.location(), problem.see().unwrap()))
+        .map(sees)
         .collect()
 }
 
@@ -246,12 +251,9 @@ fn a_private_function_is_looked_up_in_the_whole_project() {
     const CALL: &str = "function g() -> Int\n{\n    return f()\n}\n";
     let two = [("a/x.fam", PRIVATE), ("b/y.fam", CALL)];
     let problems = checked(&two, true);
-    let [problem] = &problems[..] else {
-        panic!("{} problems", problems.len());
-    };
-    assert_eq!(problem.code(), Code::ArgumentCount);
-    assert_eq!(problem.location().to_string(), "b/y.fam:3");
-    assert_eq!(problem.see().unwrap().to_string(), "a/x.fam:1");
+    let found: Vec<_> = problems.iter().map(|p| (p.code(), sees(p))).collect();
+    let expected = "b/y.fam:3 sees a/x.fam:1".to_owned();
+    assert_eq!(found, [(Code::ArgumentCount, expected)]);
     let three = [&two[..], &[("c/z.fam", PRIVATE)]].concat();
     assert_eq!(codes(&three, true), []);
 }

@@ -322,8 +322,7 @@ impl Report {
         let blocks: String = self.problems.iter().map(Problem::text).collect();
         let count = match self.problems.len() {
             0 => "no problems".to_owned(),
-            1 => "1 problem".to_owned(),
-            count => format!("{count} problems"),
+            count => counted(count, "problem"),
         };
         format!("{blocks}{count}\n")
     }
@@ -377,6 +376,12 @@ pub(crate) fn listed(words: &[&str], last: &str) -> String {
         [only] => format!("`{only}`"),
         [rest @ .., end] => format!("`{}` {last} `{end}`", rest.join("`, `")),
     }
+}
+
+/// The count and what it counts, as in "1 argument" or "2 arguments".
+pub(crate) fn counted(count: usize, thing: &str) -> String {
+    let plural = if count == 1 { "" } else { "s" };
+    format!("{count} {thing}{plural}")
 }
 
 /// The message says what to do next.

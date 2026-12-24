@@ -69,7 +69,7 @@ struct Unexpected;
 
 /// An expression breaks off, and the problem is reported.
 struct BreaksOff {
-    /// The node for the text from the next token on, which the caller takes. `None` when the statement ends there.
+    /// The node that the text from the next token on goes into. With `None` that text is skipped.
     unread: Option<NodeId>,
 }
 
@@ -435,10 +435,8 @@ impl Parser<'_> {
             self.last_expression(node);
         }
         self.end(node);
-        let taken = self.tree.tokens.get(..self.code_end);
-        taken
-            .and_then(<[Token]>::last)
-            .is_some_and(|last| last.kind == TokenKind::UnclosedString)
+        let last = self.tree.tokens.iter().take(self.code_end).next_back();
+        last.is_some_and(|token| token.kind == TokenKind::UnclosedString)
     }
 
     /// Reads the expression a statement ends with, to the end of the statement.
@@ -452,46 +450,18 @@ impl Parser<'_> {
     /// Returns whether text after it may go on from it. When none may, the text up to the end of the statement is taken.
     fn expression(&mut self, parent: NodeId) -> bool {
         let start = self.next_token_index;
-        // The calls that haven't ended, the innermost last.
-        let mut open: Vec<NodeId> = Vec::new();
-        let mut needs_value = true;
-        let read = loop {
-            let holder = open.last().copied().unwrap_or(parent);
-            if needs_value {
-                let kind = self.value_kind(!open.is_empty());
-                if kind == NodeKind::Call {
-                    open.push(self.call(holder));
-                    // Right after the `(`, a `)` ends a call that passes nothing.
-                    needs_value = self.peek() != Some(TokenKind::CloseParen);
-                    continue;
-                }
-                let value = self.value(holder, kind);
-                if value.is_err() {
-                    break value;
-                }
-            }
-            if open.is_empty() {
-                break Ok(());
-            }
-            self.take(TokenKind::Space);
-            let below = self.next_token().is_some_and(ends_line);
-            self.take_until(is_code);
-            needs_value = self.comma();
-            if !needs_value {
-                if !self.take(TokenKind::CloseParen) {
-                    break Err(self.rest_of_argument(holder, below));
-                }
-                self.end(holder);
-                open.pop();
-            }
-        };
+        let mut open = Vec::new();
+        let read = self.values(parent, &mut open);
         self.report_comment(start, "a comment inside an expression");
         let Err(BreaksOff { unread }) = read else {
             return true;
         };
+        let ends = statement_end(open.len());
         if let Some(node) = unread {
-            self.take_text(statement_end(open.len()));
+            self.take_text(ends);
             self.end(node);
+        } else {
+            self.skip(open.last().copied().unwrap_or(parent), ends);
         }
         for call in open {
             self.tree.set_kind(call, NodeKind::Incomplete);
@@ -500,18 +470,48 @@ impl Parser<'_> {
         false
     }
 
+    /// Reads a value, or a call with all that is in it. `open` holds the calls that haven't ended, the innermost last.
+    fn values(&mut self, parent: NodeId, open: &mut Vec<NodeId>) -> Result<(), BreaksOff> {
+        loop {
+            let holder = open.last().copied().unwrap_or(parent);
+            let kind = self.value_kind(!open.is_empty());
+            if kind == NodeKind::Call {
+                open.push(self.call(holder));
+                // Right after the `(`, a `)` ends a call that passes nothing.
+                if self.peek() != Some(TokenKind::CloseParen) {
+                    continue;
+                }
+            } else {
+                self.value(holder, kind)?;
+            }
+            while let Some(&call) = open.last() {
+                self.take_until(is_code);
+                if self.comma() {
+                    break;
+                }
+                if !self.take(TokenKind::CloseParen) {
+                    return Err(self.rest_of_argument(call));
+                }
+                self.end(call);
+                open.pop();
+            }
+            if open.is_empty() {
+                return Ok(());
+            }
+        }
+    }
+
     /// What the next token starts where a value goes: a value or a call, `Unread` for a form that isn't read, or `Skipped` when it starts none.
     fn value_kind(&self, in_call: bool) -> NodeKind {
         let Some(first) = self.next_token() else {
             return NodeKind::Skipped;
         };
-        let after = self.tree.tokens.iter().skip(self.next_token_index).skip(1);
+        let mut after = self.tree.tokens.iter().skip(self.next_token_index).skip(1);
         // What is right after it, such as the exponent of `1e-9`, the `.` of `a.b` or the rest of a `"""`.
         let second = after.clone().next().map_or("", |token| &token.text);
-        let comes_next = |kind, ends_gap: fn(&Token) -> bool| {
-            let next = after.clone().find(|token| ends_gap(token));
-            next.is_some_and(|token| token.kind == kind)
-        };
+        let past_space = after.clone().find(|token| token.kind != TokenKind::Space);
+        let next_on_line = past_space.map(|token| token.kind);
+        let next_code = after.find(|token| is_code(token)).map(|token| token.kind);
         match (first.kind, first.text.as_str()) {
             _ if self.is_reserved_name() => NodeKind::Incomplete,
             (TokenKind::UnclosedString, _) => NodeKind::Incomplete,
@@ -523,14 +523,10 @@ impl Parser<'_> {
             (TokenKind::Reserved, "match" | "try" | "none") => NodeKind::Unread,
             (TokenKind::Name, _) if second == "." => NodeKind::Unread,
             // The name of an argument.
-            (TokenKind::Name, _) if in_call && comes_next(TokenKind::Colon, is_code) => {
+            (TokenKind::Name, _) if in_call && next_code == Some(TokenKind::Colon) => {
                 NodeKind::Unread
             }
-            (TokenKind::Name, _)
-                if comes_next(TokenKind::OpenParen, |token| token.kind != TokenKind::Space) =>
-            {
-                NodeKind::Call
-            }
+            (TokenKind::Name, _) if next_on_line == Some(TokenKind::OpenParen) => NodeKind::Call,
             (TokenKind::Name, _) => NodeKind::Name,
             _ if starts_unread(first) => NodeKind::Unread,
             _ => NodeKind::Skipped,
@@ -557,53 +553,39 @@ impl Parser<'_> {
             }
             NodeKind::Skipped => {
                 self.expected("a value");
-                self.skipped(parent)
+                None
             }
-            _ => {
-                let unclosed = self.peek() == Some(TokenKind::UnclosedString);
-                self.leaf(parent, kind);
-                if !unclosed {
-                    return Ok(());
-                }
+            _ if self.peek() == Some(TokenKind::UnclosedString) => {
                 let line_end = Some(TokenKind::Newline);
                 self.expected_at(index, "the string's closing quote", line_end);
+                self.leaf(parent, kind);
                 None
+            }
+            _ => {
+                self.leaf(parent, kind);
+                return Ok(());
             }
         };
         Err(BreaksOff { unread })
     }
 
-    /// The next token can't follow an argument, `call`'s last child. `below` says whether it is on a line below the argument.
-    fn rest_of_argument(&mut self, call: NodeId, below: bool) -> BreaksOff {
+    /// The next token can't follow an argument, `call`'s last child.
+    fn rest_of_argument(&mut self, call: NodeId) -> BreaksOff {
         let next = self.next_token();
         let is_unread = next.is_some_and(starts_unread);
-        let goes_on = next.is_some_and(|token| {
-            if below {
-                is_unread || goes_on_from_value(token)
-            } else {
-                token.kind != TokenKind::CloseBrace
-            }
-        });
+        let goes_on = if self.tree.follows_code(self.next_token_index) {
+            next.is_some_and(|token| token.kind != TokenKind::CloseBrace)
+        } else {
+            // Any other text below the argument is most likely the next statement.
+            is_unread || next.is_some_and(goes_on_from_value)
+        };
         if is_unread {
             self.report_unread(self.next_token_index, "this expression");
         } else {
             self.expected("`,` or `)`");
         }
-        let unread = if goes_on {
-            Some(self.tree.wrap_last(call, NodeKind::Unread))
-        } else {
-            self.skipped(call)
-        };
+        let unread = goes_on.then(|| self.tree.wrap_last(call, NodeKind::Unread));
         BreaksOff { unread }
-    }
-
-    /// A node for the text from the next token on, or `None` when the statement ends there.
-    fn skipped(&mut self, parent: NodeId) -> Option<NodeId> {
-        let ends = self.next_token().is_none_or(statement_end(0));
-        (!ends).then(|| {
-            self.tree
-                .add(parent, NodeKind::Skipped, self.next_token_index)
-        })
     }
 
     /// The value is `parent`'s last child. Text that goes on from it, on its line or below, is one problem, and goes into one `Unread` node with the value.
@@ -841,7 +823,7 @@ fn starts_unread(token: &Token) -> bool {
     }
 }
 
-/// Whether a line that starts with `token` goes on from the value above it. Inside a call, one that starts with what `starts_unread` names does too.
+/// Whether a line that starts with `token` goes on from the value above it.
 fn goes_on_from_value(token: &Token) -> bool {
     matches!(token.kind, TokenKind::Unknown | TokenKind::TripleEquals)
 }
@@ -905,7 +887,7 @@ fn statement_end(open: usize) -> impl FnMut(&Token) -> bool {
 /// What ends text that may go on over several lines: a token of kind `closing`, or the end of a line.
 /// The text goes on over a line's end while a `(` or `[` is open, or when its last code is one of `goes_on_after`.
 /// It doesn't ask about the line below, which `Parser::take_text` does.
-/// `open` says how many brackets are open before the text. When any is, the text starts with code.
+/// `open` says how many brackets are open before the text. Also then, text that starts at the end of a line ends at once.
 /// It keeps the open brackets and the last code as it is asked, so each text needs a new one.
 #[expect(
     clippy::arithmetic_side_effects,

@@ -21,7 +21,6 @@ function nothing()
 function insideACall() -> Int
 {
     return add(add(1, "a"), "b")
-    return add(1, "")
 }
 
 function otherNumber() -> Int

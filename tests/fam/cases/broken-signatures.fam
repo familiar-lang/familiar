@@ -57,10 +57,12 @@ function p a: Int -> Int // FAM0005
     return a
 }
 
+// A parameter that isn't read may have any name, also that of a function below.
 function o(var count: Int) -> Int // FAM0005
 {
     return other
     return other()
+    return calls(1)
 }
 
 function e(count) -> Int // FAM0005
@@ -110,7 +112,6 @@ function calls() -> Int // FAM0005
     return g(1, 2)
     return j(1, 2)
     return q(1, 2)
-    return x(1, 2)
 }
 
 // Nothing is missing in a body that the next function cuts off.
