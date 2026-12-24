@@ -60,6 +60,7 @@ function p a: Int -> Int // FAM0005
 function o(var count: Int) -> Int // FAM0005
 {
     return other
+    return other()
 }
 
 function e(count) -> Int // FAM0005
@@ -92,6 +93,24 @@ function x(a: Int) -> String
 where a > 0 // FAM0005
 {
     return a // FAM0012
+}
+
+function g(a: Int
+{ // FAM0005
+    return "a"
+}
+
+function j(a: Int
+
+// What `d` returns isn't known, nor how many parameters the others have, so nothing is said about a call.
+function calls() -> Int // FAM0005
+{
+    return d()
+    return e(1, 2)
+    return g(1, 2)
+    return j(1, 2)
+    return q(1, 2)
+    return x(1, 2)
 }
 
 // Nothing is missing in a body that the next function cuts off.

@@ -43,6 +43,7 @@ pub(crate) enum Code {
     UnknownName = 11,
     WrongType = 12,
     MissingReturn = 13,
+    ArgumentCount = 14,
     #[cfg_attr(
         not(test),
         expect(
@@ -70,6 +71,7 @@ impl Code {
             Code::UnknownName => "unknown name",
             Code::WrongType => "wrong type",
             Code::MissingReturn => "missing return",
+            Code::ArgumentCount => "argument count",
             Code::UnhandledFailure => "unhandled failure",
         }
     }

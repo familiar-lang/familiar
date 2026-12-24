@@ -1,0 +1,260 @@
+---
+source: tests/fam/cases.rs
+expression: golden
+---
+FAM0014  argument count                        case.fam:29:12
+         `add` takes 2 arguments, and this call passes 1.
+
+see      case.fam:3:10
+
+FAM0014  argument count                        case.fam:30:12
+         `add` takes 2 arguments, and this call passes 3.
+
+see      case.fam:3:10
+
+FAM0014  argument count                        case.fam:31:12
+         `add` takes 2 arguments, and this call passes 0.
+
+see      case.fam:3:10
+
+FAM0014  argument count                        case.fam:32:12
+         `oneArgument` takes 1 argument, and this call passes 0.
+
+see      case.fam:8:10
+
+FAM0014  argument count                        case.fam:33:12
+         `noParameters` takes 0 arguments, and this call passes 1.
+
+see      case.fam:13:10
+
+FAM0014  argument count                        case.fam:40:12
+         `add` takes 2 arguments, and this call passes 1.
+
+see      case.fam:3:10
+
+FAM0012  wrong type                            case.fam:45:12
+         This function returns `String`, and this is `Int`.
+
+FAM0014  argument count                        case.fam:45:12
+         `add` takes 2 arguments, and this call passes 1.
+
+see      case.fam:3:10
+
+FAM0012  wrong type                            case.fam:50:16
+         `add` takes `Int` here, and this is `String`.
+
+see      case.fam:3:10
+
+FAM0012  wrong type                            case.fam:50:21
+         `add` takes `String` here, and this is `Int`.
+
+see      case.fam:3:10
+
+FAM0012  wrong type                            case.fam:55:12
+         This function returns `String`, and this is `Int`.
+
+FAM0012  wrong type                            case.fam:55:23
+         `add` takes `String` here, and this is `Int`.
+
+see      case.fam:3:10
+
+FAM0012  wrong type                            case.fam:60:12
+         `nothing` returns nothing, so this call has no value.
+
+see      case.fam:18:10
+
+FAM0012  wrong type                            case.fam:61:16
+         `nothing` returns nothing, so this call has no value.
+
+see      case.fam:18:10
+
+FAM0011  unknown name                          case.fam:66:12
+         No function is named `sub`.
+
+FAM0011  unknown name                          case.fam:66:19
+         No parameter or local is named `name` here. `let` declares a local.
+
+FAM0011  unknown name                          case.fam:67:12
+         No function is named `count`.
+
+FAM0011  unknown name                          case.fam:68:12
+         No function is named `Élan`.
+
+FAM0005  syntax problem                        case.fam:73:34
+         `fam` doesn't read this parameter yet.
+
+FAM0014  argument count                        case.fam:75:12
+         `add` takes 2 arguments, and this call passes 1.
+
+see      case.fam:3:10
+
+FAM0011  unknown name                          case.fam:80:12
+         No function is named `sub`.
+
+FAM0011  unknown name                          case.fam:85:12
+         `Date` is written as a type, and `fam` doesn't read a call to one yet.
+
+FAM0011  unknown name                          case.fam:86:12
+         `Int` is written as a type, and `fam` doesn't read a call to one yet.
+
+FAM0011  unknown name                          case.fam:87:12
+         `max` is built in, and `fam` doesn't read it yet.
+
+FAM0005  syntax problem                        case.fam:92:5
+         `fam` doesn't read statements other than `return` yet.
+
+FAM0011  unknown name                          case.fam:93:12
+         No function is named `sub`.
+
+FAM0005  syntax problem                        case.fam:98:33
+         `fam` doesn't read this parameter yet.
+
+FAM0010  reserved word                         case.fam:103:27
+         `in` is a reserved word, so nothing can have it as its name.
+
+FAM0014  argument count                        case.fam:105:12
+         `add` takes 2 arguments, and this call passes 1.
+
+see      case.fam:3:10
+
+FAM0005  syntax problem                        case.fam:112:20
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:113:16
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:114:18
+         Expected `,` or `)`, found a string.
+
+FAM0005  syntax problem                        case.fam:115:27
+         Expected `,` or `)`, found a name.
+
+FAM0011  unknown name                          case.fam:116:16
+         No parameter or local is named `cuont` here. `let` declares a local.
+
+FAM0005  syntax problem                        case.fam:116:27
+         Expected `,` or `)`, found a name.
+
+FAM0012  wrong type                            case.fam:117:16
+         `nothing` returns nothing, so this call has no value.
+
+see      case.fam:18:10
+
+FAM0005  syntax problem                        case.fam:117:27
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:118:19
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:123:18
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:124:12
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:125:15
+         Expected the end of the line, found a string.
+
+FAM0012  wrong type                            case.fam:132:12
+         This function returns `String`, and this is `Int`.
+
+FAM0005  syntax problem                        case.fam:133:9
+         Expected a statement, found `:`.
+
+FAM0005  syntax problem                        case.fam:138:23
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:140:9
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:146:9
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:152:9
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:158:9
+         Expected `,` or `)`, found `===`.
+
+FAM0005  syntax problem                        case.fam:165:19
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:176:15
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:184:13
+         Expected `,` or `)`, found a name.
+
+FAM0005  syntax problem                        case.fam:192:19
+         `fam` doesn't read a comment inside an expression yet.
+
+FAM0005  syntax problem                        case.fam:194:19
+         `fam` doesn't read a comment inside an expression yet.
+
+FAM0012  wrong type                            case.fam:197:16
+         `add` takes `Int` here, and this is `String`.
+
+see      case.fam:3:10
+
+FAM0005  syntax problem                        case.fam:197:21
+         `fam` doesn't read a comment inside an expression yet.
+
+FAM0005  syntax problem                        case.fam:199:17
+         `fam` doesn't read a comment inside an expression yet.
+
+FAM0005  syntax problem                        case.fam:207:9
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:208:19
+         `fam` doesn't read a comment inside an expression yet.
+
+FAM0005  syntax problem                        case.fam:209:15
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:214:22
+         `fam` doesn't read a comma after the last item yet.
+
+FAM0012  wrong type                            case.fam:215:16
+         `add` takes `Int` here, and this is `String`.
+
+see      case.fam:3:10
+
+FAM0005  syntax problem                        case.fam:215:24
+         `fam` doesn't read a comma after the last item yet.
+
+FAM0005  syntax problem                        case.fam:217:12
+         `fam` doesn't read a comma after the last item yet.
+
+FAM0005  syntax problem                        case.fam:217:14
+         `fam` doesn't read a comment inside an expression yet.
+
+FAM0014  argument count                        case.fam:225:16
+         `add` takes 2 arguments, and this call passes 1.
+
+see      case.fam:3:10
+
+FAM0011  unknown name                          case.fam:225:24
+         No parameter or local is named `nmae` here. `let` declares a local.
+
+FAM0005  syntax problem                        case.fam:226:1
+         Expected `,` or `)`, found `}`.
+
+FAM0011  unknown name                          case.fam:230:19
+         No parameter or local is named `nmae` here. `let` declares a local.
+
+FAM0005  syntax problem                        case.fam:231:5
+         Expected `,` or `)`, found a reserved word.
+
+FAM0011  unknown name                          case.fam:235:17
+         No parameter or local is named `cuont` here. `let` declares a local.
+
+FAM0005  syntax problem                        case.fam:235:23
+         Expected `,` or `)`, found `}`.
+
+FAM0005  syntax problem                        case.fam:240:1
+         Expected a value, found `}`.
+
+FAM0005  syntax problem                        case.fam:243:17
+         Expected the string's closing quote, found the end of the line.
+
+73 problems

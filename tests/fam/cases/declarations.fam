@@ -20,3 +20,13 @@ function label() -> Date
 {
     return "a"
 }
+
+function title() -> Title
+{
+    return Title("a")
+}
+
+function most() -> Int
+{
+    return max(1, 2) // FAM0011
+}

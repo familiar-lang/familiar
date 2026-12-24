@@ -66,7 +66,8 @@ fn a_name_and_another_place_have_fields_of_their_own() {
 
 #[test]
 fn a_bad_project_file_doesnt_hide_an_unknown_name_and_a_source_that_isnt_read_does() {
-    let order = b"function f() -> Order\n{}\n";
+    let order = "function f() -> Order\n{}\n";
+    let call = "function f() -> Int\n{\n    return g()\n}\n";
     for (path, bytes, expected) in [
         (
             "fam.project",
@@ -75,10 +76,12 @@ fn a_bad_project_file_doesnt_hide_an_unknown_name_and_a_source_that_isnt_read_do
         ),
         ("b.fam", b"\xff", &["FAM0001"]),
     ] {
-        let dir = project(&[("a.fam", order), (path, bytes)]);
-        let run = fam(dir.path(), &["check"]);
-        assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-        assert_eq!(codes(&run.stdout), expected, "{}", run.stdout);
+        for source in [order, call] {
+            let dir = project(&[("a.fam", source.as_bytes()), (path, bytes)]);
+            let run = fam(dir.path(), &["check"]);
+            assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+            assert_eq!(codes(&run.stdout), expected, "{}", run.stdout);
+        }
     }
 }
 

@@ -1,0 +1,243 @@
+// Calls, right and wrong. Each is checked against the function's signature.
+
+function add(count: Int, name: String) -> Int
+{
+    return count
+}
+
+function oneArgument(count: Int) -> Int
+{
+    return count
+}
+
+function noParameters() -> Int
+{
+    return 1
+}
+
+function nothing()
+{}
+
+function insideACall() -> Int
+{
+    return add(add(1, "a"), "b")
+    return add(1, "")
+}
+
+function otherNumber() -> Int
+{
+    return add(1) // FAM0014
+    return add(1, "a", true) // FAM0014
+    return add() // FAM0014
+    return oneArgument() // FAM0014
+    return noParameters(1) // FAM0014
+}
+
+// A wrong number says nothing about the arguments' types, and the call still gives the function's type.
+
+function otherNumberAndArgument() -> Int
+{
+    return add("a") // FAM0014
+}
+
+function otherNumberAndType() -> String
+{
+    return add(1) // FAM0012 FAM0014
+}
+
+function otherArguments() -> Int
+{
+    return add("a", 1) // FAM0012 FAM0012
+}
+
+function otherArgumentInside() -> String
+{
+    return add(add(1, 2), "a") // FAM0012 FAM0012
+}
+
+function noValue() -> Int
+{
+    return nothing() // FAM0012
+    return add(nothing(), "a") // FAM0012
+}
+
+function unknownFunctions(count: Int) -> Int
+{
+    return sub(1, name) // FAM0011 FAM0011
+    return count(1) // FAM0011
+    return Élan(1) // FAM0011
+}
+
+// A call means the function, also where a parameter has its name.
+
+function parameterOfItsName(add: () -> Bool) -> Int // FAM0005
+{
+    return add(1) // FAM0014
+}
+
+function unknownFunctionAndNoArrow()
+{
+    return sub(1) // FAM0011
+}
+
+function typesAndBuiltIn(count: Int) -> Int
+{
+    return Date("2026-12-01") // FAM0011
+    return Int("1") // FAM0011
+    return max(count, 1) // FAM0011
+}
+
+function belowALet() -> Int
+{
+    let sub = 1 // FAM0005
+    return sub(1) // FAM0011
+}
+
+// A parameter of a type that isn't read may be a function.
+
+function callsAParameter(ready: () -> Bool) -> Bool // FAM0005
+{
+    return ready()
+}
+
+function reservedArgument(in: Int) -> Int // FAM0010
+{
+    return add(in) // FAM0014
+}
+
+// A call that isn't read to its end is one problem. The arguments above it are still checked, and so is a whole call in it.
+
+function notRead(count: Int) -> Int
+{
+    return add(add(-1), "a") // FAM0005
+    return add(count: 1, name: "a") // FAM0005
+    return add(1 "a") // FAM0005
+    return add(count, not isOpen) // FAM0005
+    return add(cuont, not isOpen) // FAM0011 FAM0005
+    return add(nothing(), -1) // FAM0012 FAM0005
+    return Person(id: 1, name: "Ada") // FAM0005
+}
+
+function rawText() -> Int
+{
+    return Regex("""a""") // FAM0005
+    return """a""" // FAM0005
+    return "a""b" // FAM0005
+}
+
+// Only an argument can have a name before a `:`.
+
+function colonBelow(count: Int) -> String
+{
+    return count // FAM0012
+        : 1 // FAM0005
+}
+
+function textAfter(count: Int) -> String
+{
+    return add(1, "a").name // FAM0005
+    return add(count, 1)
+        .toString() // FAM0005
+}
+
+function parenthesisBelow() -> Int
+{
+    return add(oneArgument
+        (1), "a") // FAM0005
+}
+
+function withBelow() -> Int
+{
+    return add(1, person
+        with (name: "a")) // FAM0005
+}
+
+function equalsBelow(count: Int) -> Int
+{
+    return add(count
+        === 1, "a") // FAM0005
+}
+
+function linesInside(count: Int) -> Int
+{
+    return add(
+        oneArgument(
+            count + 1 // FAM0005
+        ),
+        "a"
+    )
+}
+
+// An argument that isn't read and starts a line may be the next statement, so it hides the names below it.
+
+function argumentOnItsLine(count: Int) -> Int
+{
+    return oneArgument(
+        count + 1 // FAM0005
+    )
+    return missing
+}
+
+function argumentBelowAComma() -> Int
+{
+    return add(1,
+        not isOpen) // FAM0005
+    return missing
+}
+
+// The comments in a call are one problem, at the first of them. One below the last code that is read isn't in the call.
+
+function comments() -> Int
+{
+    return add(1, // FAM0005
+        "a")
+    return add(1, // FAM0005
+        "a" // Another one.
+    )
+    return add("a", // FAM0012 FAM0005
+        "b")
+    return add( // FAM0005
+        oneArgument( // Why.
+            1), "a")
+}
+
+function commentAndNotRead(count: Int) -> Int
+{
+    return add(1, // Why.
+        -1) // FAM0005
+    return add(1, // FAM0005
+        count + 1) // FAM0005
+}
+
+function lastComma() -> Int
+{
+    return add(1, "a",) // FAM0005
+    return add("a", "b",) // FAM0012 FAM0005
+    return add(1,
+        "a", // FAM0005 FAM0005
+    )
+}
+
+// A `)` that is missing is a problem at the text that can't follow an argument, and takes the rest of the body.
+
+function noParenthesis() -> Int
+{
+    return add(add(1), nmae // FAM0014 FAM0011
+} // FAM0005
+
+function noParenthesisAndMore() -> Int
+{
+    return add(1, nmae // FAM0011
+    return missing // FAM0005
+}
+
+function noParenthesisOnOneLine() -> Int
+{ return add(1, cuont } // FAM0011 FAM0005
+
+function noArgument() -> Int
+{
+    return add(1,
+} // FAM0005
+
+function noQuote() -> Int
+{ return add(1, "a) } // FAM0005

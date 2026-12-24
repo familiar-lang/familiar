@@ -82,7 +82,9 @@ fn fmt_on_a_formatted_project_writes_nothing() {
 fn fmt_writes_a_source_with_a_problem_from_checking() {
     let twice = |text: &str| format!("{text}\n{text}");
     let returns = "function a() -> Text\n{}\n\nfunction b() -> Int\n{\n    return \"a\"\n}\n\nfunction c() -> Int\n{}\n";
+    let call = "function d() -> Int\n{\n    return d(1)\n}\n";
     let dir = project(&[
+        ("call.fam", call.replace("d(1)", "d ( 1 )").as_bytes()),
         ("hello.fam", twice(UNFORMATTED).as_bytes()),
         ("name.fam", b"function say_hello( )\n{}\n"),
         ("returns.fam", returns.replace("()", "( )").as_bytes()),
@@ -92,10 +94,11 @@ fn fmt_writes_a_source_with_a_problem_from_checking() {
         (run.code, run.stdout.as_str(), run.stderr.as_str()),
         (
             0,
-            "wrote hello.fam\nwrote name.fam\nwrote returns.fam\n",
+            "wrote call.fam\nwrote hello.fam\nwrote name.fam\nwrote returns.fam\n",
             ""
         )
     );
+    assert_eq!(bytes(&dir.path().join("call.fam")), call.as_bytes());
     assert_eq!(
         bytes(&dir.path().join("hello.fam")),
         twice(FORMATTED).as_bytes()
@@ -109,7 +112,9 @@ fn fmt_writes_a_source_with_a_problem_from_checking() {
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
     assert_eq!(
         codes(&run.stdout),
-        ["FAM0008", "FAM0009", "FAM0011", "FAM0012", "FAM0013"],
+        [
+            "FAM0014", "FAM0008", "FAM0009", "FAM0011", "FAM0012", "FAM0013"
+        ],
         "{}",
         run.stdout
     );

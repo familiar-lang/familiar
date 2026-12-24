@@ -209,6 +209,7 @@ fn an_unknown_name_is_a_problem_only_when_every_declaration_is_known() {
             "function f() -> Order\n{}\n",
             "function f(a: Order)\n{}\n",
             "function f() -> Int\n{\n    return y\n}\n",
+            "function f() -> Int\n{\n    return g()\n}\n",
         ] {
             assert_eq!(
                 codes(&[("a.fam", function), ("b.fam", beside)], all_read),
@@ -216,6 +217,58 @@ fn an_unknown_name_is_a_problem_only_when_every_declaration_is_known() {
                 "{function:?} beside {beside:?}, all read: {all_read}"
             );
         }
+    }
+}
+
+#[test]
+fn a_built_in_function_is_named_as_one_unless_the_project_has_its_own() {
+    for name in ["min", "max", "abs"] {
+        let call = format!("function f() -> Int\n{{\n    return {name}(1)\n}}\n");
+        let own = format!("function {name}(a: Int, b: Int) -> Int\n{{\n    return a\n}}\n");
+        // The source that isn't read may declare a function of any name.
+        for all_read in [true, false] {
+            let problems = checked(&[("a.fam", &call)], all_read);
+            let found: Vec<_> = problems.iter().map(|p| (p.code(), p.reason())).collect();
+            let reason = format!("`{name}` is built in, and `fam` doesn't read it yet.");
+            assert_eq!(found, [(Code::UnknownName, reason.as_str())]);
+            assert_eq!(
+                codes(&[("a.fam", &call), ("b.fam", &own)], all_read),
+                [Code::ArgumentCount],
+                "{name}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_private_function_is_looked_up_in_the_whole_project() {
+    const PRIVATE: &str = "private function f(a: Int) -> Int\n{\n    return a\n}\n";
+    const CALL: &str = "function g() -> Int\n{\n    return f()\n}\n";
+    let two = [("a/x.fam", PRIVATE), ("b/y.fam", CALL)];
+    let problems = checked(&two, true);
+    let [problem] = &problems[..] else {
+        panic!("{} problems", problems.len());
+    };
+    assert_eq!(problem.code(), Code::ArgumentCount);
+    assert_eq!(problem.location().to_string(), "b/y.fam:3");
+    assert_eq!(problem.see().unwrap().to_string(), "a/x.fam:1");
+    let three = [&two[..], &[("c/z.fam", PRIVATE)]].concat();
+    assert_eq!(codes(&three, true), []);
+}
+
+#[test]
+fn a_call_to_a_parameter_that_may_be_a_function_is_no_problem() {
+    for (parameters, call, expected) in [
+        ("a: () -> Int", "a()", &[][..]),
+        ("a: Int", "a()", &[Code::UnknownName]),
+        ("a", "b()", &[]),
+        ("a: Int", "b()", &[Code::UnknownName]),
+        ("max: () -> Int", "max(1)", &[]),
+        ("max: Int", "max(1)", &[Code::UnknownName]),
+        ("a", "max(1)", &[]),
+    ] {
+        let text = format!("function f({parameters}) -> Int\n{{\n    return {call}\n}}\n");
+        assert_eq!(codes(&[("x.fam", &text)], true), expected, "{text}");
     }
 }
 
