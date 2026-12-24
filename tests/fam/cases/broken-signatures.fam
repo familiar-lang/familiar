@@ -87,6 +87,7 @@ function n(seats: Int): String // FAM0005
     return "a"
 }
 
+// A return type that was read still holds when the line below it isn't read.
 function x(a: Int) -> String
 where a > 0 // FAM0005
 {
