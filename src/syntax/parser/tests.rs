@@ -1062,6 +1062,7 @@ fn assert_returned(
 fn a_return_holds_one_value() {
     for (value, kind) in [
         ("\"a\"", NodeKind::String),
+        ("\"\"", NodeKind::String),
         ("42", Int),
         ("true", Bool),
         ("false", Bool),
