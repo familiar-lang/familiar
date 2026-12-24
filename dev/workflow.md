@@ -31,7 +31,7 @@ One branch and one PR per issue, named `<issue>-<slug>`, as in `12-check-reads-a
 4. The draft PR and its reviews, below.
 5. Landing, as "Commits and PRs" says.
 
-What could be plainer and isn't the PR's to change goes on the list in the workbench's `seams/seams.md`: what was needless or held in two ways before the change too, what needs more than a respelling of a frozen test that the issue doesn't name, and what the guess check found hard and the PR doesn't settle. What comes up a second time becomes an issue, or stays on the list with the reason it won't be fixed. A defect gets its own issue, as "Fixes" in `dev/engineering.md` says, and a review's finding still gets its ruling.
+What could be plainer and isn't the PR's to change goes on the list in the workbench's `seams/seams.md`: what was needless or held in two ways before the change too, what needs more than a respelling of a frozen test that the issue doesn't name, and what the guess check found hard and the PR doesn't settle. What comes up a second time becomes an issue, or stays on the list with the reason it won't be fixed. Wrong behavior gets its own issue, as "Fixes" in `dev/engineering.md` says, and a review's finding still gets its ruling.
 
 ## Reviews
 
