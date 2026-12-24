@@ -51,7 +51,7 @@ CI's `mutants` job makes one small change at a time to the code a PR's diff touc
 
 - A missed mutant is a clause with no failing test. Write the test, or take out the code that makes no difference.
 - Skip a mutant only when no test can tell it from the code and the code reads worse without the part it changes, or when the job doesn't compile it: the job runs on Linux, and lists a mutant in code for Windows as missed. The skip is a line in `.cargo/mutants.toml` that matches as little else as it can, with its reason in a comment above it. It goes out with the code it names. A new line doesn't weaken the check: each review says whether it is justified (`dev/workflow.md`). Any other skip does.
-- Run cargo-mutants yourself only after the `ulimit` the job sets, since a mutant that never ends can take all the memory there is. Git Bash on Windows keeps to it too.
+- CI runs cargo-mutants. Run it yourself only to look into a missed mutant, after the `ulimit` the job sets, since a mutant that never ends can take all the memory there is. Git Bash on Windows keeps to it too.
 - The job never reorders or deletes a statement, and changes no number or text in the code. So a green job doesn't show that each clause has a test.
 
 ## Determinism
