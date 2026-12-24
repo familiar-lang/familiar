@@ -12,6 +12,7 @@ How Familiar's own code is written. The first code sets the pattern for all code
 - A change from the default is the smallest that answers its reason. Rewriting a source is the pattern. It writes in place, as rustfmt and gofmt do. When the write fails it puts the old text back. rustfmt's way is plainer, but it leaves a failed write part written, which gofmt avoids. A crash, a kill, a failed put-back or a failure the system reports late can still leave the source part written, which the spec makes a known limit, so unlike gofmt it writes no backup file. It also refuses a source with another hard link, since the spec's guarantee 8 promises what gofmt doesn't, and an unpacked archive can hold such a link.
 - These rules are for how `fam` is built. What the language is stays the spec's call.
 - A good revision often takes something out.
+- Replace, don't add beside. What a change makes needless comes out in the same PR: code, a test helper, a doc line, or the fallback for a form that `fam` couldn't read until now.
 - No new trait or generic with one implementation, and no layer with one caller, unless a test substitutes it.
 - No placeholder code, and no fields, options or shapes for a stage or a surface that doesn't exist yet. The one exception is a shape the issue asks for, so a later stage doesn't have to undo the code.
 - Follow the tree's pattern when the need is the same. Don't copy machinery, such as a trait, an option or a layer, that the new code has no use for.
