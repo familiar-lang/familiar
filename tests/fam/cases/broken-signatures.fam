@@ -1,4 +1,4 @@
-// First lines that break off or aren't read. Each is one problem, and nothing is said about what the function returns.
+// First lines that break off or aren't read. Each is one problem, and nothing is said about a return type that isn't read.
 
 function a( -> String // FAM0005
 {

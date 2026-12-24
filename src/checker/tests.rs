@@ -221,15 +221,17 @@ fn an_unknown_name_is_a_problem_only_when_every_declaration_is_known() {
 
 #[test]
 fn a_broken_first_line_may_declare_any_name() {
-    for (parameters, name, after, expected) in [
-        ("(count)", "other", "", &[][..]),
-        ("(a: Int), b: Int)", "b", "", &[]),
-        ("(var count: Int)", "count", "", &[]),
-        ("(a: Int", "b", "", &[]),
+    for (first_lines, name, after, expected) in [
+        ("(count) -> Int", "other", "", &[][..]),
+        ("(a: Int), b: Int) -> Int", "b", "", &[]),
+        ("(var count: Int) -> Int", "count", "", &[]),
+        ("(a: Int -> Int", "b", "", &[]),
         ("(a: Int) -> Int\nwhere a > 0", "b", "", &[]),
-        ("(a: Int)", "b", " x", &[Code::UnknownName]),
+        ("(a: Int) -> Int?", "b", "", &[Code::UnknownName]),
+        ("(a: Int) -> Int\nuses Clock", "b", "", &[Code::UnknownName]),
+        ("(a: Int) -> Int", "b", " x", &[Code::UnknownName]),
     ] {
-        let text = format!("function f{parameters} -> Int\n{{\n    return {name}\n}}{after}\n");
+        let text = format!("function f{first_lines}\n{{\n    return {name}\n}}{after}\n");
         assert_eq!(codes(&[("x.fam", &text)], true), expected, "{text}");
     }
 }

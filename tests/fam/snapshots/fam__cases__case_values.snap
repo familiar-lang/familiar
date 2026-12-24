@@ -167,61 +167,73 @@ FAM0012  wrong type                            case.fam:248:12
 FAM0005  syntax problem                        case.fam:253:18
          Expected the end of the line, found a name.
 
-FAM0010  reserved word                         case.fam:257:18
+FAM0005  syntax problem                        case.fam:258:14
+         Expected the end of the line, found a name.
+
+FAM0010  reserved word                         case.fam:262:18
          `in` is a reserved word, so nothing can have it as its name.
 
-FAM0010  reserved word                         case.fam:266:24
+FAM0010  reserved word                         case.fam:271:21
          `in` is a reserved word, so nothing can have it as its name.
 
-FAM0005  syntax problem                        case.fam:268:14
+FAM0012  wrong type                            case.fam:273:12
+         This function returns `Int`, and this is `Bool`.
+
+FAM0005  syntax problem                        case.fam:274:12
          `fam` doesn't read this expression yet.
 
-FAM0005  syntax problem                        case.fam:271:20
-         Expected `:` and the parameter's type, found `)`.
+FAM0010  reserved word                         case.fam:277:24
+         `in` is a reserved word, so nothing can have it as its name.
 
-FAM0005  syntax problem                        case.fam:276:32
-         Expected `:` and the parameter's type, found `,`.
-
-FAM0010  reserved word                         case.fam:282:10
-         `match` is a reserved word, so nothing can have it as its name.
+FAM0005  syntax problem                        case.fam:279:14
+         `fam` doesn't read this expression yet.
 
 FAM0005  syntax problem                        case.fam:282:20
          Expected `:` and the parameter's type, found `)`.
 
-FAM0005  syntax problem                        case.fam:284:12
-         `fam` doesn't read this expression yet.
+FAM0005  syntax problem                        case.fam:287:32
+         Expected `:` and the parameter's type, found `,`.
 
-FAM0010  reserved word                         case.fam:287:20
-         `true` is a reserved word, so nothing can have it as its name.
-
-FAM0010  reserved word                         case.fam:287:31
-         `false` is a reserved word, so nothing can have it as its name.
-
-FAM0010  reserved word                         case.fam:287:43
+FAM0010  reserved word                         case.fam:293:10
          `match` is a reserved word, so nothing can have it as its name.
 
-FAM0010  reserved word                         case.fam:287:55
-         `try` is a reserved word, so nothing can have it as its name.
+FAM0005  syntax problem                        case.fam:293:20
+         Expected `:` and the parameter's type, found `)`.
 
-FAM0010  reserved word                         case.fam:287:65
-         `none` is a reserved word, so nothing can have it as its name.
-
-FAM0012  wrong type                            case.fam:298:12
-         This function returns `Int`, and this is `Bool`.
-
-FAM0005  syntax problem                        case.fam:299:12
+FAM0005  syntax problem                        case.fam:295:12
          `fam` doesn't read this expression yet.
 
-FAM0005  syntax problem                        case.fam:300:12
-         `fam` doesn't read this expression yet.
-
-FAM0005  syntax problem                        case.fam:301:12
-         `fam` doesn't read this expression yet.
-
-FAM0010  reserved word                         case.fam:304:10
+FAM0010  reserved word                         case.fam:298:20
          `true` is a reserved word, so nothing can have it as its name.
 
-FAM0012  wrong type                            case.fam:306:12
+FAM0010  reserved word                         case.fam:298:31
+         `false` is a reserved word, so nothing can have it as its name.
+
+FAM0010  reserved word                         case.fam:298:43
+         `match` is a reserved word, so nothing can have it as its name.
+
+FAM0010  reserved word                         case.fam:298:55
+         `try` is a reserved word, so nothing can have it as its name.
+
+FAM0010  reserved word                         case.fam:298:65
+         `none` is a reserved word, so nothing can have it as its name.
+
+FAM0012  wrong type                            case.fam:309:12
          This function returns `Int`, and this is `Bool`.
 
-74 problems
+FAM0005  syntax problem                        case.fam:310:12
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:311:12
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:312:12
+         `fam` doesn't read this expression yet.
+
+FAM0010  reserved word                         case.fam:315:10
+         `true` is a reserved word, so nothing can have it as its name.
+
+FAM0012  wrong type                            case.fam:317:12
+         This function returns `Int`, and this is `Bool`.
+
+78 problems

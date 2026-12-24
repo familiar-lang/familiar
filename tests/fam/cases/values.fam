@@ -253,6 +253,11 @@ function wordBetween(count: Int) -> Bool
     return count and count // FAM0005
 }
 
+function wordAfterANumber() -> Int
+{
+    return 1 each // FAM0005
+}
+
 // A reserved word as a parameter's name is one problem, however often it is used.
 function oneWord(in: Int) -> Int // FAM0010
 {
@@ -261,6 +266,12 @@ function oneWord(in: Int) -> Int // FAM0010
     return in
     return in
     return in
+}
+
+function otherWords(in: Int) -> Int // FAM0010
+{
+    return true // FAM0012
+    return none // FAM0005
 }
 
 function dotAfterAWord(in: String) -> Int // FAM0010

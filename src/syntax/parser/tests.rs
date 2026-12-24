@@ -1066,6 +1066,7 @@ fn a_return_holds_one_value() {
         ("true", Bool),
         ("false", Bool),
         ("name", Name),
+        ("with", Name),
     ] {
         assert_returned(value, &[(4, kind, value)], None);
     }

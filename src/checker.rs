@@ -244,7 +244,7 @@ struct Body<'a> {
     signature: &'a Signature<'a>,
     /// The names in scope, each with its type, or `None` when that is unknown.
     names: BTreeMap<&'a str, Option<Type>>,
-    /// Reported when the body ends.
+    /// Kept until the body ends. Only there is it known that no `let` below a use has its name.
     unknown_names: Vec<&'a Token>,
     /// Whether text that wasn't read may declare any name: another declaration, the first lines or a statement above.
     may_declare_any: bool,
