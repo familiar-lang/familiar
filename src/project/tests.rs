@@ -704,13 +704,9 @@ fn as_written(dir: &Path) -> std::path::PathBuf {
 
 #[cfg(windows)]
 fn project_as_written(files: &[(&str, &[u8])]) -> TempDir {
-    let dir = project(&[]);
-    let root = as_written(dir.path());
-    for (path, bytes) in files {
-        let path = root.join(path);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, bytes).unwrap();
-    }
+    use crate::tests::files::fill;
+    let dir = tempfile::tempdir().unwrap();
+    fill(&as_written(dir.path()), files);
     dir
 }
 
