@@ -42,7 +42,7 @@ In the first two steps, when only one of the two readers asks for another approa
 ## The close
 
 - Fix or delete stale docs, and what no longer earns its place in the docs and the workbench's tools. Settle each line of the workbench's `tools/wanted.md`, where sessions note what a standard prompt or script lacked.
-- Look at the whole. Four fresh reviewers read the product, its tests, the fuzz targets and the scripts, and no diff, with one question each. They change nothing and give no verdict.
+- Look at the whole. Four fresh reviewers read the product, its tests, the fuzz targets and the scripts, and no diff. They change nothing and give no verdict, and have one question each:
     - Where is one idea held in two ways, and do the seams between the modules still sit right?
     - Where did the code leave the stage's plan with no ruling? This one reads the plan and the ledger too.
     - What no longer earns its place in the code, such as what is there only for a form that `fam` reads by now?
