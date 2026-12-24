@@ -17,4 +17,7 @@ FAM0008  name clash                            case.fam:19:18
 
 see      case.fam:16:18
 
-3 problems
+FAM0011  unknown name                          case.fam:29:18
+         No parameter or local is named `missing` here. `let` declares a local.
+
+4 problems

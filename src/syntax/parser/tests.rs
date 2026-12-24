@@ -1,8 +1,8 @@
 use crate::problems::Code::{NotADeclaration, Syntax};
 use crate::problems::{Code, Position, Problem};
 use crate::syntax::NodeKind::{
-    self, Body, Bool, Declaration, Function, Incomplete, Int, Name, Parameter, Parameters, Return,
-    ReturnType, Skipped, Unread,
+    self, Body, Bool, Call, Declaration, Function, Incomplete, Int, Name, Parameter, Parameters,
+    Return, ReturnType, Skipped, Unread,
 };
 use crate::syntax::tests::{PATH, RESERVED};
 use crate::syntax::{Parse, parse};
@@ -1062,6 +1062,7 @@ fn assert_returned(
 fn a_return_holds_one_value() {
     for (value, kind) in [
         ("\"a\"", NodeKind::String),
+        ("\"\"", NodeKind::String),
         ("42", Int),
         ("true", Bool),
         ("false", Bool),
@@ -1076,7 +1077,17 @@ fn a_return_holds_one_value() {
 fn an_expression_fam_doesnt_read_is_unread() {
     let reason = "`fam` doesn't read this expression yet.";
     for form in [
-        "+ a", "? a", "[1]", "!isOpen", ".5", "a.b", "a.", "1e-9", "1E5",
+        "+ a",
+        "? a",
+        "[1]",
+        "!isOpen",
+        ".5",
+        "a.b",
+        "a.",
+        "1e-9",
+        "1E5",
+        "\"\"\"a\"\"\"",
+        "\"\"\"a",
     ] {
         assert_returned(form, &[(4, Unread, form)], Some((at(3, 12), reason)));
     }
@@ -1512,12 +1523,315 @@ fn an_unclosed_string_in_brackets_ends_its_statement() {
 #[test]
 fn what_a_return_holds_goes_on_over_lines() {
     let reason = "`fam` doesn't read this expression yet.";
-    let call = "g(\n        a\n    )";
-    let nodes = [(4, Unread, call), (5, Name, "g")];
-    assert_returned(call, &nodes, Some((at(3, 13), reason)));
+    let call = "-g(\n        a\n    )";
+    let nodes = [(4, Unread, call)];
+    assert_returned(call, &nodes, Some((at(3, 12), reason)));
     let parentheses = "(\n        a\n    )";
     let nodes = [(4, Unread, parentheses)];
     assert_returned(parentheses, &nodes, Some((at(3, 12), reason)));
+}
+
+#[test]
+fn a_call_holds_its_arguments() {
+    for (call, nodes) in [
+        ("g()", &[(4, Call, "g()")][..]),
+        ("with(a)", &[(4, Call, "with(a)"), (5, Name, "a")]),
+        ("g ( )", &[(4, Call, "g ( )")]),
+        ("g(\n    )", &[(4, Call, "g(\n    )")]),
+        (
+            "g(1, \"a\", true, b)",
+            &[
+                (4, Call, "g(1, \"a\", true, b)"),
+                (5, Int, "1"),
+                (5, NodeKind::String, "\"a\""),
+                (5, Bool, "true"),
+                (5, Name, "b"),
+            ],
+        ),
+        (
+            "g(h(a), k(m()), b)",
+            &[
+                (4, Call, "g(h(a), k(m()), b)"),
+                (5, Call, "h(a)"),
+                (6, Name, "a"),
+                (5, Call, "k(m())"),
+                (6, Call, "m()"),
+                (5, Name, "b"),
+            ],
+        ),
+        (
+            "g(\n        a\n        ,\n\n        h(b\n        )\n    )",
+            &[
+                (
+                    4,
+                    Call,
+                    "g(\n        a\n        ,\n\n        h(b\n        )\n    )",
+                ),
+                (5, Name, "a"),
+                (5, Call, "h(b\n        )"),
+                (6, Name, "b"),
+            ],
+        ),
+    ] {
+        assert_returned(call, nodes, None);
+    }
+    let comma = "`fam` doesn't read a comma after the last item yet.";
+    let comment = "`fam` doesn't read a comment inside an expression yet.";
+    for (call, position, reason) in [
+        ("g(a,)", at(3, 15), comma),
+        ("g(a\n        ,\n    )", at(4, 9), comma),
+        ("g( // x\n        a)", at(3, 15), comment),
+        ("g(\n        // x\n        a // y\n    )", at(4, 9), comment),
+    ] {
+        let nodes = [(4, Call, call), (5, Name, "a")];
+        assert_returned(call, &nodes, Some((position, reason)));
+    }
+    let call = "g(h( // x\n        ), // y\n        k())";
+    let nodes = [
+        (4, Call, call),
+        (5, Call, "h( // x\n        )"),
+        (5, Call, "k()"),
+    ];
+    assert_returned(call, &nodes, Some((at(3, 17), comment)));
+}
+
+#[test]
+fn a_call_that_breaks_off_is_incomplete() {
+    let no_value = "Expected a value, found `}`.";
+    let no_end = "Expected `,` or `)`, found `}`.";
+    for (body, nodes, problem) in [
+        (
+            "{\n    return g(\n}",
+            &[(3, Return, "return g("), (4, Incomplete, "g(")][..],
+            (at(4, 1), no_value),
+        ),
+        (
+            "{\n    return g(1, // x\n\n}",
+            &[
+                (3, Return, "return g(1,"),
+                (4, Incomplete, "g(1,"),
+                (5, Int, "1"),
+            ],
+            (at(5, 1), no_value),
+        ),
+        (
+            "{\n    return g(h(1), a // x\n}",
+            &[
+                (3, Return, "return g(h(1), a"),
+                (4, Incomplete, "g(h(1), a"),
+                (5, Call, "h(1)"),
+                (6, Int, "1"),
+                (5, Name, "a"),
+            ],
+            (at(4, 1), no_end),
+        ),
+        (
+            "{ return g(h(a }",
+            &[
+                (3, Return, "return g(h(a"),
+                (4, Incomplete, "g(h(a"),
+                (5, Incomplete, "h(a"),
+                (6, Name, "a"),
+            ],
+            (at(2, 16), no_end),
+        ),
+        // The text up to the `}` of the body is taken.
+        (
+            "{\n    return g(a\n    return b\n    return c\n}",
+            &[
+                (3, Return, "return g(a\n    return b\n    return c"),
+                (4, Incomplete, "g(a\n    return b\n    return c"),
+                (5, Name, "a"),
+                (5, Skipped, "return b\n    return c"),
+            ],
+            (at(4, 5), "Expected `,` or `)`, found a reserved word."),
+        ),
+        (
+            "{\n    return g(h(a\n    return b\n}",
+            &[
+                (3, Return, "return g(h(a\n    return b"),
+                (4, Incomplete, "g(h(a\n    return b"),
+                (5, Incomplete, "h(a\n    return b"),
+                (6, Name, "a"),
+                (6, Skipped, "return b"),
+            ],
+            (at(4, 5), "Expected `,` or `)`, found a reserved word."),
+        ),
+    ] {
+        assert_body(body, nodes, &[problem]);
+    }
+    assert_cut_off(
+        "function f()\n{\n    return g(a\n",
+        &[
+            (2, Parameters, "()"),
+            (2, Body, "{\n    return g(a"),
+            (3, Return, "return g(a"),
+            (4, Incomplete, "g(a"),
+            (5, Name, "a"),
+        ],
+        &[(
+            at(2, 1),
+            "Expected `}` to close the body, found a declaration line.",
+        )],
+        Some("`,` or `)`"),
+    );
+}
+
+#[test]
+fn a_call_that_the_end_of_the_file_breaks_off_is_incomplete() {
+    let no_brace = "Expected `}` to close the body, found the end of the file.";
+    assert_body(
+        "{\n    return g(h(",
+        &[
+            (3, Return, "return g(h("),
+            (4, Incomplete, "g(h("),
+            (5, Incomplete, "h("),
+        ],
+        &[
+            (at(2, 1), no_brace),
+            (at(4, 1), "Expected a value, found the end of the file."),
+        ],
+    );
+    // No line break comes before the end of the file.
+    assert_function(
+        "function f()\n{ return g(a",
+        &[
+            (2, Parameters, "()"),
+            (2, Body, "{ return g(a"),
+            (3, Return, "return g(a"),
+            (4, Incomplete, "g(a"),
+            (5, Name, "a"),
+        ],
+        &[
+            (at(2, 1), no_brace),
+            (at(2, 13), "Expected `,` or `)`, found the end of the file."),
+        ],
+    );
+}
+
+/// The string takes the rest of its line, which may hold the `)` and the `}`.
+#[test]
+fn an_unclosed_string_ends_the_calls_around_it() {
+    let no_quote = "Expected the string's closing quote, found the end of the line.";
+    for (body, nodes, problem) in [
+        (
+            "{\n    return g(h(\"a))\n    return\n}",
+            &[
+                (3, Return, "return g(h(\"a))"),
+                (4, Incomplete, "g(h(\"a))"),
+                (5, Incomplete, "h(\"a))"),
+                (6, Incomplete, "\"a))"),
+                (3, Return, "return"),
+            ][..],
+            (at(3, 16), no_quote),
+        ),
+        (
+            "{ return g(-\"a) }",
+            &[
+                (3, Return, "return g(-\"a) }"),
+                (4, Incomplete, "g(-\"a) }"),
+                (5, Unread, "-\"a) }"),
+            ],
+            (at(2, 12), "`fam` doesn't read this expression yet."),
+        ),
+    ] {
+        assert_body(body, nodes, &[problem]);
+    }
+}
+
+#[test]
+fn what_a_call_doesnt_read_ends_where_the_statement_does() {
+    let unread = "`fam` doesn't read this expression yet.";
+    for (call, text, position) in [
+        ("g(-1)", "-1)", at(3, 14)),
+        ("g(-1) x", "-1) x", at(3, 14)),
+        ("g(-1)\n        .b", "-1)\n        .b", at(3, 14)),
+        ("g(-h(1))", "-h(1))", at(3, 14)),
+        ("g(-\"a", "-\"a", at(3, 14)),
+        ("g(x.y)", "x.y)", at(3, 14)),
+        ("g(match a { b => c })", "match a { b => c })", at(3, 14)),
+        ("g(b: 1)", "b: 1)", at(3, 14)),
+        ("g(b\n        : 1)", "b\n        : 1)", at(3, 14)),
+        ("g(\n        -1\n    )", "-1\n    )", at(4, 9)),
+        // A comment right above it isn't above any code that is read.
+        ("g( // x\n        -1)", "-1)", at(4, 9)),
+    ] {
+        let nodes = [(4, Incomplete, call), (5, Unread, text)];
+        assert_returned(call, &nodes, Some((position, unread)));
+    }
+    let call = "g(\n        h(a, k(\n            -1\n        )\n    ), b)";
+    let inner = "h(a, k(\n            -1\n        )\n    ), b)";
+    let innermost = "k(\n            -1\n        )\n    ), b)";
+    assert_returned(
+        call,
+        &[
+            (4, Incomplete, call),
+            (5, Incomplete, inner),
+            (6, Name, "a"),
+            (6, Incomplete, innermost),
+            (7, Unread, "-1\n        )\n    ), b)"),
+        ],
+        Some((at(5, 13), unread)),
+    );
+    for (skipped, found) in [(", b)", "`,`"), ("{ b: 1 })", "`{`")] {
+        let call = format!("g({skipped}");
+        assert_returned(
+            &call,
+            &[(4, Incomplete, &call), (5, Skipped, skipped)],
+            Some((at(3, 14), &format!("Expected a value, found {found}."))),
+        );
+    }
+}
+
+#[test]
+fn a_value_goes_into_the_unread_text_that_goes_on_from_it() {
+    let unread = "`fam` doesn't read this expression yet.";
+    let expected = |found| format!("Expected `,` or `)`, found {found}.");
+    let name = expected("a name");
+    let unknown = expected("an unknown character");
+    for (rest, position, reason) in [
+        (" + 1", at(3, 16), unread),
+        (" b", at(3, 16), &name),
+        (" # b", at(3, 16), &unknown),
+        ("\n        + 1", at(4, 9), unread),
+        ("\n        .b", at(4, 9), unread),
+        ("\n        (1)", at(4, 9), unread),
+        ("\n        with (b: 1)", at(4, 9), unread),
+        ("\n        # b", at(4, 9), &unknown),
+    ] {
+        let call = format!("g(1{rest})");
+        assert_returned(
+            &call,
+            &[
+                (4, Incomplete, &call),
+                (5, Unread, &format!("1{rest})")),
+                (6, Int, "1"),
+            ],
+            Some((position, reason)),
+        );
+    }
+    let nodes = [
+        (4, Incomplete, "g(h(1).b)"),
+        (5, Unread, "h(1).b)"),
+        (6, Call, "h(1)"),
+        (7, Int, "1"),
+    ];
+    assert_returned("g(h(1).b)", &nodes, Some((at(3, 18), unread)));
+    let nodes = [
+        (4, Incomplete, "g(a\n        (1))"),
+        (5, Unread, "a\n        (1))"),
+        (6, Name, "a"),
+    ];
+    assert_returned("g(a\n        (1))", &nodes, Some((at(4, 9), unread)));
+    // Any other text below the value is most likely the next statement.
+    for (below, found) in [("b)", "a name"), (": b)", "`:`"), ("{ b })", "`{`")] {
+        let call = format!("g(1\n        {below}");
+        assert_returned(
+            &call,
+            &[(4, Incomplete, &call), (5, Int, "1"), (5, Skipped, below)],
+            Some((at(4, 9), &expected(found))),
+        );
+    }
 }
 
 #[test]
@@ -1889,6 +2203,11 @@ fn an_unclosed_string_may_hold_the_closing_brace() {
             at(2, 10),
             "Expected the string's closing quote, found the end of the line.",
         )],
+    );
+    assert_body(
+        "{ return -\"a }",
+        &[(3, Return, "return -\"a }"), (4, Unread, "-\"a }")],
+        &[(at(2, 10), "`fam` doesn't read this expression yet.")],
     );
 }
 

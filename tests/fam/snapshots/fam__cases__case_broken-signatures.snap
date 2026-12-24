@@ -35,34 +35,40 @@ FAM0005  syntax problem                        case.fam:49:22
 FAM0005  syntax problem                        case.fam:55:12
          Expected `(`, found a name.
 
-FAM0005  syntax problem                        case.fam:60:16
+FAM0005  syntax problem                        case.fam:61:16
          Expected `:` and the parameter's type, found a name.
 
-FAM0005  syntax problem                        case.fam:65:17
+FAM0005  syntax problem                        case.fam:68:17
          Expected `:` and the parameter's type, found `)`.
 
-FAM0005  syntax problem                        case.fam:70:19
+FAM0005  syntax problem                        case.fam:73:19
          Expected `->` and a type, or `{`, found `,`.
 
-FAM0005  syntax problem                        case.fam:75:17
+FAM0005  syntax problem                        case.fam:78:17
          Expected `:` and the parameter's type, found `,`.
 
-FAM0005  syntax problem                        case.fam:81:1
+FAM0005  syntax problem                        case.fam:84:1
          Expected `,` or `)`, found `{`.
 
-FAM0005  syntax problem                        case.fam:85:23
+FAM0005  syntax problem                        case.fam:88:23
          Expected `->` and a type, or `{`, found `:`.
 
-FAM0005  syntax problem                        case.fam:92:1
+FAM0005  syntax problem                        case.fam:95:1
          Expected `{`, found a name.
 
-FAM0012  wrong type                            case.fam:94:12
+FAM0012  wrong type                            case.fam:97:12
          This function returns `String`, and this is `Int`.
 
-FAM0005  syntax problem                        case.fam:99:1
+FAM0005  syntax problem                        case.fam:101:1
+         Expected `,` or `)`, found `{`.
+
+FAM0005  syntax problem                        case.fam:108:1
+         Expected `,` or `)`, found a declaration line.
+
+FAM0005  syntax problem                        case.fam:125:1
          Expected `}` to close the body, found a declaration line.
 
-FAM0005  syntax problem                        case.fam:100:14
+FAM0005  syntax problem                        case.fam:126:14
          Expected `->` and a type, or `{`, found a name.
 
-21 problems
+23 problems

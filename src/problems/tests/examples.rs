@@ -55,6 +55,7 @@ fn example(code: Code) -> Option<Build> {
         Code::UnknownName => Some(|| Some(edited("-> String", "-> Text"))),
         Code::WrongType => Some(|| Some(edited("-> String", "-> Int"))),
         Code::MissingReturn => Some(|| Some(edited("{\n    return \"Hello, world!\"\n}", "{}"))),
+        Code::ArgumentCount => Some(|| Some(returning("hello(1)"))),
         Code::UnhandledFailure => None,
     }
 }
@@ -62,6 +63,12 @@ fn example(code: Code) -> Option<Build> {
 /// A project of `FORMATTED` alone, with `from` replaced by `to`.
 fn edited(from: &str, to: &str) -> TempDir {
     let text = FORMATTED.replace(from, to);
+    project(&[("hello.fam", text.as_bytes())])
+}
+
+/// A project of `FORMATTED`, with a second function that returns `call`.
+fn returning(call: &str) -> TempDir {
+    let text = format!("{FORMATTED}\nfunction greet() -> String\n{{\n    return {call}\n}}\n");
     project(&[("hello.fam", text.as_bytes())])
 }
 
@@ -90,6 +97,7 @@ fn corrected(code: Code) -> Option<Build> {
                 ("b.fam", goodbye.as_bytes()),
             ]))
         }),
+        Code::ArgumentCount => Some(|| Some(returning("hello()"))),
         Code::UnhandledFailure => None,
     }
 }

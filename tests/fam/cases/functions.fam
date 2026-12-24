@@ -21,3 +21,10 @@ private function second() // FAM0008
 
 function third()
 {}
+
+// Which `first` a call means isn't known, so only its arguments are checked.
+function callsFirst() -> Int
+{
+    return first(1, "a")
+    return first(missing) // FAM0011
+}
