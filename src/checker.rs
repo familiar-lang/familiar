@@ -134,6 +134,7 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
         && parses.iter().all(|parse| {
             let tree = &parse.tree;
             let mut declarations = tree.children(tree.root()).iter();
+            // Only a function has `Parameters`, and only when its name is known.
             declarations.all(|&id| tree.child(id, NodeKind::Parameters).is_some())
         });
     let mut problems = if all_known { unknown_types } else { Vec::new() };

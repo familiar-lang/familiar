@@ -247,24 +247,24 @@ impl Tree {
             .filter(|token| is_code(token))
     }
 
-    /// The word where a function, a `let` or a parameter gives its name, a reserved one too. It may not be a function's name when no `(` follows it on its line.
+    /// The word where a function, a `let` or a parameter gives its name, and `None` for a reserved one. When no `(` follows a function's on its line, the name may be another word.
     pub(crate) fn declared_word(&self, id: NodeId) -> Option<&Token> {
         let mut own = self.own(id);
-        match self.kind(id) {
+        let word = match self.kind(id) {
             NodeKind::Function => own.skip_while(|token| token.text != "function").nth(1),
             NodeKind::Let => own.nth(1),
             NodeKind::Parameter => own.next(),
             _ => None,
-        }
+        };
+        word.filter(|token| token.kind == TokenKind::Name)
     }
 
-    /// Like `declared_word`, but `None` for a reserved word, and for a function when no `(` follows the word on its line.
+    /// Like `declared_word`, but `None` for a function when no `(` follows the word on its line.
     pub(crate) fn declared_name(&self, id: NodeId) -> Option<&Token> {
         if self.kind(id) == NodeKind::Function {
             self.child(id, NodeKind::Parameters)?;
         }
         self.declared_word(id)
-            .filter(|token| token.kind == TokenKind::Name)
     }
 
     /// The first of the node's own tokens, when it is a name: a value's, a call's or the one that gets a new value. The name that a node declares is `declared_name`.

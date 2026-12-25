@@ -239,13 +239,9 @@ fn a_built_in_function_is_named_as_one_unless_the_project_has_its_own() {
             let found: Vec<_> = problems.iter().map(|p| (p.code(), p.reason())).collect();
             let reason = format!("`{name}` is built in, and `fam` doesn't read it yet.");
             assert_eq!(found, [(Code::UnknownName, reason.as_str())]);
-            for (function, expected) in [(&own, &[Code::ArgumentCount][..]), (&broken, &[])] {
-                assert_eq!(
-                    codes(&[("a.fam", &call), ("b.fam", function)], all_read),
-                    expected,
-                    "{function}"
-                );
-            }
+            let beside = |function: &str| codes(&[("a.fam", &call), ("b.fam", function)], all_read);
+            assert_eq!(beside(&own), [Code::ArgumentCount], "{name}");
+            assert_eq!(beside(&broken), [], "{name}");
         }
     }
 }
@@ -267,17 +263,15 @@ fn a_private_function_is_looked_up_in_the_whole_project() {
 fn a_call_isnt_checked_when_a_function_of_the_name_has_no_parentheses() {
     const BROKEN: &str = "function label -> String\n{\n    return \"a\"\n}\n";
     const WHOLE: &str = "function label(count: Int) -> Int\n{\n    return count\n}\n";
-    for (body, expected) in [
-        ("return label(1)", &[][..]),
-        ("return label()", &[]),
-        ("return label(\"a\")", &[]),
-        (
-            "return label(count)\n    let count = 1",
-            &[Code::UsedBeforeLet],
-        ),
-        ("return label(other)", &[]),
+    for (call, expected) in [
+        ("label(1)", &[][..]),
+        ("label()", &[]),
+        ("label(\"a\")", &[]),
+        ("label(count)", &[Code::UsedBeforeLet]),
+        ("label(other)", &[]),
     ] {
-        let caller = format!("function f() -> String\n{{\n    {body}\n}}\n");
+        let caller =
+            format!("function f() -> String\n{{\n    return {call}\n    let count = 1\n}}\n");
         for [first, second] in [[BROKEN, WHOLE], [WHOLE, BROKEN]] {
             let text = [first, second, &caller].join("\n");
             let apart = [("a.fam", first), ("b.fam", second), ("c.fam", &caller)];
