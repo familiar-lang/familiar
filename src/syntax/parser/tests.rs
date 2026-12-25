@@ -1100,7 +1100,8 @@ fn a_brace_in_a_header_line_doesnt_open_the_body() {
         "requires match match a { 1 => 2 } { 2 => b }",
         "requires match a { 1 => { if b { c } } }",
         "requires a.all(b => { return b })",
-        "requires a.match(b) == match c { 1 => d }",
+        "requires a.\n    match(b) == match c { 1 => d }",
+        "requires !match a { 1 => b }",
     ] {
         assert_header_lines(header, " ");
     }
@@ -2254,6 +2255,7 @@ fn an_unread_condition_ends_before_its_block() {
         "(a)",
         "(a",
         "a.b(c => { return d })",
+        "a.match(b)",
         "[a, b].c(a)",
         "match a { 1 => { b }, else => c }",
         "match match a { 1 => 2 } { 2 => b }",
