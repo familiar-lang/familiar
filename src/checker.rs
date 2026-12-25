@@ -15,7 +15,7 @@ struct Function<'a> {
     may_end_below: bool,
 }
 
-/// The project's functions by name, each with the token of its name. `None` when no call to the name can be judged: two functions have it, or its one function may have parameters that weren't read.
+/// The project's functions by name, each with the token of its name. `None` when no call to the name can be judged: two functions may have it, or its one function may have parameters that weren't read.
 type Functions<'a> = BTreeMap<&'a str, Option<(&'a Function<'a>, &'a Token)>>;
 
 /// Some of the functions of one name.

@@ -232,7 +232,7 @@ fn a_built_in_function_is_named_as_one_unless_the_project_has_its_own() {
     for name in ["min", "max", "abs"] {
         let call = format!("function f() -> Int\n{{\n    return {name}(1)\n}}\n");
         let own = format!("function {name}(a: Int, b: Int) -> Int\n{{\n    return a\n}}\n");
-        let broken = format!("function {name} -> Int\n{{\n    return 1\n}}\n");
+        let broken = format!("private function {name} -> Int\n{{\n    return 1\n}}\n");
         // The source that isn't read may declare a function of any name.
         for all_read in [true, false] {
             let problems = checked(&[("a.fam", &call)], all_read);
