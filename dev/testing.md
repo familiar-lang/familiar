@@ -27,7 +27,7 @@ Test each rule once, at the lowest level that can see it break.
 ## What a change brings with it
 
 - A new form that `fam` reads, or a new place for a comment, goes in `SOURCES` in `src/fmt/properties.rs`, the one list of sources in the one format, as its doc comment says. The tests catch a new kind of node or token. They can't catch a new place for a comment, a new pair of neighbors, such as a statement right after a statement, or a word with no kind of its own, such as `private`.
-- A new form also gets an entry in `LINES` in `src/fuzz.rs`, which the `check` fuzz target builds its sources from, as its doc comment says.
+- A new form also gets an entry in `LINES` in `src/fuzz.rs`, as the doc comment there says.
 - A new form also brings the hostile project that the hostile-repository list in Verification in `dev/design.md` gives for it, if there is one, to `tests/fam/attacks.rs`.
 - A new command goes in `COMMANDS` in `tests/fam/attacks.rs`. One that runs a project's code joins once its runs have budgets. The change that adds the first such command also adds a list of the commands left out, each with its reason.
 - A test that attacks a numbered guarantee of Security model starts with its number, as in `guarantee_8_links_are_reported_and_never_followed`.
