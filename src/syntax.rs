@@ -247,7 +247,7 @@ impl Tree {
             .filter(|token| is_code(token))
     }
 
-    /// The word where a function, a `let` or a parameter gives its name, and `None` for a reserved one. When no `(` follows a function's on its line, the name may be another word.
+    /// The word where a function, a `let` or a parameter gives its name, and `None` for a reserved one. When no `(` follows a function's word on its line, the name may be another word.
     pub(crate) fn declared_word(&self, id: NodeId) -> Option<&Token> {
         let mut own = self.own(id);
         let word = match self.kind(id) {
