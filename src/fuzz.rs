@@ -11,17 +11,17 @@ const PATH: &str = "fuzz.fam";
 /// Each reaches code, or brings a mix of types, a form of `else` or a line break, that no other does. An entry of `RARE_LINES` moves here once `fam` reads it.
 ///
 /// - An entry uses the names that the others declare, so that the checker knows most of them.
-/// - A line that parses only with the one right after it shares its entry. Some entries break a line where the one format doesn't, so a checker that goes by the layout is found.
+/// - A line that parses only with the one right after it shares its entry. Many entries break a line where the one format doesn't, so a checker that goes by the layout is found. A comment before such a break would keep it in the one format too.
 /// - A `}` that starts an entry ends a block, and the entry is left out when no block is open. A `{` that ends an entry opens one. So no entry opens two, and no comment follows that `{` or ends in one.
-/// - All that is open is closed before a declaration line, and at the end. So a declaration's entry ends in its `{`, below any header line.
+/// - All that is open is closed before a declaration line, and at the end. So a function's entry ends in its `{`, below any header line. A declaration that holds no statements, such as a constant or a `data`, shares its entry with a function below it.
 ///
 /// Nothing fails when an entry breaks one of these rules. Fewer sources parse, or the target finds less.
 const LINES: [&str; 28] = [
     "function f(a: Int, b: Bool) -> Int\n{",
-    "function g(b: Int, a: String) -> Bool\n{",
+    "function g(b:\nInt,\na: String) -> Bool\n{",
     "private function h(a: Date)\n{",
-    "function k()\n{",
-    "if a {",
+    "function k() {",
+    "if a\n{",
     "if a == b // c\n{",
     "if b { return a } else { return b }",
     "}",
@@ -30,14 +30,14 @@ const LINES: [&str; 28] = [
     "} else if a {",
     "let a = 1",
     "let b =\nf(a, b)",
-    "let c = a < 2",
+    "let c = a <\n2",
     "let C_c = \"a\"",
-    "a = b",
+    "a =\nb",
     "c = max(a, c)",
     "return",
     "return a",
-    "return f(a)",
-    "return g(a, b)",
+    "return f(a == 2)",
+    "return g(a,\nb)",
     "return h(b)",
     "return k()",
     "return a(b)",
