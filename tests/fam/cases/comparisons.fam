@@ -181,6 +181,7 @@ function add(count: Int, other: Int) -> Int
 function equalsInACall(count: Int) -> Int
 {
     return add(count = 1) // FAM0005
+    return add(one(count = 1), 2) // FAM0005
 }
 
 // The next code is read as the second value, wherever it stands.

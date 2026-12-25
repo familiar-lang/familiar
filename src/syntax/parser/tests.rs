@@ -781,6 +781,7 @@ fn the_rest_of_a_type_is_unread_up_to_the_end_of_its_parameter() {
     for unread in [
         "?",
         "= b ? 1 : 2",
+        "= b <= 1",
         ".B",
         "| B",
         "[\n    B,\n    C\n]",

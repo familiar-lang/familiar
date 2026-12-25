@@ -5,7 +5,7 @@ const PATH: &str = "source.fam";
 
 /// Sources in the one format that between them hold every form `fam` reads and every place a comment can stand.
 /// The gap test's time grows with the square of a source's length, so a new form goes in a new, small source.
-pub(crate) const SOURCES: [&str; 6] = [
+pub(crate) const SOURCES: [&str; 7] = [
     "\
 // The file.
 
@@ -41,7 +41,8 @@ function p( // one
     "\u{feff}// marked\nfunction m()\n{}\n",
     "function q(a: Int, b: Bool)\n{}\n",
     "function v(a: Int)\n{\n    return 1\n    return true\n    return a\n}\n",
-    "function c()\n{\n    return t(1, u()) == 2\n}\n",
+    "function c()\n{\n    return t(1, u())\n}\n",
+    "function e(a: Int)\n{\n    return t(a == 1) == a\n}\n",
 ];
 
 pub(crate) const GAPS: [&str; 10] = [

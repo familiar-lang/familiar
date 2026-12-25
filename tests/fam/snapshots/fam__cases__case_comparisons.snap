@@ -147,28 +147,31 @@ FAM0005  syntax problem                        case.fam:171:18
 FAM0005  syntax problem                        case.fam:183:22
          Expected `,` or `)`, found `=`.
 
-FAM0005  syntax problem                        case.fam:190:18
+FAM0005  syntax problem                        case.fam:184:26
+         Expected `,` or `)`, found `=`.
+
+FAM0005  syntax problem                        case.fam:191:18
          Expected `==`, found `=`.
 
-FAM0005  syntax problem                        case.fam:191:5
+FAM0005  syntax problem                        case.fam:192:5
          Expected a value, found a reserved word.
 
-FAM0005  syntax problem                        case.fam:203:5
+FAM0005  syntax problem                        case.fam:204:5
          Expected a value, found a reserved word.
 
-FAM0011  unknown name                          case.fam:208:12
+FAM0011  unknown name                          case.fam:209:12
          No parameter or local is named `cuont` here. `let` declares a local.
 
-FAM0005  syntax problem                        case.fam:209:5
+FAM0005  syntax problem                        case.fam:210:5
          Expected a value, found a reserved word.
 
-FAM0005  syntax problem                        case.fam:224:21
+FAM0005  syntax problem                        case.fam:225:21
          `fam` doesn't read a comment inside an expression yet.
 
-FAM0005  syntax problem                        case.fam:226:21
+FAM0005  syntax problem                        case.fam:227:21
          `fam` doesn't read a comment inside an expression yet.
 
-FAM0010  reserved word                         case.fam:233:23
+FAM0010  reserved word                         case.fam:234:23
          `match` is a reserved word, so nothing can have it as its name.
 
-53 problems
+54 problems

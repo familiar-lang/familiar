@@ -449,7 +449,7 @@ impl Parser<'_> {
     }
 
     /// Reads one expression into a node, `parent`'s last child, and reports what is wrong with it.
-    /// Returns whether text after it may go on from it. When none may, the text up to the end of the statement is taken.
+    /// Returns whether text after it may go on from it, and has then taken the spaces after it. When none may, the text up to the end of the statement is taken.
     fn expression(&mut self, parent: NodeId) -> bool {
         let start = self.next_token_index;
         let mut open = Vec::new();
@@ -506,8 +506,8 @@ impl Parser<'_> {
         }
     }
 
-    /// Ends the comparison whose second value was just read. After any other value, takes an operator there, and what stands between it and the next code.
-    /// Returns whether a second value has to follow.
+    /// Ends the comparison whose second value was just read. Takes the spaces after the value, or in a call all that stands before the next code.
+    /// When the value ended no comparison, takes an operator there too, up to the next code. Returns whether a second value has to follow.
     fn comparison(&mut self, parent: NodeId, open: &mut Vec<NodeId>) -> bool {
         let ended = open.pop_if(|id| self.tree.kind(*id) == NodeKind::Comparison);
         if let Some(comparison) = ended {

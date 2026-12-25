@@ -258,9 +258,9 @@ fn a_comparison_has_the_operator_among_its_own_tokens_alone() {
     for (value, operator) in [
         ("a < b(a == 1)", Some("<")),
         ("a = b(a > 1)", None),
-        ("a = 1", None),
+        ("a = 1\n    return a != 1", None),
     ] {
-        let text = format!("function f()\n{{\n    return {value}\n    return a != 1\n}}\n");
+        let text = format!("function f()\n{{\n    return {value}\n}}\n");
         let tree = parse(PATH, &text).tree;
         let comparison = nodes(&tree)
             .into_iter()
