@@ -33,7 +33,7 @@ Test each rule once, at the lowest level that can see it break.
 - A new problem code brings its two examples and a golden, which pins its title, its reason and the layout. The golden is a case file's, or one in `tests/fam/check.rs`. It brings a JSON golden only when it has a field of its own, since both forms render from the same fields. The list of those goldens is in `dev/test-suites.md`.
 - A changed report type changes `schemas/check.schema.json`. A unit test fails and prints the generated schema: copy it into the file, and read the diff.
 - A new fuzz target has the name of the entry point it calls in `src/fuzz.rs`. CI runs every target `cargo fuzz list` names.
-- A change to the crates `fam` is built from moves the fuzz crate's lock file too: copy `Cargo.lock` over `fuzz/Cargo.lock`, then run `cargo update --workspace --manifest-path fuzz/Cargo.toml`, which takes out what the fuzz crate doesn't use and adds what it does. The gate fails until then. Dependabot's PR for the root moves `Cargo.lock` alone, so the PR that takes its commit moves the fuzz lock too.
+- A change to the crates `fam` is built from, one by Dependabot included, moves the fuzz crate's lock file in the same PR: copy `Cargo.lock` over `fuzz/Cargo.lock`, then run `cargo update --workspace --manifest-path fuzz/Cargo.toml`, which takes out what the fuzz crate doesn't use and adds what it does. The gate fails until then.
 
 ## Pinned output
 
