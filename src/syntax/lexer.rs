@@ -44,12 +44,16 @@ pub(crate) enum TokenKind {
     Arrow,
     Colon,
     Comma,
+    Equals,
+    FatArrow,
+    /// `==`, `!=`, `<`, `<=`, `>` or `>=`.
+    Comparison,
     Semicolon,
     SingleQuoted,
     BlockComment,
     TripleEquals,
     ByteOrderMark,
-    /// Most operators, a `.`, a `[`, a `]`, and a character that is no token of the language, such as `#`.
+    /// A character of any other operator, a `.`, a `[`, a `]`, or a character that is no token of the language, such as `#`.
     Unknown,
 }
 
@@ -153,6 +157,13 @@ impl<'a> Lexer<'a> {
             ',' => TokenKind::Comma,
             ';' => TokenKind::Semicolon,
             '=' if take(chars, text, "==") => TokenKind::TripleEquals,
+            '=' if take(chars, text, ">") => TokenKind::FatArrow,
+            '=' | '!' if take(chars, text, "=") => TokenKind::Comparison,
+            '=' => TokenKind::Equals,
+            '<' | '>' => {
+                take(chars, text, "=");
+                TokenKind::Comparison
+            }
             c if c.is_ascii_digit() => {
                 take_while(chars, text, |c| c.is_ascii_digit());
                 TokenKind::Int

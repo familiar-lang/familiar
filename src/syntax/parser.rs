@@ -11,13 +11,6 @@ mod tests;
 
 const HEADER_WORDS: [&str; 4] = ["uses", "fails", "requires", "ensures"];
 
-/// The tokens after which a statement that `fam` doesn't read goes on over the end of its line.
-/// The lexer gives each character of `==` or `&&` as a token of its own, so such an operator counts by its last one.
-/// The list is wider than the language's operators, since unread text can't tell a `?` that ends a type from a ternary's.
-const GOES_ON_AFTER: [&str; 14] = [
-    ",", "+", "-", "*", "/", "%", "=", "<", ">", "&", "|", "!", "?", ":",
-];
-
 /// The problems are in the order found.
 pub(super) fn parse_file(
     path: &str,
@@ -351,7 +344,16 @@ impl Parser<'_> {
             return Err(self.expected("a type name"));
         }
         self.take_until(is_code);
-        if matches!(self.peek(), Some(TokenKind::OpenParen | TokenKind::Unknown)) {
+        if matches!(
+            self.peek(),
+            Some(
+                TokenKind::OpenParen
+                    | TokenKind::Unknown
+                    | TokenKind::Comparison
+                    | TokenKind::Equals
+                    | TokenKind::FatArrow
+            )
+        ) {
             self.unread(
                 self.next_token_index,
                 parameter,
@@ -381,7 +383,7 @@ impl Parser<'_> {
         self.take(TokenKind::Space);
         let after_name = self.next_token_index;
         self.take_to_code(|token| token.text == "|");
-        let ends = text_end(TokenKind::OpenBrace, &[], 0);
+        let ends = text_end(TokenKind::OpenBrace, |_| false, 0);
         self.unread(after_name, node, "this return type", ends);
         self.end(node);
         Ok(())
@@ -447,7 +449,7 @@ impl Parser<'_> {
     }
 
     /// Reads one expression into a node, `parent`'s last child, and reports what is wrong with it.
-    /// Returns whether text after it may go on from it. When none may, the text up to the end of the statement is taken.
+    /// Returns whether text after it may go on from it, and has then taken the spaces after it. When none may, the text up to the end of the statement is taken.
     fn expression(&mut self, parent: NodeId) -> bool {
         let start = self.next_token_index;
         let mut open = Vec::new();
@@ -456,25 +458,28 @@ impl Parser<'_> {
         let Err(BreaksOff { unread }) = read else {
             return true;
         };
-        let ends = statement_end(open.len());
+        let calls = open
+            .iter()
+            .filter(|&&id| self.tree.kind(id) == NodeKind::Call);
+        let ends = statement_end(calls.count());
         if let Some(node) = unread {
             self.take_text(ends);
             self.end(node);
         } else {
             self.skip(open.last().copied().unwrap_or(parent), ends);
         }
-        for call in open {
-            self.tree.set_kind(call, NodeKind::Incomplete);
-            self.end(call);
+        for node in open {
+            self.tree.set_kind(node, NodeKind::Incomplete);
+            self.end(node);
         }
         false
     }
 
-    /// Reads a value, or a call with all that is in it. `open` holds the calls that haven't ended, the innermost last.
+    /// Reads a value, or a call or a comparison with all that is in it. `open` holds the calls and the comparisons that haven't ended, the innermost last.
     fn values(&mut self, parent: NodeId, open: &mut Vec<NodeId>) -> Result<(), BreaksOff> {
         loop {
             let holder = open.last().copied().unwrap_or(parent);
-            let kind = self.value_kind(!open.is_empty());
+            let kind = self.value_kind(self.tree.kind(holder) == NodeKind::Call);
             if kind == NodeKind::Call {
                 open.push(self.call(holder));
                 // Right after the `(`, a `)` ends a call that passes nothing.
@@ -484,8 +489,11 @@ impl Parser<'_> {
             } else {
                 self.value(holder, kind)?;
             }
-            while let Some(&call) = open.last() {
-                self.take_until(is_code);
+            // A `)` ends a call, which is a value too.
+            while !self.comparison(parent, open) {
+                let Some(&call) = open.last() else {
+                    return Ok(());
+                };
                 if self.comma() {
                     break;
                 }
@@ -495,14 +503,39 @@ impl Parser<'_> {
                 self.end(call);
                 open.pop();
             }
-            if open.is_empty() {
-                return Ok(());
-            }
         }
     }
 
+    /// Ends the comparison whose second value was just read. Takes the spaces after the value, or in a call all that stands before the next code.
+    /// When the value ended no comparison, takes an operator there too, up to the next code. Returns whether a second value has to follow.
+    fn comparison(&mut self, parent: NodeId, open: &mut Vec<NodeId>) -> bool {
+        let ended = open.pop_if(|id| self.tree.kind(*id) == NodeKind::Comparison);
+        if let Some(comparison) = ended {
+            self.end(comparison);
+        }
+        if open.is_empty() {
+            self.take(TokenKind::Space);
+        } else {
+            self.take_until(is_code);
+        }
+        match self.peek() {
+            _ if ended.is_some() => return false,
+            Some(TokenKind::Comparison) => {}
+            // In a call, a `=` is likely meant to name an argument.
+            Some(TokenKind::Equals) if open.is_empty() => {
+                self.expected("`==`");
+            }
+            _ => return false,
+        }
+        let holder = open.last().copied().unwrap_or(parent);
+        open.push(self.tree.wrap_last(holder, NodeKind::Comparison));
+        self.advance();
+        self.take_until(is_code);
+        true
+    }
+
     /// What the next token starts where a value goes: a value or a call, `Unread` for a form that isn't read, or `Skipped` when it starts none.
-    fn value_kind(&self, in_call: bool) -> NodeKind {
+    fn value_kind(&self, is_argument: bool) -> NodeKind {
         let Some(first) = self.next_token() else {
             return NodeKind::Skipped;
         };
@@ -523,12 +556,14 @@ impl Parser<'_> {
             (TokenKind::Reserved, "match" | "try" | "none") => NodeKind::Unread,
             (TokenKind::Name, _) if second == "." => NodeKind::Unread,
             // The name of an argument.
-            (TokenKind::Name, _) if in_call && next_code == Some(TokenKind::Colon) => {
+            (TokenKind::Name, _) if is_argument && next_code == Some(TokenKind::Colon) => {
                 NodeKind::Unread
             }
             (TokenKind::Name, _) if next_on_line == Some(TokenKind::OpenParen) => NodeKind::Call,
             (TokenKind::Name, _) => NodeKind::Name,
-            _ if starts_unread(first) => NodeKind::Unread,
+            (TokenKind::OpenParen | TokenKind::Unknown, _) if starts_unread(first) => {
+                NodeKind::Unread
+            }
             _ => NodeKind::Skipped,
         }
     }
@@ -588,9 +623,8 @@ impl Parser<'_> {
         BreaksOff { unread }
     }
 
-    /// The value is `parent`'s last child. Text that goes on from it, on its line or below, is one problem, and goes into one `Unread` node with the value.
+    /// The value is `parent`'s last child, and the spaces after it are taken. Text that goes on from it, on its line or below, is one problem, and goes into one `Unread` node with the value.
     fn rest_of_value(&mut self, parent: NodeId) {
-        self.take(TokenKind::Space);
         if self.next_token().is_some_and(starts_unread) {
             self.report_unread(self.next_token_index, "this expression");
         } else if self.require_end(statement_end(0)).is_ok() {
@@ -811,21 +845,46 @@ fn starts_header_line(token: &Token) -> bool {
     HEADER_WORDS.contains(&token.text.as_str())
 }
 
-/// Whether `token` starts text that `fam` doesn't read yet, where a value starts or after one: a `(` or an operator, which a `.` and a `[` count as, or a `with` after a value.
-/// `GOES_ON_AFTER` also holds a `,` and a `:`, which have kinds of their own and are neither.
+/// Whether `token` starts text that `fam` doesn't read yet: a `(` or an operator, which a `.` and a `[` count as, where a value starts or after one, and a `with`, a comparison operator or a `=>` after a value.
 fn starts_unread(token: &Token) -> bool {
     let text = token.text.as_str();
     match token.kind {
-        TokenKind::OpenParen => true,
+        TokenKind::OpenParen | TokenKind::Comparison | TokenKind::FatArrow => true,
         TokenKind::Name => text == "with",
-        TokenKind::Unknown => matches!(text, "." | "[") || GOES_ON_AFTER.contains(&text),
+        TokenKind::Unknown => matches!(text, "." | "[") || goes_on_after(token),
         _ => false,
     }
 }
 
 /// Whether a line that starts with `token` goes on from the value above it.
 fn goes_on_from_value(token: &Token) -> bool {
-    matches!(token.kind, TokenKind::Unknown | TokenKind::TripleEquals)
+    matches!(
+        token.kind,
+        TokenKind::Unknown
+            | TokenKind::Comparison
+            | TokenKind::Equals
+            | TokenKind::TripleEquals
+            | TokenKind::FatArrow
+    )
+}
+
+/// Whether text that `fam` doesn't read goes on over the end of a line that ends in `token`.
+/// The lexer gives each character of `&&` as a token of its own, so such an operator counts by its last one.
+/// More than the language's operators count, since unread text can't tell a `?` that ends a type from a ternary's.
+fn goes_on_after(token: &Token) -> bool {
+    match token.kind {
+        TokenKind::Comma
+        | TokenKind::Colon
+        | TokenKind::Comparison
+        | TokenKind::Equals
+        | TokenKind::TripleEquals
+        | TokenKind::FatArrow => true,
+        TokenKind::Unknown => matches!(
+            token.text.as_str(),
+            "+" | "-" | "*" | "/" | "%" | "&" | "|" | "!" | "?"
+        ),
+        _ => false,
+    }
 }
 
 /// A line break or a comment.
@@ -841,9 +900,9 @@ fn opens_body(mut may_open: bool) -> impl FnMut(&Token) -> bool {
         if is_code(token) {
             may_open = match token.text.as_str() {
                 "(" | "[" => false,
-                // Either may end a type, and the `>` of an `=>` comes after its `=`.
-                ">" | "?" => may_open,
-                text => !GOES_ON_AFTER.contains(&text),
+                // Either may end a type.
+                ">" | "?" => true,
+                _ => !goes_on_after(token),
             };
         }
         opens
@@ -867,8 +926,9 @@ fn type_end() -> impl FnMut(&Token) -> bool {
             "(" => closing.push(")"),
             "[" => closing.push("]"),
             "<" => closing.push(">"),
+            // A `>=` may be the `>` that closes a `<` and the `=` of a default value.
             text => {
-                closing.pop_if(|innermost| *innermost == text);
+                closing.pop_if(|innermost| text.starts_with(*innermost));
             }
         }
         if is_code(token) {
@@ -881,11 +941,11 @@ fn type_end() -> impl FnMut(&Token) -> bool {
 /// What ends a statement: a `}` it didn't open, or the end of a line it doesn't go on over. Its own blocks are taken whole.
 /// `open` is as for `text_end`.
 fn statement_end(open: usize) -> impl FnMut(&Token) -> bool {
-    outside_braces(text_end(TokenKind::CloseBrace, &GOES_ON_AFTER, open))
+    outside_braces(text_end(TokenKind::CloseBrace, goes_on_after, open))
 }
 
 /// What ends text that may go on over several lines: a token of kind `closing`, or the end of a line.
-/// The text goes on over a line's end while a `(` or `[` is open, or when its last code is one of `goes_on_after`.
+/// The text goes on over a line's end while a `(` or `[` is open, or when `goes_on_over` says so of its last code.
 /// It doesn't ask about the line below, which `Parser::take_text` does.
 /// `open` says how many brackets are open before the text. Also then, text that starts at the end of a line ends at once.
 /// It keeps the open brackets and the last code as it is asked, so each text needs a new one.
@@ -895,7 +955,7 @@ fn statement_end(open: usize) -> impl FnMut(&Token) -> bool {
 )]
 fn text_end(
     closing: TokenKind,
-    goes_on_after: &[&str],
+    goes_on_over: fn(&Token) -> bool,
     mut open: usize,
 ) -> impl FnMut(&Token) -> bool {
     let mut goes_on = false;
@@ -911,7 +971,7 @@ fn text_end(
             _ => {}
         }
         if is_code(token) {
-            goes_on = open > 0 || goes_on_after.contains(&token.text.as_str());
+            goes_on = open > 0 || goes_on_over(token);
         }
         false
     }
@@ -956,6 +1016,9 @@ fn kind_name(kind: TokenKind) -> &'static str {
         TokenKind::Arrow => "`->`",
         TokenKind::Colon => "`:`",
         TokenKind::Comma => "`,`",
+        TokenKind::Equals => "`=`",
+        TokenKind::FatArrow => "`=>`",
+        TokenKind::Comparison => "a comparison operator",
         TokenKind::Semicolon => "`;`",
         TokenKind::SingleQuoted => "a single-quoted string",
         TokenKind::BlockComment => "a block comment",

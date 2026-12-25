@@ -1,7 +1,7 @@
 use super::TokenKind::{
-    Arrow, BlockComment, ByteOrderMark, CloseBrace, CloseParen, Comment, Int, Name, Newline,
-    OpenBrace, OpenParen, Reserved, Semicolon, SingleQuoted, Space, TripleEquals, UnclosedString,
-    Unknown,
+    Arrow, BlockComment, ByteOrderMark, CloseBrace, CloseParen, Comment, Comparison, Equals,
+    FatArrow, Int, Name, Newline, OpenBrace, OpenParen, Reserved, Semicolon, SingleQuoted, Space,
+    TripleEquals, UnclosedString, Unknown,
 };
 use super::{Lexer, RESERVED_WORDS, Token, TokenKind, lex};
 use crate::syntax::tests::{INPUTS, RESERVED};
@@ -56,8 +56,18 @@ fn habit_tokens_stay_whole() {
         &[(BlockComment, "/* a\nfunction f\n*/")],
     );
     assert_lexes("===", &[(TripleEquals, "===")]);
-    assert_lexes("====", &[(TripleEquals, "==="), (Unknown, "=")]);
-    assert_lexes("==", &[(Unknown, "="), (Unknown, "=")]);
+    assert_lexes("====", &[(TripleEquals, "==="), (Equals, "=")]);
+}
+
+#[test]
+fn an_operator_is_one_token() {
+    for operator in ["==", "!=", "<", "<=", ">", ">="] {
+        assert_lexes(operator, &[(Comparison, operator)]);
+    }
+    assert_lexes("=", &[(Equals, "=")]);
+    assert_lexes("=>", &[(FatArrow, "=>")]);
+    assert_lexes("!==", &[(Comparison, "!="), (Equals, "=")]);
+    assert_lexes("!", &[(Unknown, "!")]);
 }
 
 #[test]
@@ -232,7 +242,7 @@ fn a_hangul_filler_is_no_part_of_a_name() {
 fn names_and_punctuation_are_tokens_and_other_characters_are_one_unknown_each() {
     assert_lexes("a\rb", &[(Name, "a"), (Unknown, "\r"), (Name, "b")]);
     assert_lexes("# a", &[(Unknown, "#"), (Space, " "), (Name, "a")]);
-    assert_lexes("=>", &[(Unknown, "="), (Unknown, ">")]);
+    assert_lexes("&&", &[(Unknown, "&"), (Unknown, "&")]);
     assert_lexes(
         "a1 {}-> - /",
         &[

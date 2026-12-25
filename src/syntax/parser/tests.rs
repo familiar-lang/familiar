@@ -1,8 +1,8 @@
 use crate::problems::Code::{NotADeclaration, Syntax};
 use crate::problems::{Code, Position, Problem};
 use crate::syntax::NodeKind::{
-    self, Body, Bool, Call, Declaration, Function, Incomplete, Int, Name, Parameter, Parameters,
-    Return, ReturnType, Skipped, Unread,
+    self, Body, Bool, Call, Comparison, Declaration, Function, Incomplete, Int, Name, Parameter,
+    Parameters, Return, ReturnType, Skipped, Unread,
 };
 use crate::syntax::tests::{PATH, RESERVED};
 use crate::syntax::{Parse, parse};
@@ -781,6 +781,7 @@ fn the_rest_of_a_type_is_unread_up_to_the_end_of_its_parameter() {
     for unread in [
         "?",
         "= b ? 1 : 2",
+        "= b <= 1",
         ".B",
         "| B",
         "[\n    B,\n    C\n]",
@@ -797,6 +798,8 @@ fn the_rest_of_a_type_is_unread_up_to_the_end_of_its_parameter() {
         "= { b: { c: 1 }, d: 2 }",
         "= () => {}",
         "<{ b: B, c: C }>",
+        "<Int>=[]",
+        "=> B",
         "| { b: B, c: C }",
     ] {
         let first = format!("a: A {unread}");
@@ -1130,6 +1133,9 @@ fn a_token_that_starts_no_value_is_a_problem() {
         (": a", "`:`"),
         ("{}", "`{`"),
         ("=== 1", "`===`"),
+        ("== 1", "a comparison operator"),
+        ("= 1", "`=`"),
+        ("=> 1", "`=>`"),
         ("$x", "an unknown character"),
     ] {
         let reason = format!("Expected a value, found {found}.");
@@ -1267,7 +1273,8 @@ fn a_line_break_inside_brackets_doesnt_end_an_unread_statement() {
 #[test]
 fn an_unread_statement_goes_on_after_a_comma_or_an_operator() {
     for text in [
-        ",", "+", "-", "*", "/", "%", "=", "<", ">", "&", "|", "!", "?", ":", "==", "&&",
+        ",", "+", "-", "*", "/", "%", "=", "<", ">", "&", "|", "!", "?", ":", "==", "!=", "<=",
+        ">=", "===", "=>", "&&",
     ] {
         assert_one_unread(&format!("let x = a {text}\n        b"));
         assert_one_unread(&format!(
@@ -1371,6 +1378,7 @@ fn assert_goes_on(rest: &str, position: Position, reason: &str) {
 fn a_value_goes_on_over_a_line_that_starts_with_an_operator() {
     let unread = "`fam` doesn't read this expression yet.";
     let unknown = "Expected a statement, found an unknown character.";
+    let comparison = "Expected a statement, found a comparison operator.";
     for (reason, lines) in [
         (
             unread,
@@ -1386,17 +1394,15 @@ fn a_value_goes_on_over_a_line_that_starts_with_an_operator() {
                 "* 2",
                 "/ 2",
                 "% 2",
-                "< 2",
-                "> 2",
                 "&& b",
                 "|| b",
                 "# b",
                 "[1]",
-                "!= 1",
-                "== 1",
-                "= 1",
             ],
         ),
+        (comparison, &["< 2", "> 2", "!= 1", "== 1"]),
+        ("Expected a statement, found `=`.", &["= 1"]),
+        ("Expected a statement, found `=>`.", &["=> 2"]),
         ("Expected a statement, found `===`.", &["=== 1"]),
     ] {
         for line in lines {
@@ -1474,7 +1480,6 @@ fn other_ends_of_a_line_end_the_statement() {
         "let x = a;",
         "let x = a.",
         "let x = a ->",
-        "let x = a ===",
         "let x = a /* c */",
         "let x = a + /* c */",
         "let x = \"a +",
@@ -1789,6 +1794,7 @@ fn a_value_goes_into_the_unread_text_that_goes_on_from_it() {
     let expected = |found| format!("Expected `,` or `)`, found {found}.");
     let name = expected("a name");
     let unknown = expected("an unknown character");
+    let equals = expected("`=`");
     for (rest, position, reason) in [
         (" + 1", at(3, 16), unread),
         (" b", at(3, 16), &name),
@@ -1798,6 +1804,9 @@ fn a_value_goes_into_the_unread_text_that_goes_on_from_it() {
         ("\n        (1)", at(4, 9), unread),
         ("\n        with (b: 1)", at(4, 9), unread),
         ("\n        # b", at(4, 9), &unknown),
+        ("\n        = b", at(4, 9), &equals),
+        (" => b", at(3, 16), unread),
+        ("\n        => b", at(4, 9), unread),
     ] {
         let call = format!("g(1{rest})");
         assert_returned(
@@ -1823,6 +1832,15 @@ fn a_value_goes_into_the_unread_text_that_goes_on_from_it() {
         (6, Name, "a"),
     ];
     assert_returned("g(a\n        (1))", &nodes, Some((at(4, 9), unread)));
+    // A name after an operator isn't the name of an argument.
+    let nodes = [
+        (4, Incomplete, "g(a == b: 1)"),
+        (5, Unread, "a == b: 1)"),
+        (6, Comparison, "a == b"),
+        (7, Name, "a"),
+        (7, Name, "b"),
+    ];
+    assert_returned("g(a == b: 1)", &nodes, Some((at(3, 20), &expected("`:`"))));
     // Any other text below the value is most likely the next statement.
     for (below, found) in [("b)", "a name"), (": b)", "`:`"), ("{ b })", "`{`")] {
         let call = format!("g(1\n        {below}");
@@ -1832,6 +1850,101 @@ fn a_value_goes_into_the_unread_text_that_goes_on_from_it() {
             Some((at(4, 9), &expected(found))),
         );
     }
+}
+
+#[test]
+fn a_comparison_holds_two_values() {
+    for (value, nodes) in [
+        (
+            "a == 1",
+            &[(4, Comparison, "a == 1"), (5, Name, "a"), (5, Int, "1")][..],
+        ),
+        (
+            "a ==\n\n        b",
+            &[
+                (4, Comparison, "a ==\n\n        b"),
+                (5, Name, "a"),
+                (5, Name, "b"),
+            ],
+        ),
+        (
+            "g(a\n        != b, c) < h(d > 1)",
+            &[
+                (4, Comparison, "g(a\n        != b, c) < h(d > 1)"),
+                (5, Call, "g(a\n        != b, c)"),
+                (6, Comparison, "a\n        != b"),
+                (7, Name, "a"),
+                (7, Name, "b"),
+                (6, Name, "c"),
+                (5, Call, "h(d > 1)"),
+                (6, Comparison, "d > 1"),
+                (7, Name, "d"),
+                (7, Int, "1"),
+            ],
+        ),
+    ] {
+        assert_returned(value, nodes, None);
+    }
+}
+
+#[test]
+fn a_comparison_that_breaks_off_is_incomplete() {
+    let unread = "`fam` doesn't read this expression yet.";
+    assert_body(
+        "{\n    return a ==\n}",
+        &[
+            (3, Return, "return a =="),
+            (4, Incomplete, "a =="),
+            (5, Name, "a"),
+        ],
+        &[(at(4, 1), "Expected a value, found `}`.")],
+    );
+    assert_returned(
+        "a == -1",
+        &[
+            (4, Incomplete, "a == -1"),
+            (5, Name, "a"),
+            (5, Unread, "-1"),
+        ],
+        Some((at(3, 17), unread)),
+    );
+    assert_returned(
+        "g(a == -1)",
+        &[
+            (4, Incomplete, "g(a == -1)"),
+            (5, Incomplete, "a == -1)"),
+            (6, Name, "a"),
+            (6, Unread, "-1)"),
+        ],
+        Some((at(3, 19), unread)),
+    );
+}
+
+#[test]
+fn a_second_comparison_is_unread_with_the_first_in_it() {
+    let unread = "`fam` doesn't read this expression yet.";
+    assert_returned(
+        "a < b < c",
+        &[
+            (4, Unread, "a < b < c"),
+            (5, Comparison, "a < b"),
+            (6, Name, "a"),
+            (6, Name, "b"),
+        ],
+        Some((at(3, 18), unread)),
+    );
+    let call = "g(a < b\n        < c)";
+    assert_returned(
+        call,
+        &[
+            (4, Incomplete, call),
+            (5, Unread, "a < b\n        < c)"),
+            (6, Comparison, "a < b"),
+            (7, Name, "a"),
+            (7, Name, "b"),
+        ],
+        Some((at(4, 9), unread)),
+    );
 }
 
 #[test]
@@ -2042,7 +2155,7 @@ fn a_function_needs_a_body() {
             (2, ReturnType, "-> Int"),
             (2, Skipped, "=> 1"),
         ],
-        &[(at(2, 1), "Expected `{`, found an unknown character.")],
+        &[(at(2, 1), "Expected `{`, found `=>`.")],
     );
 }
 
@@ -2062,6 +2175,9 @@ fn a_found_token_is_named_by_its_kind() {
         ("'a'", "a single-quoted string"),
         ("/* a */", "a block comment"),
         ("===", "`===`"),
+        ("=", "`=`"),
+        ("=>", "`=>`"),
+        ("<", "a comparison operator"),
         ("1", "a number"),
         ("$", "an unknown character"),
     ] {
@@ -2595,6 +2711,12 @@ fn a_problem_in_the_first_lines_recovers_into_the_body() {
         (
             "function f() : A<B, C>",
             &[parameters, (2, Skipped, ": A<B, C>")],
+            at(1, 14),
+            "Expected `->` and a type, or `{`, found `:`.",
+        ),
+        (
+            "function f() : A<>",
+            &[parameters, (2, Skipped, ": A<>")],
             at(1, 14),
             "Expected `->` and a type, or `{`, found `:`.",
         ),
