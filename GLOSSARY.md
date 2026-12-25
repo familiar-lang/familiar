@@ -13,7 +13,7 @@ Familiar's own words, from `dev/design.md`, which owns their full meaning. Use t
 | the one format | How every source is laid out, computed from its syntax tree. `fam fmt` writes it | style |
 | format problem | The problem a source has when its text isn't what `fam fmt` would write | |
 | declaration line | A line that starts with a declaration keyword, after `private` or `export` if either is there, and then a word or a string. It starts a new declaration, even inside a broken one | |
-| header line | A line under a declaration's first line and before its body that says more about it, such as `uses Directory` or `access public`. Some kinds of declaration take certain ones, in a fixed order, and the others take none | |
+| header line | A line under a declaration's first line and before its body that says more about it, such as `uses Directory` or `access public` | |
 | signature | What a function says to the code that calls it: its name, its parameters, its result and its header lines | |
 | reserved word | A word that nothing can have as its name, such as `match`. `type` isn't one, since it is a keyword only where one is expected | |
 | link | A symbolic link or junction. `fam` never follows one | symlink |

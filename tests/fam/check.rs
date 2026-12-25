@@ -266,11 +266,13 @@ fn a_source_with_a_syntax_problem_gets_no_format_problem() {
     assert_eq!(locations(&run.stdout), ["a.fam:2", "b.fam:1"]);
 }
 
-/// `root` is a project folder that holds `notes`. Checks that both runs give the same.
+/// Runs `fam` in the project folder `root` and in `notes` below it, and checks that both give the same.
 #[track_caller]
 fn fam_in_root_and_notes(root: &Path, args: &[&str]) -> Run {
+    let notes = root.join("notes");
+    std::fs::create_dir_all(&notes).unwrap();
     let in_root = fam(root, args);
-    let in_notes = fam(&root.join("notes"), args);
+    let in_notes = fam(&notes, args);
     assert_eq!(
         (in_root.code, &in_root.stdout, &in_root.stderr),
         (in_notes.code, &in_notes.stdout, &in_notes.stderr),
@@ -296,7 +298,6 @@ function hello() -> String
         ("nested/fam.project", b"language 0.1\n"),
     ]);
     let root = dir.path();
-    std::fs::create_dir(root.join("notes")).unwrap();
 
     let run = fam_in_root_and_notes(root, &["check"]);
     assert_eq!(
@@ -355,7 +356,6 @@ fn check_reports_names_and_types_end_to_end() {
     let branches = include_bytes!("cases/branches.fam");
     let dir = project(&[("branches.fam", branches)]);
     let root = dir.path();
-    std::fs::create_dir(root.join("notes")).unwrap();
 
     let run = fam_in_root_and_notes(root, &["check"]);
     assert_eq!(
