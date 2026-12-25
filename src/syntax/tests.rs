@@ -264,9 +264,10 @@ fn a_comparison_has_the_operator_among_its_own_tokens_alone() {
         let tree = parse(PATH, &text).tree;
         let comparison = nodes(&tree)
             .into_iter()
-            .find(|&id| tree.kind(id) == NodeKind::Comparison);
-        let found = comparison.map(|id| tree.operator(id).map(|token| token.text.as_str()));
-        assert_eq!(found, Some(operator), "{value:?}");
+            .find(|&id| tree.kind(id) == NodeKind::Comparison)
+            .unwrap();
+        let found = tree.operator(comparison).map(|token| token.text.as_str());
+        assert_eq!(found, operator, "{value:?}");
     }
 }
 

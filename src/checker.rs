@@ -366,13 +366,12 @@ impl<'a> Body<'a> {
     fn has_value(&self, value: NodeId) -> bool {
         let tree = &self.parse.tree;
         match tree.kind(value) {
-            NodeKind::String | NodeKind::Int | NodeKind::Bool | NodeKind::Name => true,
+            NodeKind::Name => true,
             NodeKind::Call => tree.name(value).is_some_and(|name| {
                 matches!(self.called(name), Called::Function(function, _)
                     if function.parse.tree.child(function.id, NodeKind::ReturnType).is_some())
             }),
-            NodeKind::Comparison => tree.operator(value).is_some(),
-            _ => false,
+            _ => self.type_of(value).is_some(),
         }
     }
 

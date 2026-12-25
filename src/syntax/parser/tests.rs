@@ -798,6 +798,7 @@ fn the_rest_of_a_type_is_unread_up_to_the_end_of_its_parameter() {
         "= () => {}",
         "<{ b: B, c: C }>",
         "<Int>=[]",
+        "=> B",
         "| { b: B, c: C }",
     ] {
         let first = format!("a: A {unread}");

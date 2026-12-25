@@ -344,11 +344,16 @@ impl Parser<'_> {
             return Err(self.expected("a type name"));
         }
         self.take_until(is_code);
-        // No form of a parameter has a `===`.
-        if self.next_token().is_some_and(|token| {
-            token.kind == TokenKind::OpenParen
-                || (goes_on_from_value(token) && token.kind != TokenKind::TripleEquals)
-        }) {
+        if matches!(
+            self.peek(),
+            Some(
+                TokenKind::OpenParen
+                    | TokenKind::Unknown
+                    | TokenKind::Comparison
+                    | TokenKind::Equals
+                    | TokenKind::FatArrow
+            )
+        ) {
             self.unread(
                 self.next_token_index,
                 parameter,
@@ -485,7 +490,7 @@ impl Parser<'_> {
                 self.value(holder, kind)?;
             }
             // A `)` ends a call, which is a value too.
-            while !self.operator(parent, open) {
+            while !self.comparison(parent, open) {
                 let Some(&call) = open.last() else {
                     return Ok(());
                 };
@@ -501,9 +506,9 @@ impl Parser<'_> {
         }
     }
 
-    /// Takes an operator after the value just read, and what stands between it and the next code. Returns whether a second value has to follow.
-    /// A comparison that the value ends is taken off `open` first, and no operator is read after it.
-    fn operator(&mut self, parent: NodeId, open: &mut Vec<NodeId>) -> bool {
+    /// Ends the comparison whose second value was just read. After any other value, takes an operator there, and what stands between it and the next code.
+    /// Returns whether a second value has to follow.
+    fn comparison(&mut self, parent: NodeId, open: &mut Vec<NodeId>) -> bool {
         let ended = open.pop_if(|id| self.tree.kind(*id) == NodeKind::Comparison);
         if let Some(comparison) = ended {
             self.end(comparison);
@@ -513,23 +518,20 @@ impl Parser<'_> {
         } else {
             self.take_until(is_code);
         }
-        let found = match self.peek() {
-            _ if ended.is_some() => false,
-            Some(TokenKind::Comparison) => true,
+        match self.peek() {
+            _ if ended.is_some() => return false,
+            Some(TokenKind::Comparison) => {}
             // In a call, a `=` is likely meant to name an argument.
             Some(TokenKind::Equals) if open.is_empty() => {
                 self.expected("`==`");
-                true
             }
-            _ => false,
-        };
-        if found {
-            let holder = open.last().copied().unwrap_or(parent);
-            open.push(self.tree.wrap_last(holder, NodeKind::Comparison));
-            self.advance();
-            self.take_until(is_code);
+            _ => return false,
         }
-        found
+        let holder = open.last().copied().unwrap_or(parent);
+        open.push(self.tree.wrap_last(holder, NodeKind::Comparison));
+        self.advance();
+        self.take_until(is_code);
+        true
     }
 
     /// What the next token starts where a value goes: a value or a call, `Unread` for a form that isn't read, or `Skipped` when it starts none.
@@ -559,9 +561,9 @@ impl Parser<'_> {
             }
             (TokenKind::Name, _) if next_on_line == Some(TokenKind::OpenParen) => NodeKind::Call,
             (TokenKind::Name, _) => NodeKind::Name,
-            // No expression starts with either.
-            (TokenKind::Comparison | TokenKind::FatArrow, _) => NodeKind::Skipped,
-            _ if starts_unread(first) => NodeKind::Unread,
+            (TokenKind::OpenParen | TokenKind::Unknown, _) if starts_unread(first) => {
+                NodeKind::Unread
+            }
             _ => NodeKind::Skipped,
         }
     }
@@ -843,8 +845,7 @@ fn starts_header_line(token: &Token) -> bool {
     HEADER_WORDS.contains(&token.text.as_str())
 }
 
-/// Whether `token` after a value starts text that `fam` doesn't read yet: a `(`, a `with`, or an operator, which a `.`, a `[` and a `=>` count as.
-/// Where a value goes, a `(` and an operator with no kind of its own start such text too.
+/// Whether `token` starts text that `fam` doesn't read yet: a `(` or an operator, which a `.` and a `[` count as, where a value starts or after one, and a `with`, a comparison operator or a `=>` after a value.
 fn starts_unread(token: &Token) -> bool {
     let text = token.text.as_str();
     match token.kind {
@@ -944,7 +945,7 @@ fn statement_end(open: usize) -> impl FnMut(&Token) -> bool {
 }
 
 /// What ends text that may go on over several lines: a token of kind `closing`, or the end of a line.
-/// The text goes on over a line's end while a `(` or `[` is open, or when `goes_on_after` says so of its last code.
+/// The text goes on over a line's end while a `(` or `[` is open, or when `goes_on_over` says so of its last code.
 /// It doesn't ask about the line below, which `Parser::take_text` does.
 /// `open` says how many brackets are open before the text. Also then, text that starts at the end of a line ends at once.
 /// It keeps the open brackets and the last code as it is asked, so each text needs a new one.
@@ -954,7 +955,7 @@ fn statement_end(open: usize) -> impl FnMut(&Token) -> bool {
 )]
 fn text_end(
     closing: TokenKind,
-    goes_on_after: fn(&Token) -> bool,
+    goes_on_over: fn(&Token) -> bool,
     mut open: usize,
 ) -> impl FnMut(&Token) -> bool {
     let mut goes_on = false;
@@ -970,7 +971,7 @@ fn text_end(
             _ => {}
         }
         if is_code(token) {
-            goes_on = open > 0 || goes_on_after(token);
+            goes_on = open > 0 || goes_on_over(token);
         }
         false
     }

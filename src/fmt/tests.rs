@@ -250,9 +250,8 @@ fn a_line_too_long_to_break_stays_whole() {
 #[test]
 fn every_source_is_in_the_one_format_and_keeps_the_properties() {
     for source in SOURCES {
-        assert_eq!(formatted(source).as_deref(), Some(source));
+        assert_formats(source, source);
         assert_eq!(regapped(source, &[]), source);
-        assert!(check(source), "{source:?}");
     }
 }
 

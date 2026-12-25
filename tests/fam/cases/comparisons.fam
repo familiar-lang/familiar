@@ -189,22 +189,6 @@ function equalsAndNoValue(count: Int) -> Bool
     return 1 // FAM0005
 }
 
-// The comments between the two values are one problem, at the first of them.
-
-function comments(count: Int) -> Bool
-{
-    return count == // FAM0005
-        1
-    return count == // FAM0005
-        // Another one.
-        1
-}
-
-function reservedWord(match: Int) -> Bool // FAM0010
-{
-    return match == 1
-}
-
 function valueBelow(count: Int) -> Bool
 {
     return count ==
@@ -223,8 +207,28 @@ function statementBelowAnUnknownName() -> String
     return 1 // FAM0005
 }
 
+// Inside a call's `( )`, a comparison may start a line.
+
 function comparisonBelowInACall(count: Int) -> Bool
 {
     return same(count
         == 1, true)
+}
+
+// The comments between the two values are one problem, at the first of them.
+
+function comments(count: Int) -> Bool
+{
+    return count == // FAM0005
+        1
+    return count == // FAM0005
+        // Another one.
+        1
+}
+
+// A reserved word given as a name is one problem, also where it is compared.
+
+function reservedWord(match: Int) -> Bool // FAM0010
+{
+    return match == 1
 }
