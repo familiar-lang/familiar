@@ -1,0 +1,69 @@
+// Text that opens its own braces ends no body above it. Nor does a `}` below the next function.
+
+function noReturn() -> Int
+{
+    let size = 1
+} // FAM0013
+
+func other() -> Int // FAM0004
+{
+    return 1
+}
+
+// Any other `}` below a function may be the one that ends its body. Then no `return` is missing at the one above it.
+
+function noBrace(isOpen: Bool, count: Int) -> Int
+{
+    if isOpen {
+        if count == 1 // FAM0005
+            return 1
+        }
+    }
+
+    return 2 // FAM0004
+}
+
+function colon(isOpen: Bool, count: Int) -> Int
+{
+    if isOpen {
+        if count == 1: // FAM0005
+            if isOpen {
+                return 1
+            }
+        }
+    }
+
+    return 2 // FAM0004
+}
+
+function forWithNoBrace(isOpen: Bool) -> Int
+{
+    if isOpen {
+        for item in items // FAM0005
+            return 1
+        }
+    }
+
+    return 2 // FAM0004
+}
+
+function oneTooMany() -> Int
+{
+    let size = 1
+    }
+
+    return size // FAM0004
+}
+
+function keywordInTheRest(isOpen: Bool, count: Int) -> Int
+{
+    if isOpen {
+        if count == 1 // FAM0005
+            return 1
+        }
+    }
+
+    let total = count // FAM0004
+    const size = 2 // FAM0005
+    return size
+}

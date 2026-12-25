@@ -1,0 +1,763 @@
+// `if`, `else if` and `else`, right and wrong.
+
+function same(count: Int) -> Bool
+{
+    return count == 1
+}
+
+// An `if` ends every path only with an `else`, when each of its blocks does.
+
+function eachBlockReturns(count: Int) -> Int
+{
+    if count == 0 {
+        return 1
+    } else if count == 1 {
+        return 2
+    } else {
+        return 3
+    }
+}
+
+function belowAnIfThatReturns(isOpen: Bool) -> Int
+{
+    if isOpen {
+        return 1
+    } else {
+        return 2
+    }
+
+    let three = 3
+}
+
+function noElse(count: Int) -> Int
+{
+    if count == 0 {
+        return 1
+    } else if count == 1 {
+        return 2
+    }
+} // FAM0013
+
+function noReturnInTheFirst(isOpen: Bool) -> Int
+{
+    if isOpen {
+        let size = 1
+    } else {
+        return 2
+    }
+} // FAM0013
+
+function noReturnInTheLast(isOpen: Bool) -> Int
+{
+    if isOpen {
+        return 1
+    } else {
+        let size = 2
+    }
+} // FAM0013
+
+function newValueAlone(count: Int) -> Int
+{
+    if count == 0 {
+        count = 1 // FAM0016
+    } else if count == 1 {
+        return 2
+    } else {
+        return 3
+    }
+} // FAM0013
+
+function ifInABlock(isOpen: Bool, count: Int) -> Int
+{
+    if isOpen {
+        if count == 0 {
+            return 1
+        } else {
+            return 2
+        }
+    } else {
+        return 3
+    }
+}
+
+function ifInTheLastBlock(isOpen: Bool, count: Int) -> Int
+{
+    if isOpen {
+        let size = 1
+    } else {
+        if count == 0 {
+            return 1
+        } else {
+            return 2
+        }
+    }
+} // FAM0013
+
+function ifInTheOnlyBlock(isOpen: Bool, count: Int) -> Int
+{
+    if isOpen {
+        if count == 0 {
+            return 1
+        } else {
+            return 2
+        }
+    }
+} // FAM0013
+
+function ifBelowAnIf(isOpen: Bool) -> Int
+{
+    if isOpen {
+        let size = 1
+    }
+    if isOpen {
+        return 1
+    } else {
+        return 2
+    }
+}
+
+function belowAReturn(isOpen: Bool) -> Int
+{
+    return 1
+    if isOpen {
+        let size = 2
+    }
+}
+
+// Each condition is a `Bool`.
+
+function conditions(count: Int) -> Int
+{
+    if count { // FAM0012
+        return 1
+    } else if "a" { // FAM0012
+        return 2
+    }
+
+    return 3
+}
+
+// A local is known in its block and the blocks inside it.
+
+function usedBelowItsBlock(isOpen: Bool) -> Int
+{
+    if isOpen {
+        let size = 1
+        if isOpen {
+            return size
+        }
+    }
+
+    return size // FAM0011
+}
+
+function oneNameInTwoBlocks(isOpen: Bool) -> Int
+{
+    if isOpen {
+        let size = 1
+        return size
+    } else {
+        let size = "a"
+        return size // FAM0012
+    }
+}
+
+function usedInABlockAboveItsLet(isOpen: Bool) -> Int
+{
+    if isOpen {
+        return late // FAM0015
+    }
+
+    let late = 1
+    return late
+}
+
+function usedAboveTheBlock(isOpen: Bool) -> Int
+{
+    let size = inner // FAM0011
+    if isOpen {
+        let inner = 1
+        return inner
+    }
+
+    return size
+}
+
+function usedInABlockBeside(isOpen: Bool) -> Int
+{
+    if isOpen {
+        return inner // FAM0011
+    } else if isOpen {
+        if isOpen {
+            return inner // FAM0015
+        }
+
+        let inner = 1
+    }
+
+    return 1
+}
+
+function usedInTheNextCondition(isOpen: Bool) -> Int
+{
+    if isOpen {
+        let isFull = true
+    } else if isFull { // FAM0011
+        return 1
+    }
+
+    return 2
+}
+
+// Text that isn't read hides names to the end of its block, and no further.
+
+function varInABlock(isOpen: Bool) -> Int
+{
+    if isOpen {
+        var total = 1 // FAM0005
+        if isOpen {
+            return total
+        }
+    }
+
+    return total // FAM0011
+}
+
+function besideTheBrace(isOpen: Bool) -> Int
+{
+    if isOpen { isOpen += 1 // FAM0005
+        return total
+    }
+
+    return 1
+}
+
+function besideTheBraceAlone(isOpen: Bool) -> Int
+{
+    if isOpen { isOpen += 1 // FAM0005
+    } else {
+        return 1
+    }
+}
+
+function noValueInABlock(isOpen: Bool) -> Int
+{
+    if isOpen {
+        let size =
+    } // FAM0005
+
+    return cuont // FAM0011
+}
+
+// What a name was above a block, it is again below it.
+
+function reservedName(isOpen: Bool, count: Int) -> Int
+{
+    if isOpen {
+        let match = 1 // FAM0010
+        return match
+    }
+
+    return match count { // FAM0005
+        1 => 1
+        else => 2
+    }
+}
+
+function parametersName(isOpen: Bool, count: Int) -> Int
+{
+    if isOpen {
+        let count = "a"
+        return count // FAM0012
+    }
+
+    return count
+}
+
+function parametersNameTwice(isOpen: Bool, count: Int) -> Int
+{
+    if isOpen {
+        let count = "a"
+        let count = true
+        return count // FAM0012
+    }
+
+    return count
+}
+
+// A `{` and an `else` may stand on a line below.
+
+function bracesBelow(count: Int) -> Int
+{
+    if count == 0
+    {
+        return "a" // FAM0012
+    }
+    else {
+        return "b" // FAM0012
+    }
+}
+
+function elseBelowAComment(count: Int) -> Int
+{
+    if count == 0 {
+        return 1
+    }
+    // None of the first kind.
+    else if count == 1 {
+        return 2
+    }
+    else
+    {
+        return "a" // FAM0012
+    }
+}
+
+function forWithItsBraceBelow() -> Int
+{
+    for item in items // FAM0005
+    {
+        return 1
+    }
+}
+
+function braceUnderAValue() -> Int
+{
+    return "a"
+    { // FAM0005
+        return 1
+    }
+}
+
+function elifBelow(count: Int) -> Int
+{
+    if count == 1 {
+        return 1
+    }
+    elif count == 2 { // FAM0005
+        return 2
+    }
+    else {
+        return 3
+    }
+}
+
+// What is under a condition or an `else` with no `{` was most likely meant for the block.
+
+function noBrace(isOpen: Bool) -> Int
+{
+    if isOpen // FAM0005
+        return 1
+    return true // FAM0012
+}
+
+function noBraceAtTheEnd(isOpen: Bool) -> Int
+{
+    if isOpen // FAM0005
+        return 1
+}
+
+function noBraceAndNoReturn(isOpen: Bool) -> Int
+{
+    if isOpen // FAM0005
+        let size = 1
+}
+
+function noBraceInABlock(isOpen: Bool, count: Int) -> Int
+{
+    if isOpen {
+        if count == 1 // FAM0005
+            return 1
+    }
+} // FAM0013
+
+function noBraceAboveAName(isOpen: Bool) -> Int
+{
+    if isOpen // FAM0005
+        return totl // FAM0011
+}
+
+// An `if` has one `else`, and it comes last.
+
+function twoElses(isOpen: Bool) -> Int
+{
+    if isOpen {
+        return 1
+    } else {
+        return 2
+    } else { // FAM0005
+        return 3
+    }
+}
+
+function elseIfAfterAnElse(count: Int) -> Int
+{
+    if count == 1 {
+        return 1
+    } else {
+        return 2
+    } else if count == 2 { // FAM0005
+        return 3
+    }
+}
+
+function returnInTheSecondElse(isOpen: Bool) -> Int
+{
+    if isOpen {
+        let size = 1
+    } else {
+        return 2
+    } else { // FAM0005
+        return 3
+    }
+}
+
+function elseBelowAnElse(isOpen: Bool) -> Int
+{
+    if isOpen {
+        return 1
+    } else {
+        return 2
+    }
+    else { // FAM0005
+        return 3
+    }
+}
+
+function elseFirst() -> Int
+{
+    else { // FAM0005
+        return 1
+    }
+}
+
+// Text after an `else` or a `}` is one problem, with any block in it.
+
+function returnAfterAnElse(isOpen: Bool) -> Int
+{
+    if isOpen {
+        return 1
+    } else return 2 // FAM0005
+}
+
+function nothingAfterAnElse(isOpen: Bool) -> Int
+{
+    if isOpen {
+        return 1
+    } else // FAM0005
+        let size = 1
+}
+
+function conditionAfterAnElse(count: Int) -> Int
+{
+    if count == 1 {
+        return 1
+    } else count == 2 { // FAM0005
+        return 2
+    } else {
+        return 3
+    }
+}
+
+function semicolon(isOpen: Bool) -> Int
+{
+    if isOpen {
+        return 1
+    }; // FAM0005
+    return totl // FAM0011
+}
+
+function semicolonAtTheEnd(isOpen: Bool) -> Int
+{
+    if isOpen {
+        return 1
+    }; // FAM0005
+} // FAM0013
+
+function returnAfterABlock(isOpen: Bool) -> Int
+{
+    if isOpen {
+        let size = 1
+    } return 2 // FAM0005
+}
+
+// A condition with a problem of its own has no second one for its `{`.
+
+function noCondition() -> Int
+{
+    if // FAM0005
+}
+
+function braceAlone() -> Int
+{
+    if { // FAM0005
+        return 1
+    }
+
+    return 2
+}
+
+function noConditionAfterAnElse(isOpen: Bool) -> Int
+{
+    if isOpen {
+        return 1
+    } else if // FAM0005
+}
+
+function noSecondValue(count: Int) -> Int
+{
+    if count ==
+        return 1 // FAM0005
+}
+
+function noArgument() -> Int
+{
+    if same(
+} // FAM0005
+
+function returnAfterACondition(count: Int) -> Int
+{
+    if count == 1 return 1 else return 2 // FAM0005
+}
+
+function returnAfterParentheses(count: Int) -> Int
+{
+    if (count == 1) return 1; else return 2; // FAM0005
+}
+
+function oneEquals(isOpen: Bool) -> Int
+{
+    if isOpen = false { // FAM0005
+        return 1
+    }
+
+    return 2
+}
+
+function fewer(count: Int) -> Bool
+{
+    return count < 3
+}
+
+function noConditionInAnElseIf(isOpen: Bool) -> Int
+{
+    if isOpen {
+        return 1
+    } else if { // FAM0005
+        return 2
+    } else {
+        return 3
+    }
+}
+
+// The block after a condition that isn't read is read.
+
+function notAsAWord(isOpen: Bool) -> Int
+{
+    if not isOpen { // FAM0005
+        return "a" // FAM0012
+    }
+
+    return 1
+}
+
+function callOverLines(count: Int) -> Int
+{
+    if same(
+        count + 1 // FAM0005
+    ) == 2 {
+        return 1
+    }
+
+    return 2
+}
+
+function operatorBelow(isOpen: Bool, count: Int) -> Int
+{
+    if isOpen // FAM0005
+        && count == 1 {
+        return "a" // FAM0012
+    }
+    if isOpen // FAM0005
+        && count == 1
+    {
+        return "b" // FAM0012
+    }
+
+    return 1
+}
+
+function operatorBelowAnInt(count: Int) -> Int
+{
+    if count // FAM0005
+        == 1 {
+        return "a" // FAM0012
+    }
+
+    return 1
+}
+
+function operatorBelowAnUnknownName(isOpen: Bool) -> Int
+{
+    if cuont // FAM0005
+        && isOpen {
+        return "a" // FAM0012
+    }
+
+    return 1
+}
+
+function operatorBelowAndNoReturn(isOpen: Bool, count: Int) -> Int
+{
+    if isOpen // FAM0005
+        && count == 1 {
+        return 1
+    }
+}
+
+function operatorBelowHidesNames(isOpen: Bool, count: Int) -> Int
+{
+    if isOpen // FAM0005
+        && count == 1 {
+        return 1
+    }
+
+    return totl
+}
+
+function onOneLineHidesNoName(isOpen: Bool) -> Int
+{
+    if (isOpen) { // FAM0005
+        return 1
+    }
+
+    return totl // FAM0011
+}
+
+function dotBelow(name: String) -> Int
+{
+    if name
+        .isEmpty() { // FAM0005
+        return "a" // FAM0012
+    }
+
+    return 1
+}
+
+function noParenthesis(count: Int) -> Int
+{
+    if (count == 0 { // FAM0005
+        return "a" // FAM0012
+    }
+    if same(count == 1 { // FAM0005
+        return "b" // FAM0012
+    }
+
+    return 1
+}
+
+function parentheses(count: Int) -> Int
+{
+    if (count == 0) { // FAM0005
+        return "a" // FAM0012
+    }
+    if count + 1 < 2 { // FAM0005
+        return "b" // FAM0012
+    }
+    if count = 1 { // FAM0005
+        return "c" // FAM0012
+    }
+
+    return 1
+}
+
+function andAsAWord(isOpen: Bool, count: Int) -> Int
+{
+    if isOpen and count > 1 { // FAM0005
+        return "a" // FAM0012
+    }
+
+    return 1
+}
+
+function operators(isOpen: Bool, count: Int) -> Int
+{
+    if isOpen && count == 1 { // FAM0005
+        return "a" // FAM0012
+    }
+    if count == 1 && isOpen { // FAM0005
+        return "b" // FAM0012
+    }
+    if !isOpen { // FAM0005
+        return "c" // FAM0012
+    }
+
+    return 1
+}
+
+function orAfterAnInt(isOpen: Bool, count: Int) -> Int
+{
+    if count or isOpen { // FAM0005
+        return 1
+    }
+
+    return 2
+}
+
+function unknownFirstValue(name: String) -> Int
+{
+    if cuont == name.length { // FAM0011 FAM0005
+        return 1
+    }
+
+    return 2
+}
+
+function blocksInACondition(count: Int) -> Int
+{
+    if match count { 1 => true, else => false } { // FAM0005
+        return "a" // FAM0012
+    }
+    if items.any(x => { return x == 1 }) { // FAM0005
+        return "b" // FAM0012
+    }
+
+    return 1
+}
+
+function noReturnBelowParentheses(isOpen: Bool) -> Int
+{
+    if (isOpen) { // FAM0005
+        return 1
+    }
+} // FAM0013
+
+// A block after a `}` that isn't read may be an `else` that returns, and may declare any name.
+
+function elifAfterAReturn(count: Int) -> Int
+{
+    if count == 0 {
+        return 1
+    } elif count == 1 { // FAM0005
+        return 2
+    }
+}
+
+function elifAfterNoReturn(count: Int) -> Int
+{
+    if count == 0 {
+        let size = 1
+    } elif count == 1 { // FAM0005
+        return 2
+    }
+}
+
+function letInAnElif(count: Int) -> Int
+{
+    if count == 0 {
+        return 1
+    } elif count == 1 { // FAM0005
+        let late = 2
+    }
+    return late
+}

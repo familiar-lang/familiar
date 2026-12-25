@@ -127,10 +127,16 @@ pub(crate) enum NodeKind {
     /// A function's braces and the statements in them.
     Body,
     Return,
-    /// Its one child is its value, or an `Unread` node from the `:` on when it has a type. It has none when the body ends where the value goes.
+    /// Its one child is its value, or an `Unread` node from the `:` on when it has a type. It has none when its block ends where the value goes.
     Let,
     /// A new value for a name. Its one child is the value, as for a `Let`.
     Reassignment,
+    /// A condition and its `Block`, the same again for each `else if`, then an `Else`. A condition is a value's own node, or a `Skipped` one when its text starts none. A part that is missing has no node. Text after the last block, or after an `else` with no `{`, is a `Skipped` child.
+    If,
+    /// The braces after a condition and the statements in them.
+    Block,
+    /// Like a `Block`, after an `else` with no condition.
+    Else,
     /// A name where a value goes.
     Name,
     Int,
@@ -291,6 +297,12 @@ impl Tree {
         self.own(id).any(|token| token.kind == kind)
     }
 
+    /// Whether one of the node's own tokens is a `}` that ends a block opened above the node.
+    pub(crate) fn ends_block_above(&self, id: NodeId) -> bool {
+        let ends = parser::outside_braces(|token| token.kind == TokenKind::CloseBrace);
+        self.own(id).any(ends)
+    }
+
     /// The name after a return type's `->` or a parameter's `:`. When the type isn't one name, an `Unread` child of the node says so.
     pub(crate) fn type_name(&self, id: NodeId) -> Option<&Token> {
         self.own(id)
@@ -298,12 +310,20 @@ impl Tree {
             .nth(1)
     }
 
-    /// Where a statement or a value starts. The token may be a child's.
+    /// Where a statement, a block or a value starts. The token may be a child's.
     pub(crate) fn first_token(&self, id: NodeId) -> Option<&Token> {
         self.tokens.get(self.node(id).tokens.start)
     }
 
-    /// Whether an expression that isn't read may hold a statement that declares a local or ends the body: it starts below the code before it, ends below its own first line, or has the first word of such a statement among its own tokens. A line break inside a block comment counts too.
+    /// Whether an `if` breaks off where the `{` of a block goes. Each `else` of its own brings one block, and the `if` itself one more.
+    pub(crate) fn lacks_block(&self, id: NodeId) -> bool {
+        let kinds = self.children(id).iter().map(|&child| self.kind(child));
+        let blocks = kinds.filter(|kind| matches!(kind, NodeKind::Block | NodeKind::Else));
+        let elses = self.own(id).filter(|token| token.text == "else");
+        blocks.count() <= elses.count()
+    }
+
+    /// Whether text that isn't read may hold a statement that declares a local or ends a block: it stands where a statement starts, which is below the code before it or right after a `{`, it ends below its own first line, or it has the first word of such a statement among its own tokens. A line break inside a block comment counts too.
     pub(crate) fn may_hold_statement(&self, id: NodeId) -> bool {
         let starts_statement = |token: &Token| {
             matches!(
@@ -311,17 +331,18 @@ impl Tree {
                 "let" | "var" | "return" | "fail" | "unreachable"
             )
         };
-        !self.follows_code(self.node(id).tokens.start)
+        self.code_before(self.node(id).tokens.start)
+            .is_none_or(|before| before.kind == TokenKind::OpenBrace)
             || self.text_of(id).contains('\n')
             || self.own(id).any(starts_statement)
     }
 
-    /// Whether code stands before the token at `index` on its line.
-    fn follows_code(&self, index: usize) -> bool {
+    /// The last code before the token at `index` on its line.
+    fn code_before(&self, index: usize) -> Option<&Token> {
         let before = self.tokens.iter().take(index).rev();
         before
             .take_while(|token| token.kind != TokenKind::Newline)
-            .any(is_code)
+            .find(|token| is_code(token))
     }
 
     /// Gives each node from `id` down as it starts and as it ends, in the order of the text.

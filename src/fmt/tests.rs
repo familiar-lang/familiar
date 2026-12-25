@@ -7,7 +7,7 @@ use super::properties::{
 };
 use crate::problems::{Code, Position, Problem};
 use crate::syntax::{NodeKind, Step, TokenKind, parse};
-use crate::tests::files::FORMATTED;
+use crate::tests::files::{FILE_LIMIT, FORMATTED};
 
 const PATH: &str = "test.fam";
 
@@ -136,23 +136,38 @@ fn format_writes_the_one_format() {
 }
 
 #[test]
-fn a_comparison_is_written_on_one_line() {
-    for (value, expected) in [("a==\n\n1", "a == 1"), ("g(b\n\n== 1,\n2)", "g(b == 1, 2)")] {
+fn each_statement_is_written_in_the_one_format() {
+    for (statement, expected) in [
+        ("return a==\n\n1", "    return a == 1"),
+        ("return g(b\n\n== 1,\n2)", "    return g(b == 1, 2)"),
+        ("let a =\n\n1", "    let a = 1"),
+        ("a =\n2", "    a = 2"),
+        (
+            "if b{ return }\n\nelse if\tb\n{\n\n}\nelse\n\n{ }",
+            "    if b {\n        return\n    } else if b {} else {}",
+        ),
+        (
+            "if b // c\n\n{}\n\n// d\n\nelse // e\n\n// f\n\n{}",
+            "    if b // c\n    {}\n    // d\n    else // e\n    // f\n    {}",
+        ),
+        // The statements in a block, and the ones after it.
+        (
+            "if b {\n\nlet a = 1\na = 2\n\n\n// c\nif b {} } else { if b {}\nif b {}\n\n}\nif b {}\n\nreturn",
+            "    if b {\n        let a = 1\n        a = 2\n\n        // c\n        if b {}\n    } else {\n        if b {}\n        if b {}\n    }\n    if b {}\n\n    return",
+        ),
+    ] {
         assert_formats(
-            &format!("function f()\n{{\nreturn {value}\n}}\n"),
-            &format!("function f()\n{{\n    return {expected}\n}}\n"),
+            &format!("function f()\n{{\n{statement}\n}}\n"),
+            &format!("function f()\n{{\n{expected}\n}}\n"),
         );
     }
 }
 
 #[test]
-fn a_let_and_a_new_value_are_written_on_one_line() {
-    for (statement, expected) in [("let a =\n\n1", "let a = 1"), ("a =\n2", "a = 2")] {
-        assert_formats(
-            &format!("function f()\n{{\n{statement}\n}}\n"),
-            &format!("function f()\n{{\n    {expected}\n}}\n"),
-        );
-    }
+fn a_text_past_the_limit_is_never_cut_to_the_limit() {
+    let at_limit = format!("// {}\n", "x".repeat(FILE_LIMIT - 4));
+    let formatted = formatted(&format!("{at_limit}// a\n// b\n")).unwrap();
+    assert!(formatted.len() > FILE_LIMIT, "{} bytes", formatted.len());
 }
 
 #[test]
@@ -160,6 +175,10 @@ fn a_source_with_a_problem_from_parsing_has_no_format() {
     for (text, code) in [
         ("say hello\r\n", Code::NotADeclaration),
         ("function f( {}\r\n", Code::Syntax),
+        (
+            "function f()\n{\n    if a {} else {} else {}\n}\n",
+            Code::Syntax,
+        ),
     ] {
         let parsed = parse(PATH, text);
         let codes: Vec<_> = parsed.problems.iter().map(Problem::code).collect();
@@ -351,6 +370,9 @@ fn every_kind_of_node_is_in_a_source_or_only_in_broken_text() {
             | NodeKind::Return
             | NodeKind::Let
             | NodeKind::Reassignment
+            | NodeKind::If
+            | NodeKind::Block
+            | NodeKind::Else
             | NodeKind::Name
             | NodeKind::Int
             | NodeKind::Bool

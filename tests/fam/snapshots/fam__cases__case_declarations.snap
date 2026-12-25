@@ -22,4 +22,10 @@ FAM0015  used before its let                   case.fam:44:17
 
 see      case.fam:45:9
 
-6 problems
+FAM0013  missing return                        case.fam:53:1
+         This function returns `Int`, and its body can end here without a `return`.
+
+FAM0005  syntax problem                        case.fam:55:1
+         `fam` doesn't read `enum` declarations yet.
+
+8 problems

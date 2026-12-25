@@ -1,4 +1,5 @@
 use crate::problems::{BYTE_ORDER_MARK, Location, Problem};
+use crate::project::{FILE_LIMIT, byte_len};
 use crate::syntax::{NodeKind, Parse, Step, TokenKind};
 
 #[cfg(any(test, fuzzing))]
@@ -9,6 +10,7 @@ mod tests;
 const INDENT: &str = "    ";
 
 /// `None` when the source has a problem from parsing.
+/// A text over `FILE_LIMIT` stops at the end of the line that passes the limit. So it is still over it, and `project::write` refuses it.
 pub(crate) fn format(parse: &Parse) -> Option<String> {
     if !parse.problems.is_empty() {
         return None;
@@ -22,7 +24,7 @@ pub(crate) fn format(parse: &Parse) -> Option<String> {
     Some(text)
 }
 
-/// The text `fam fmt` would write, or `None` when the source has a problem from parsing or is already in the one format.
+/// The text `fam fmt` would write, as `format` gives it, or `None` when the source has a problem from parsing or is already in the one format.
 pub(crate) fn rewrite(text: &str, parse: &Parse) -> Option<String> {
     format(parse).filter(|formatted| formatted != text)
 }
@@ -112,7 +114,7 @@ impl<'a> Layout<'a> {
     fn holds_items(&self) -> bool {
         matches!(
             self.open_nodes.last(),
-            Some(NodeKind::File | NodeKind::Body)
+            Some(NodeKind::File | NodeKind::Body | NodeKind::Block | NodeKind::Else)
         )
     }
 
@@ -159,8 +161,8 @@ impl<'a> Layout<'a> {
             (None, _) => true,
             (_, TokenKind::Comment) => self.breaks > 0,
             (Some(TokenKind::OpenBrace), TokenKind::CloseBrace) => false,
-            (_, TokenKind::OpenBrace | TokenKind::CloseBrace)
-            | (Some(TokenKind::Comment | TokenKind::OpenBrace | TokenKind::CloseBrace), _) => true,
+            (Some(TokenKind::Comment), _) | (_, TokenKind::CloseBrace) => true,
+            (_, TokenKind::OpenBrace) => self.open_nodes.last() == Some(&NodeKind::Body),
             _ => self.starts_item,
         }
     }
@@ -196,6 +198,10 @@ fn spaced(last: TokenKind, next: TokenKind) -> bool {
 
 fn print(lines: &[Line], text: &mut String) {
     for line in lines {
+        // The spaces before nested blocks grow with the square of the source.
+        if byte_len(text) > FILE_LIMIT {
+            return;
+        }
         if line.blank_above {
             text.push('\n');
         }

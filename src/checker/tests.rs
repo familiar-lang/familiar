@@ -382,6 +382,10 @@ fn a_function_gives_the_same_problems_whatever_is_checked_before_it() {
             "function g()\n{\n    y = 1\n    let y = 2\n}\n",
             Some((Code::UsedBeforeLet, 3)),
         ),
+        (
+            "function h(a: Bool)\n{\n    if a {\n        let y = 1\n    }\n    y = 2\n}\n",
+            Some((Code::UnknownName, 6)),
+        ),
     ];
     for (first, of_first) in functions {
         for (second, of_second) in functions {

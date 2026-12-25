@@ -7,4 +7,7 @@ FAM0006  format problem                        case.fam:5:1
 
 fmt          let first = count // FAM0006
 
-1 problem
+FAM0012  wrong type                            case.fam:30:16
+         This function returns `Int`, and this is `String`.
+
+2 problems
