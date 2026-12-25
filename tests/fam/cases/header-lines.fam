@@ -1,0 +1,54 @@
+// The lines between a function's first line and its body. Only the first one gives a problem, and the function is checked as if they weren't there.
+
+function otherLine(count: Int) -> Int
+access   public // FAM0017
+{
+    return count
+}
+
+function otherLineAboveItsOwn(count: Int) -> Int
+where    count > 0 // FAM0017
+uses     Directory
+{
+    return cuont // FAM0011
+}
+
+function ownLine() -> Int
+uses     Directory // FAM0005
+{
+    return otherLine("a") // FAM0012
+}
+
+function twoOtherLines(count: Int) -> Int
+access   public // FAM0017
+where    count > 0
+{
+    return count
+}
+
+function otherLineBelowItsOwn(count: Int) -> Int
+uses     Directory // FAM0005
+access   public
+{
+    return count
+}
+
+// What the function returns isn't known, since the `->` stands in text that isn't read.
+
+function onTheFirstLine() access public -> Int // FAM0017
+{
+    return "a"
+}
+
+// A missing body is a problem of its own.
+
+private function noBody()
+access   public // FAM0017
+
+// The arms of a `match` aren't the body.
+
+function matchInALine(count: Int) -> Int // FAM0005
+requires match count { 1 => true, else => false } // FAM0005
+{
+    return otherLine("a") // FAM0012
+}

@@ -9,6 +9,9 @@ mod tests;
 
 const HEADER_WORDS: [&str; 4] = ["uses", "fails", "requires", "ensures"];
 
+/// The first release's header words that no function has. A later one, such as `limit`, is a likely name too, so it isn't here.
+const OTHER_HEADER_WORDS: [&str; 5] = ["audit", "where", "access", "caller", "gives"];
+
 /// The problems are in the order found.
 pub(super) fn parse_file(
     path: &str,
@@ -242,18 +245,30 @@ impl Parser<'_> {
         }
         self.take_until(is_code);
         if self.next_token().is_some_and(starts_header_line) {
-            self.unread(
-                self.next_token_index,
-                function,
-                "header lines",
-                is_open_brace,
-            );
+            self.header_lines(function);
         }
         if self.peek() == Some(TokenKind::OpenBrace) {
             Ok(())
         } else {
             Err(self.expected("`{`"))
         }
+    }
+
+    /// The next token is the first line's word. Only that line gives a problem, since the lines under it aren't read.
+    fn header_lines(&mut self, function: NodeId) {
+        let start = self.next_token_index;
+        match self.next_word() {
+            Some(word) if OTHER_HEADER_WORDS.contains(&word) => {
+                let own = listed(&HEADER_WORDS, "and");
+                let reason =
+                    format!("A function has no `{word}` line. Its header lines are {own}.");
+                self.report(start, Code::HeaderLine, reason);
+            }
+            _ => self.report_unread(start, "header lines"),
+        }
+        let node = self.tree.add(function, NodeKind::Unread, start);
+        self.take_until(header_lines_end());
+        self.end(node);
     }
 
     /// Takes the name a declaration, a parameter or a local gives, and what stands after it up to a token that `ends_gap`.
@@ -1020,7 +1035,8 @@ fn not_a_declaration_reason() -> String {
 }
 
 fn starts_header_line(token: &Token) -> bool {
-    HEADER_WORDS.contains(&token.text.as_str())
+    let word = token.text.as_str();
+    HEADER_WORDS.contains(&word) || OTHER_HEADER_WORDS.contains(&word)
 }
 
 /// Whether `token` starts text that `fam` doesn't read yet: a `(` or an operator, which a `.` and a `[` count as, where a value starts or after one, and a `with`, a comparison operator or a `=>` after a value.
@@ -1097,6 +1113,45 @@ fn opens_body(mut may_open: bool) -> impl FnMut(&Token) -> bool {
     }
 }
 
+/// What ends text that holds expressions: the `{` that opens the body or the block after it, or a token that `ends` it. The arms of each `match` in it are taken whole, as its other blocks are.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "`matches` is at most the number of tokens, and it goes down only from above 0"
+)]
+fn expressions_end(mut ends: impl FnMut(&Token) -> bool) -> impl FnMut(&Token) -> bool {
+    let mut opens_body = opens_body(true);
+    // How many `match`es are still to open their arms.
+    let mut matches = 0_usize;
+    // A `match` after a `.` is a method's name and has no arms.
+    let mut after_dot = false;
+    outside_braces(move |token| {
+        if token.text == "match" && !after_dot {
+            matches += 1;
+        }
+        if is_code(token) {
+            after_dot = token.text == ".";
+        }
+        let mut opens = opens_body(token);
+        if opens && matches > 0 {
+            matches -= 1;
+            opens = false;
+        }
+        opens || ends(token)
+    })
+}
+
+/// What ends a function's header lines: the `{` of its body. One that starts a line is always the body's, so a header line that breaks off doesn't take it.
+fn header_lines_end() -> impl FnMut(&Token) -> bool {
+    let mut starts_line = false;
+    expressions_end(move |token| {
+        let opens = starts_line && is_open_brace(token);
+        if token.kind != TokenKind::Space {
+            starts_line = token.kind == TokenKind::Newline;
+        }
+        opens
+    })
+}
+
 /// What ends the text of a parameter's type: the `,` or `)` after the parameter, the `{` of the body, or an `->` that isn't right after a `)`.
 /// One right after a `)` is a function type's own. Its own blocks are taken whole.
 fn type_end() -> impl FnMut(&Token) -> bool {
@@ -1132,28 +1187,10 @@ fn statement_end(open: usize) -> impl FnMut(&Token) -> bool {
     outside_braces(text_end(TokenKind::CloseBrace, goes_on_after, open))
 }
 
-/// What ends the text of a condition: the `{` that opens its block, or what ends a statement. The arms of each `match` in it are taken whole, as its other blocks are.
+/// What ends the text of a condition: the `{` that opens its block, or what ends a statement.
 /// `open` is as for `text_end`.
-#[expect(
-    clippy::arithmetic_side_effects,
-    reason = "`matches` is at most the number of tokens, and it goes down only from above 0"
-)]
 fn condition_end(open: usize) -> impl FnMut(&Token) -> bool {
-    let mut opens_body = opens_body(true);
-    let mut ends = text_end(TokenKind::CloseBrace, goes_on_after, open);
-    // How many `match`es are still to open their arms.
-    let mut matches = 0_usize;
-    outside_braces(move |token| {
-        if token.text == "match" {
-            matches += 1;
-        }
-        let opens = opens_body(token);
-        if opens && matches > 0 {
-            matches -= 1;
-            return false;
-        }
-        opens || ends(token)
-    })
+    expressions_end(text_end(TokenKind::CloseBrace, goes_on_after, open))
 }
 
 /// What ends text that may go on over several lines: a token of kind `closing`, or the end of a line.

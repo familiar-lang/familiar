@@ -46,6 +46,7 @@ pub(crate) enum Code {
     ArgumentCount = 14,
     UsedBeforeLet = 15,
     Reassigned = 16,
+    HeaderLine = 17,
     #[cfg_attr(
         not(test),
         expect(
@@ -76,6 +77,7 @@ impl Code {
             Code::ArgumentCount => "argument count",
             Code::UsedBeforeLet => "used before its let",
             Code::Reassigned => "reassigned",
+            Code::HeaderLine => "header line",
             Code::UnhandledFailure => "unhandled failure",
         }
     }
