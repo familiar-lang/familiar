@@ -7,10 +7,10 @@
 # in the title or body leaves a draft a draft: an em dash, a body that still
 # holds a placeholder of the PR template, no review and no `None:` line under
 # `## Reviews`, a review row with a label that isn't the template's, no range
-# or no verdict, a lead row that isn't APPROVE, no gate line or one that
-# doesn't name the head commit. Then no checks on the head commit, a check that
-# did not pass, or no `CodeQL` or `mutants` check. A skipped, pending or
-# cancelled check counts as not passed.
+# or no verdict, a lead row that isn't APPROVE, or a fresh one when there is no
+# lead row, no gate line or one that doesn't name the head commit. Then no
+# checks on the head commit, a check that did not pass, or no `CodeQL` or
+# `mutants` check. A skipped, pending or cancelled check counts as not passed.
 # Never land a PR before the reviews dev/workflow.md asks for, and never merge
 # with a raw gh pr merge.
 set -euo pipefail
@@ -33,17 +33,18 @@ reviews=$(sed -n '/^## Reviews/,/^## /p' <<<"$text")
 # Found by its header, since another table under the heading can hold anything.
 table=$(sed -nE '/^\| *Reviewer *\|/,/^[[:space:]]*$/p' <<<"$reviews" | sed -E '1d; /^[-|:[:space:]]*$/d')
 if [[ -z "$table" ]] && ! grep -q '^None:' <<<"$reviews"; then
-    fail "no review under \`## Reviews\`. Fill in the template's table, or say why there is none on a line that starts with \`None:\`."
+    fail "no review under \`## Reviews\`. Fill in the template's table. When dev/workflow.md gives this PR no review, say why on a line that starts with \`None:\`."
 fi
 label='^\| *(Fresh|Cross-provider|Lead):'
 # From the whole body, so that no review goes unread.
 rows=$(grep -E "$label" <<<"$text") || true
 if grep -qvE "$label"'[^|]*\| *[0-9a-f]{7,40}\.\.[0-9a-f]{7,40}[^|]*\| *(APPROVE|CHANGES REQUIRED)[^|]*\|[[:space:]]*$|^$' <<<"$table"$'\n'"$rows"; then
-    fail "a row of the reviews table has a label that isn't the template's, no range or no verdict. Give each reviewer's last verdict and the range it covers."
+    fail "a row of the reviews table has a label that isn't the template's, no range or no verdict. Start each row with \`Fresh:\`, \`Cross-provider:\` or \`Lead:\`, and give the reviewer's last verdict and the range it covers."
 fi
-lead=$(grep -E '^\| *Lead:' <<<"$rows") || true
-if [[ -n "$lead" ]] && grep -qvE '\| *APPROVE[^|]*\|[[:space:]]*$' <<<"$lead"; then
-    fail "the lead reviewer hasn't approved. The lead must approve before a PR lands."
+# With no last read, the fresh reviewer has the last word.
+deciding=$(grep -E '^\| *Lead:' <<<"$rows" || grep -E '^\| *Fresh:' <<<"$rows") || true
+if [[ -n "$deciding" ]] && grep -qvE '\| *APPROVE[^|]*\|[[:space:]]*$' <<<"$deciding"; then
+    fail "the lead reviewer hasn't approved, or the fresh reviewer of a PR with no last read. That reviewer must approve before the PR lands."
 fi
 gate=$(sed -nE 's/^Gate green at ([0-9a-f]{7,40})(:|[[:space:]]|$).*/\1/p' <<<"$text")
 if [[ -z "$gate" || "$head" != "$gate"* ]]; then
@@ -61,7 +62,7 @@ fi
 # GitHub itself requires CI's other checks.
 for check in CodeQL 'mutants (0)' 'mutants (1)' 'mutants (2)' 'mutants (3)'; do
     grep -qxF "pass $check" <<<"$states" ||
-        fail "\`$check\` hasn't started on $head. Run this again in a few minutes, or check the CI workflow and CodeQL's setup."
+        fail "\`$check\` hasn't started on $head. Rebase if the PR conflicts with \`main\`. If not, run this again in a few minutes, or check the CI workflow and CodeQL's setup."
 done
 
 gh pr merge "$pr" --squash --match-head-commit "$head"
