@@ -297,6 +297,12 @@ impl Tree {
         self.own(id).any(|token| token.kind == kind)
     }
 
+    /// Whether one of the node's own tokens is a `}` that ends a block opened above the node.
+    pub(crate) fn ends_block_above(&self, id: NodeId) -> bool {
+        let ends = parser::outside_braces(|token| token.kind == TokenKind::CloseBrace);
+        self.own(id).any(ends)
+    }
+
     /// The name after a return type's `->` or a parameter's `:`. When the type isn't one name, an `Unread` child of the node says so.
     pub(crate) fn type_name(&self, id: NodeId) -> Option<&Token> {
         self.own(id)

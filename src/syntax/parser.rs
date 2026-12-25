@@ -1192,7 +1192,7 @@ fn text_end(
     clippy::arithmetic_side_effects,
     reason = "`depth` is at most the number of tokens, and it goes down only from above 0"
 )]
-fn outside_braces(mut ends: impl FnMut(&Token) -> bool) -> impl FnMut(&Token) -> bool {
+pub(super) fn outside_braces(mut ends: impl FnMut(&Token) -> bool) -> impl FnMut(&Token) -> bool {
     let mut depth = 0_usize;
     move |token| {
         if depth == 0 && ends(token) {

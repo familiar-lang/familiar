@@ -2,31 +2,40 @@
 source: tests/fam/cases.rs
 expression: golden
 ---
-FAM0005  syntax problem                        case.fam:6:23
-         Expected `{`, found a comment.
-
-FAM0004  not a declaration                     case.fam:11:5
-         A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
-
-FAM0005  syntax problem                        case.fam:17:22
-         Expected `{`, found `:`.
-
-FAM0004  not a declaration                     case.fam:24:5
-         A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
-
-FAM0005  syntax problem                        case.fam:30:9
-         `fam` doesn't read this statement yet.
-
-FAM0004  not a declaration                     case.fam:35:5
-         A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
-
-FAM0004  not a declaration                     case.fam:43:5
-         A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
-
-FAM0013  missing return                        case.fam:51:1
+FAM0013  missing return                        case.fam:6:1
          This function returns `Int`, and its body can end here without a `return`.
 
-FAM0004  not a declaration                     case.fam:53:1
+FAM0004  not a declaration                     case.fam:8:1
          A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
 
-9 problems
+FAM0005  syntax problem                        case.fam:18:23
+         Expected `{`, found a comment.
+
+FAM0004  not a declaration                     case.fam:23:5
+         A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
+
+FAM0005  syntax problem                        case.fam:29:22
+         Expected `{`, found `:`.
+
+FAM0004  not a declaration                     case.fam:36:5
+         A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
+
+FAM0005  syntax problem                        case.fam:42:9
+         `fam` doesn't read this statement yet.
+
+FAM0004  not a declaration                     case.fam:47:5
+         A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
+
+FAM0004  not a declaration                     case.fam:55:5
+         A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
+
+FAM0005  syntax problem                        case.fam:61:23
+         Expected `{`, found a comment.
+
+FAM0004  not a declaration                     case.fam:66:5
+         A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
+
+FAM0005  syntax problem                        case.fam:67:5
+         `fam` doesn't read `const` declarations yet.
+
+12 problems

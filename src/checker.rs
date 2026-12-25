@@ -11,8 +11,8 @@ struct Function<'a> {
     parse: &'a Parse,
     id: NodeId,
     signature: Signature<'a>,
-    /// Whether a `}` stands below it, outside any declaration. That may be the one that ends its body.
-    brace_below: bool,
+    /// Whether a `}` that may be the one that ends its body stands between it and the next function.
+    may_end_below: bool,
 }
 
 /// The project's functions by name, each with the token of its name. `None` when no call to the name can be judged: two functions have it, or its one function may have parameters that weren't read.
@@ -115,18 +115,17 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
     let mut unknown_types = Vec::new();
     for &parse in &parses {
         let tree = &parse.tree;
-        let mut nodes = tree.children(tree.root()).iter().peekable();
+        let mut nodes = tree.children(tree.root()).iter();
         while let Some(&id) = nodes.next() {
             if tree.kind(id) == NodeKind::Function {
-                let brace_below = nodes.peek().is_some_and(|&&below| {
-                    tree.kind(below) == NodeKind::Skipped
-                        && tree.holds(below, TokenKind::CloseBrace)
-                });
+                let mut below = nodes
+                    .clone()
+                    .take_while(|&&id| tree.kind(id) != NodeKind::Function);
                 functions.push(Function {
                     parse,
                     id,
                     signature: Signature::read(parse, id, &mut unknown_types),
-                    brace_below,
+                    may_end_below: below.any(|&id| tree.ends_block_above(id)),
                 });
             }
         }
@@ -242,7 +241,7 @@ fn check_body(function: &Function, functions: &Functions, all_known: bool) -> Ve
     }
     if let Returns::Type(wanted) = signature.returns
         && !body.block.ends
-        && !function.brace_below
+        && !function.may_end_below
         && let Some(brace) = tree.closing(node, TokenKind::CloseBrace)
     {
         let reason = format!(
