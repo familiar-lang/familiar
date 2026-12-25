@@ -30,7 +30,7 @@ FAM0013  missing return                        case.fam:49:2
          This function returns `Int`, and its body can end here without a `return`.
 
 FAM0005  syntax problem                        case.fam:55:5
-         `fam` doesn't read statements other than `return` yet.
+         `fam` doesn't read this statement yet.
 
 FAM0005  syntax problem                        case.fam:62:5
          Expected a statement, found `;`.

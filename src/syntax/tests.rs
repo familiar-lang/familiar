@@ -234,7 +234,7 @@ fn a_parameters_name_is_its_first_word_unless_that_is_reserved() {
     let names: Vec<_> = nodes(&tree)
         .into_iter()
         .filter(|&id| tree.kind(id) == NodeKind::Parameter)
-        .map(|id| tree.name(id).map(|token| token.text.as_str()))
+        .map(|id| tree.declared_name(id).map(|token| token.text.as_str()))
         .collect();
     assert_eq!(names, [Some("a"), None, Some("b")]);
 }

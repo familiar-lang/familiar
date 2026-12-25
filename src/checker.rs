@@ -78,7 +78,7 @@ impl<'a> Signature<'a> {
             let has_type =
                 tree.type_name(id).is_some() || tree.child(id, NodeKind::Unread).is_some();
             parameters.push(Parameter {
-                name: tree.name(id).filter(|_| has_type),
+                name: tree.declared_name(id).filter(|_| has_type),
                 kind: read_type(parse, id, unknown),
             });
         }
@@ -125,7 +125,7 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
         && parses.iter().all(|parse| {
             let tree = &parse.tree;
             let mut declarations = tree.children(tree.root()).iter();
-            declarations.all(|&id| tree.function_word(id).is_some())
+            declarations.all(|&id| tree.declared_word(id).is_some())
         });
     let mut problems = if all_known { unknown_types } else { Vec::new() };
     // A problem names the first function of a group, so only that one is kept, and none is searched for.
@@ -134,7 +134,7 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
     let mut by_name = Functions::new();
     for (order, function) in functions.iter().enumerate() {
         let parse = function.parse;
-        let Some(token) = parse.tree.function_name(function.id) else {
+        let Some(token) = parse.tree.declared_name(function.id) else {
             continue;
         };
         let name = token.text.as_str();
@@ -207,7 +207,7 @@ fn check_names(function: &Function) -> impl Iterator<Item = Problem> {
     let parameters = function.signature.parameters.iter();
     parameters
         .filter_map(|parameter| parameter.name)
-        .chain(parse.tree.function_name(function.id))
+        .chain(parse.tree.declared_name(function.id))
         .filter_map(|name| check_style(parse, name))
 }
 
@@ -227,12 +227,13 @@ fn check_body(function: &Function, functions: &Functions, all_known: bool) -> Ve
         }
     }
     let mut problems = body.problems;
-    let reason = "No parameter or local is named `{0}` here. `let` declares a local.";
-    let unknown = body.unknown_names.iter();
-    problems.extend(unknown.map(|name| unknown_name(parse, name, &BUILT_IN_FAILURES, reason)));
-    // Any statement is a `return` or may hold one.
+    if all_known {
+        let reason = "No parameter or local is named `{0}` here. `let` declares a local.";
+        let unknown = body.kept_uses.into_values().flatten();
+        problems.extend(unknown.map(|name| unknown_name(parse, name, &BUILT_IN_FAILURES, reason)));
+    }
     if let Returns::Type(wanted) = signature.returns
-        && tree.children(node).is_empty()
+        && !body.ends
         && let Some(brace) = tree.closing(node, TokenKind::CloseBrace)
     {
         let reason = format!(
@@ -258,22 +259,33 @@ enum Called<'a> {
     Hidden,
 }
 
-/// Judges each node once, as the walk leaves it.
+/// A local or a parameter that is in scope.
+struct Local<'a> {
+    /// Its name, where it is declared.
+    declared: &'a Token,
+    /// `None` when it isn't known.
+    kind: Option<Type>,
+    is_parameter: bool,
+}
+
+/// Judges each node once: a new value's name as the walk enters the node, and anything else as the walk leaves it.
 struct Body<'a> {
     parse: &'a Parse,
     signature: &'a Signature<'a>,
     functions: &'a Functions<'a>,
     /// Whether every declaration of the project is known.
     all_known: bool,
-    /// The names in scope, each with its type, or `None` when that is unknown.
-    names: BTreeMap<&'a str, Option<Type>>,
+    /// The names in scope.
+    names: BTreeMap<&'a str, Local<'a>>,
     problems: Vec<Problem>,
-    /// Kept until the body ends. Only there is it known that no `let` below a use has its name.
-    unknown_names: Vec<&'a Token>,
-    /// Whether text that wasn't read may declare any name: another declaration, the first lines or a statement above.
+    /// Each use of a name that isn't in scope, by the name, until a `let` below declares the name or the body ends.
+    kept_uses: BTreeMap<&'a str, Vec<&'a Token>>,
+    /// Whether text of this function that wasn't read, the first lines or a statement above, may declare any name.
     may_declare_any: bool,
-    /// Whether the walk is in an `Unread` node. Nothing in one is judged, and none holds another.
-    open_unread: bool,
+    /// Whether a `return` was seen, or text that may hold one.
+    ends: bool,
+    /// The `Unread` node that the walk is in. Nothing in one is judged, and none holds another.
+    unread: Option<NodeId>,
 }
 
 impl<'a> Body<'a> {
@@ -287,7 +299,12 @@ impl<'a> Body<'a> {
         // Of two parameters with one name, the later one holds.
         for parameter in &signature.parameters {
             if let Some(name) = parameter.name {
-                names.insert(name.text.as_str(), parameter.kind);
+                let local = Local {
+                    declared: name,
+                    kind: parameter.kind,
+                    is_parameter: true,
+                };
+                names.insert(name.text.as_str(), local);
             }
         }
         Self {
@@ -297,45 +314,104 @@ impl<'a> Body<'a> {
             all_known,
             names,
             problems: Vec::new(),
-            unknown_names: Vec::new(),
-            may_declare_any: !all_known || signature.broken,
-            open_unread: false,
+            kept_uses: BTreeMap::new(),
+            may_declare_any: signature.broken,
+            ends: false,
+            unread: None,
         }
     }
 
     fn enter(&mut self, id: NodeId) {
-        if self.parse.tree.kind(id) == NodeKind::Unread {
-            self.open_unread = true;
+        let tree = &self.parse.tree;
+        match tree.kind(id) {
+            NodeKind::Unread => self.unread = Some(id),
+            NodeKind::Reassignment => {
+                if let Some(name) = tree.name(id) {
+                    self.reassign(name);
+                }
+            }
+            _ => {}
         }
     }
 
     /// `statement` is the one the walk is in, or the node itself.
     fn leave(&mut self, id: NodeId, statement: NodeId) {
-        let tree = &self.parse.tree;
-        let kind = tree.kind(id);
-        if kind == NodeKind::Unread {
-            self.open_unread = false;
-        }
-        if self.open_unread {
+        if self.unread.is_some_and(|unread| unread != id) {
             return;
         }
-        match kind {
-            NodeKind::Return => self.problems.extend(self.check_return(id)),
+        self.unread = None;
+        let tree = &self.parse.tree;
+        match tree.kind(id) {
+            NodeKind::Return => {
+                self.problems.extend(self.check_return(id));
+                self.ends = true;
+            }
+            NodeKind::Let => {
+                let value = tree.children(id).first();
+                let kind = value.and_then(|&value| self.type_of(value));
+                if let Some(name) = tree.declared_name(id) {
+                    self.declare(name, kind);
+                }
+            }
             NodeKind::Call => self.problems.extend(self.check_call(id)),
             NodeKind::Comparison => self.problems.extend(self.compare(id)),
             NodeKind::Name => {
                 if let Some(name) = tree.name(id)
-                    && !self.may_declare_any
                     && !self.names.contains_key(name.text.as_str())
                 {
-                    self.unknown_names.push(name);
+                    self.keep(name);
                 }
             }
-            // An expression on the line of the code before it is taken to hold no statement, so it hides nothing.
-            NodeKind::Unread | NodeKind::Skipped if id == statement || !tree.is_on_one_line(id) => {
+            // Text that may declare a name may also hold a `return`.
+            NodeKind::Unread | NodeKind::Skipped
+                if id == statement || tree.may_hold_statement(id) =>
+            {
                 self.may_declare_any = true;
+                self.ends = true;
             }
             _ => {}
+        }
+    }
+
+    /// The local has the name from here on, and any use of the name kept until now is above its `let`.
+    fn declare(&mut self, name: &'a Token, kind: Option<Type>) {
+        let parse = self.parse;
+        self.problems.extend(check_style(parse, name));
+        let used_above = self.kept_uses.remove(name.text.as_str());
+        for used in used_above.into_iter().flatten() {
+            let reason = "`{0}` is used before its `let`.";
+            self.problems.push(
+                Problem::new(Code::UsedBeforeLet, parse.location(used), reason)
+                    .naming(&name.text)
+                    .seeing(parse.location(name)),
+            );
+        }
+        let local = Local {
+            declared: name,
+            kind,
+            is_parameter: false,
+        };
+        self.names.insert(&name.text, local);
+    }
+
+    /// Judges the name that gets a new value.
+    fn reassign(&mut self, name: &'a Token) {
+        let Some(local) = self.names.get(name.text.as_str()) else {
+            self.keep(name);
+            return;
+        };
+        let reason = "`{0}` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there.";
+        self.problems.push(
+            Problem::new(Code::Reassigned, self.parse.location(name), reason)
+                .naming(&name.text)
+                .seeing(self.parse.location(local.declared)),
+        );
+    }
+
+    /// Keeps a use of a name that isn't in scope, unless text above may declare the name.
+    fn keep(&mut self, name: &'a Token) {
+        if !self.may_declare_any {
+            self.kept_uses.entry(&name.text).or_default().push(name);
         }
     }
 
@@ -347,7 +423,7 @@ impl<'a> Body<'a> {
             NodeKind::String => Some(Type::String),
             NodeKind::Int => Some(Type::Int),
             NodeKind::Bool => Some(Type::Bool),
-            NodeKind::Name => *self.names.get(tree.name(value)?.text.as_str())?,
+            NodeKind::Name => self.names.get(tree.name(value)?.text.as_str())?.kind,
             NodeKind::Call => {
                 let Called::Function(function, _) = self.called(tree.name(value)?) else {
                     return None;
@@ -362,11 +438,14 @@ impl<'a> Body<'a> {
         }
     }
 
-    /// Whether the value is known to be one, also when its type isn't known. A call may give nothing.
+    /// Whether the value is known to be one, also when its type isn't known. A call may give nothing, and so may a local of a type that isn't known.
     fn has_value(&self, value: NodeId) -> bool {
         let tree = &self.parse.tree;
         match tree.kind(value) {
-            NodeKind::Name => true,
+            NodeKind::Name => tree
+                .name(value)
+                .and_then(|name| self.names.get(name.text.as_str()))
+                .is_none_or(|local| local.is_parameter || local.kind.is_some()),
             NodeKind::Call => tree.name(value).is_some_and(|name| {
                 matches!(self.called(name), Called::Function(function, _)
                     if function.parse.tree.child(function.id, NodeKind::ReturnType).is_some())
@@ -378,8 +457,9 @@ impl<'a> Body<'a> {
     /// What a call to `name` means.
     fn called(&self, name: &Token) -> Called<'a> {
         let text = name.text.as_str();
-        // It may mean a parameter: one that wasn't read, or one of a type `fam` doesn't know, which may be a function.
-        if self.signature.broken || self.names.get(text) == Some(&None) {
+        // It may mean a parameter: one that wasn't read, or one of a type `fam` doesn't know, which may be a function. A local is never one.
+        let may_be_a_function = |local: &Local| local.is_parameter && local.kind.is_none();
+        if self.signature.broken || self.names.get(text).is_some_and(may_be_a_function) {
             return Called::Hidden;
         }
         match self.functions.get(text) {

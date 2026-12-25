@@ -1,0 +1,422 @@
+// Locals and new values, right and wrong. A local has the type of its value.
+
+function add(count: Int, isFirst: Bool) -> Int
+{
+    return count
+}
+
+function nothing()
+{}
+
+function right(count: Int) -> Int
+{
+    let same = count
+    let isFirst = same == 1
+    return add(same, isFirst)
+}
+
+function otherType() -> Int
+{
+    let name = "a"
+    return name // FAM0012
+}
+
+function belowAReturn(count: Int) -> Int
+{
+    return count
+    let other = 2
+}
+
+// A local's own value is above its `let`.
+
+function usedAbove()
+{
+    let first = second // FAM0015
+    let second = second // FAM0015
+}
+
+function newValues(count: Int)
+{
+    let total = count
+    total = 2 // FAM0016
+    count = 3 // FAM0016
+    other = 4 // FAM0011
+}
+
+// Of two locals or two parameters with one name, the later one holds.
+
+function twoLocals(count: Int) -> Int
+{
+    let first = same // FAM0015
+    let same = count
+    let same = "a"
+    same = 1 // FAM0016
+    return same // FAM0012
+}
+
+function twoParameters(count: Int, count: String)
+{
+    count = 1 // FAM0016
+}
+
+function newValueAbove()
+{
+    late = 1 // FAM0015
+    let late = 2
+}
+
+// A new value is judged, and changes no type.
+
+function newValueOfAnotherType(count: Int) -> Int
+{
+    count = "a" // FAM0016
+    return count
+}
+
+function newValueOfAnUnknownName(count: Int)
+{
+    count = missing // FAM0016 FAM0011
+}
+
+function names() -> Int
+{
+    let user_id = 1 // FAM0009
+    let _count = 1 // FAM0009
+    let in = 2 // FAM0010
+    return in
+}
+
+// A local whose value is a problem gives no other problem where it is used.
+
+function unknownValue() -> Int
+{
+    let count = missing // FAM0011
+    return add(count, true)
+}
+
+function valuesNotRead() -> Int
+{
+    let sum = 1 + 2 // FAM0005
+    let part: Int = 1 // FAM0005
+    return add(sum, sum)
+    return add(part, part)
+}
+
+function noValue(count: Int) -> Int
+{
+    let total = nothing() // FAM0012
+    return add(count, total)
+}
+
+function twoEquals(count: Int) -> Int
+{
+    let total = count = 1 // FAM0005
+    return total
+}
+
+function noValueAndNoArrow()
+{
+    let total = nothing() // FAM0012
+    return total
+}
+
+function localAndNoArrow()
+{
+    let total = 1
+    return total // FAM0012
+}
+
+// A call means the function, also below a local of its name.
+
+function localOfAFunctionsName() -> Int
+{
+    let add = missing // FAM0011
+    return add(1) // FAM0014
+}
+
+function underscore()
+{
+    _ = add(1, true) // FAM0011
+}
+
+// A `let` that breaks off is one problem, and may declare any name.
+
+function noEquals()
+{
+    let count // FAM0005
+    let // FAM0005
+}
+
+function noName() -> Int
+{
+    let // FAM0005
+    return total
+}
+
+function equalsBelow(count: Int) -> Int
+{
+    let total // FAM0005
+        = count + 1
+    return total
+}
+
+function twoWords() -> Int
+{
+    let mut total = 0 // FAM0005
+    return total
+}
+
+function letAndVar()
+{
+    let var count = 1 // FAM0005
+}
+
+function braceAfterTheValue(count: Int) -> Int
+{
+    let person = Person { count } // FAM0005
+    return count
+}
+
+// The value may start on a line below the `=`.
+
+function valueBelow(count: Int) -> String
+{
+    let size =
+        count
+    return size // FAM0012
+}
+
+function returnBelow(count: Int) -> Int
+{
+    let size =
+    return count // FAM0005
+}
+
+function letBelow() -> Int
+{
+    let first =
+    let second = 2 // FAM0005
+    return second
+}
+
+function braceBelow() -> Int
+{
+    let size =
+} // FAM0005 FAM0013
+
+function braceBelowAComment() -> Int
+{
+    let size = // Nothing yet.
+} // FAM0005 FAM0013
+
+function valueBelowAComment() -> Int
+{
+    let total = // FAM0005
+        add(1) // FAM0014
+    return total
+}
+
+function newValueBelowAComment(count: Int)
+{
+    count = // FAM0016 FAM0005
+        missing // FAM0011
+}
+
+// Text that isn't read and goes on over lines may hold a `return`, and may declare any name.
+
+function noParenthesis(count: Int) -> Int
+{
+    let size = add(count, true
+    return size // FAM0005
+}
+
+function matchOverLines(count: Int) -> Int
+{
+    let size = match count { // FAM0005
+        1 => return 1
+        _ => return 2
+    }
+}
+
+function matchOfAReservedName(match: Int) -> Int // FAM0010
+{
+    let size = match match { // FAM0005
+        1 => return 1
+        _ => return 2
+    }
+}
+
+// A reserved word is a local's name only below its `let`.
+
+function reservedNames() -> Int
+{
+    let match = 1 // FAM0010
+    let true = 2 // FAM0010
+    return match
+    return true
+}
+
+function reservedNameAndItsValue(count: Int) -> Int
+{
+    let match = match count { // FAM0010 FAM0005
+        1 => 1
+        _ => 2
+    }
+    return match
+}
+
+function reservedNameWithAType() -> Int
+{
+    let in: Int = 1 // FAM0010 FAM0005
+    return in
+}
+
+// A statement that isn't read may declare any name, also on the line of the `{`.
+
+function newValueBelowAVar() -> Int
+{
+    var total = 0 // FAM0005
+    total = 1
+    return total
+}
+
+function letBelowAVar() -> Int
+{
+    var late = 1 // FAM0005
+    return late
+    let late = 2
+}
+
+function besideTheBrace(count: Int) -> Int
+{ count += 1 // FAM0005
+    return total
+}
+
+// A line that goes on from a value is a part of it. Any other is a problem of its own, and the value above it is whole.
+
+function dotBelow(count: Int) -> String
+{
+    let label = count
+        .toString() // FAM0005
+    return label
+}
+
+function dotsBelow(count: Int) -> Int
+{
+    let first = count.map(1) // FAM0005
+        .filter(2)
+        .first()
+    let second = true
+    return second // FAM0012
+}
+
+function operatorBelowANewValue(count: Int)
+{
+    count = missing // FAM0016
+        + 1 // FAM0005
+}
+
+function operatorBelowAnUnknownName()
+{
+    other = 1 // FAM0011
+        + 2 // FAM0005
+}
+
+function parenthesisBelow(count: Int) -> String
+{
+    let same = count
+    (1) // FAM0005
+    return same // FAM0012
+}
+
+function argumentOnItsLine(count: Int) -> Int
+{
+    let size = add(
+        count + 1, // FAM0005
+        true
+    )
+    return "wrong" // FAM0012
+}
+
+// A `let` with a type declares its name, and hides no other.
+
+function localWithAType() -> Int
+{
+    let part: Int = 1 // FAM0005
+    return prt // FAM0011
+}
+
+function styleOfALocalWithAType()
+{
+    let Part: Int = 1 // FAM0009 FAM0005
+}
+
+// The `_` of a `let _` is no name.
+
+function dropped() -> Int
+{
+    let _ = add(1, true) // FAM0005
+    return 1
+}
+
+function belowADropped() -> Int
+{
+    let _ = add(1, true) // FAM0005
+    return prt
+}
+
+// A value that isn't read hides nothing below it when it ends on its line and holds no statement.
+
+function belowOneLine(count: Int) -> Int
+{
+    let total = count * 4000 // FAM0005
+    let two = count and count // FAM0005
+    return totl // FAM0011
+}
+
+function noReturnBelowOneLine(count: Int) -> Int
+{
+    let total = count * 4000 // FAM0005
+} // FAM0013
+
+function letAfterASemicolon() -> Int
+{
+    let first = 1; let second = 2 // FAM0005
+    return second
+}
+
+function varAfterASemicolon() -> Int
+{
+    let first = 1; var second = 2 // FAM0005
+    return second
+}
+
+function letAfterAReturn() -> Int
+{
+    return 1; let second = 2 // FAM0005
+    return second
+}
+
+function returnAfterAValue() -> Int
+{
+    let first = 1 return first // FAM0005
+}
+
+function returnAsTheValue(count: Int) -> Int
+{
+    let size = return count // FAM0005
+}
+
+function belowASemicolon() -> Int
+{
+    let first = 1; // FAM0005
+    return frist // FAM0011
+}
+
+// A reserved word that is a name starts no statement.
+
+function belowAReservedName(return: Int) -> Int // FAM0010
+{
+    let next = return + 1 // FAM0005
+    return totl // FAM0011
+}

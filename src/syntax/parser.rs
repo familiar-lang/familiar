@@ -42,7 +42,7 @@ struct Parser<'a> {
     /// The index after the last token `advance` took that isn't a space, a line break or a comment.
     code_end: usize,
     place: Place,
-    /// The reserved words that are names of parameters in the function being read, or may be, in the text of its first lines that was skipped.
+    /// The reserved words that are names of parameters or of locals above in the function being read, or may be, in the text of its first lines that was skipped.
     reserved_names: BTreeSet<String>,
 }
 
@@ -216,15 +216,13 @@ impl Parser<'_> {
 
     /// Reads from the function's name up to the `{` of its body.
     fn signature(&mut self, function: NodeId) -> Result<(), Unexpected> {
+        self.reserved_names.clear();
         self.take(TokenKind::Space);
-        let name = self.name(
+        self.name(
             "the function's name",
             |token| token.kind != TokenKind::Space,
-            TokenKind::OpenParen,
-        );
-        // The function's own name isn't a value, and the names before it are another function's.
-        self.reserved_names.clear();
-        name?;
+            &[TokenKind::OpenParen],
+        )?;
         self.parameters(function)?;
         self.take(TokenKind::Space);
         if self.peek() == Some(TokenKind::Arrow) {
@@ -247,14 +245,14 @@ impl Parser<'_> {
         }
     }
 
-    /// Takes the name a declaration or a parameter gives, and what stands after it up to a token that `ends_gap`.
-    /// A reserved word is taken too, and is a problem when `followed_by` comes next. When something else does, the caller finds that and reports it.
+    /// Takes the name a declaration, a parameter or a local gives, and what stands after it up to a token that `ends_gap`.
+    /// A reserved word is taken and returned, and is a problem when one of `followed_by` comes next. When something else does, the caller finds that and reports it.
     fn name(
         &mut self,
         what: &str,
         ends_gap: fn(&Token) -> bool,
-        followed_by: TokenKind,
-    ) -> Result<(), Unexpected> {
+        followed_by: &[TokenKind],
+    ) -> Result<Option<String>, Unexpected> {
         let index = self.next_token_index;
         let reserved = self
             .next_token()
@@ -266,15 +264,14 @@ impl Parser<'_> {
             self.require(TokenKind::Name, what)?;
         }
         self.take_until(ends_gap);
-        if let Some(word) = reserved {
-            if self.peek() == Some(followed_by) {
-                let reason =
-                    format!("`{word}` is a reserved word, so nothing can have it as its name.");
-                self.report(index, Code::ReservedWord, reason);
-            }
-            self.reserved_names.insert(word);
+        if let Some(word) = &reserved
+            && self.peek().is_some_and(|next| followed_by.contains(&next))
+        {
+            let reason =
+                format!("`{word}` is a reserved word, so nothing can have it as its name.");
+            self.report(index, Code::ReservedWord, reason);
         }
-        Ok(())
+        Ok(reserved)
     }
 
     fn parameters(&mut self, function: NodeId) -> Result<(), Unexpected> {
@@ -329,7 +326,8 @@ impl Parser<'_> {
 
     fn parameter(&mut self, parameters: NodeId) -> Result<(), Unexpected> {
         let start = self.next_token_index;
-        self.name("a parameter's name", is_code, TokenKind::Colon)?;
+        let reserved = self.name("a parameter's name", is_code, &[TokenKind::Colon])?;
+        self.reserved_names.extend(reserved);
         let node = self.tree.add(parameters, NodeKind::Parameter, start);
         let read = self.parameter_type(node);
         self.end(node);
@@ -394,7 +392,7 @@ impl Parser<'_> {
         let open = self.next_token_index;
         let node = self.tree.add(function, NodeKind::Body, open);
         self.advance();
-        // Whether the last thing read was a `return` that ends in an unclosed string, which may have taken the `}`.
+        // Whether the last thing read ends in an unclosed string, which may have taken the `}`.
         let mut unclosed = false;
         self.take_until(is_code);
         while !self.take(TokenKind::CloseBrace) {
@@ -410,48 +408,117 @@ impl Parser<'_> {
         self.end(node);
     }
 
-    /// Returns whether the statement is a `return` that ends in an unclosed string.
+    /// Returns whether the statement is a `return`, a `let` or a new value that ends in an unclosed string.
     fn statement(&mut self, body: NodeId) -> bool {
         match self.next_word() {
-            Some("return") => return self.return_statement(body),
+            Some("return") => self.return_statement(body),
+            Some("let") => self.let_statement(body),
+            Some(_) if self.gives_new_value() => self.reassignment(body),
             Some("else" | "in" | "true" | "false" | "none") | None => {
                 self.expected("a statement");
                 self.skip(body, statement_end(0));
+                return false;
             }
-            Some(_) => self.unread(
-                self.next_token_index,
-                body,
-                "statements other than `return`",
-                statement_end(0),
-            ),
+            Some(_) => {
+                self.unread(
+                    self.next_token_index,
+                    body,
+                    "this statement",
+                    statement_end(0),
+                );
+                return false;
+            }
         }
-        false
-    }
-
-    /// The next token is the `return`. Returns whether the statement ends in an unclosed string.
-    fn return_statement(&mut self, body: NodeId) -> bool {
-        let node = self.tree.add(body, NodeKind::Return, self.next_token_index);
-        self.advance();
-        self.take(TokenKind::Space);
-        if !self.next_token().is_none_or(statement_end(0)) {
-            self.last_expression(node);
-        }
-        self.end(node);
         let last = self.tree.tokens.iter().take(self.code_end).next_back();
         last.is_some_and(|token| token.kind == TokenKind::UnclosedString)
     }
 
-    /// Reads the expression a statement ends with, to the end of the statement.
-    fn last_expression(&mut self, parent: NodeId) {
-        if self.expression(parent) {
+    /// Whether the next token is a name with a `=` after it on its line.
+    fn gives_new_value(&self) -> bool {
+        self.peek() == Some(TokenKind::Name) && self.next_on_line() == Some(TokenKind::Equals)
+    }
+
+    /// The next token is the `return`.
+    fn return_statement(&mut self, body: NodeId) {
+        let node = self.tree.add(body, NodeKind::Return, self.next_token_index);
+        self.advance();
+        self.take(TokenKind::Space);
+        if !self.next_token().is_none_or(statement_end(0)) {
+            self.last_expression(node, self.next_token_index);
+        }
+        self.end(node);
+    }
+
+    /// The next token is the `let`. When it breaks off before its `=`, all of it is skipped.
+    fn let_statement(&mut self, body: NodeId) {
+        let start = self.next_token_index;
+        let node = self.tree.add(body, NodeKind::Let, start);
+        self.advance();
+        self.take(TokenKind::Space);
+        let other_kind = if self.next_word() == Some("_") {
+            self.report_unread(start, "`let _`");
+            Some(NodeKind::Unread)
+        } else {
+            self.local(node).is_err().then_some(NodeKind::Skipped)
+        };
+        if let Some(kind) = other_kind {
+            self.tree.set_kind(node, kind);
+            self.take_text(start, statement_end(0));
+        }
+        self.end(node);
+    }
+
+    /// Reads from the local's name to the end of its `let`.
+    fn local(&mut self, node: NodeId) -> Result<(), Unexpected> {
+        let reserved = self.name(
+            "the local's name",
+            |token| token.kind != TokenKind::Space,
+            &[TokenKind::Equals, TokenKind::Colon],
+        )?;
+        match self.peek() {
+            Some(TokenKind::Equals) => self.value_after_equals(node),
+            Some(TokenKind::Colon) => self.unread(
+                self.next_token_index,
+                node,
+                "a `let` with a type",
+                statement_end(0),
+            ),
+            _ => return Err(self.expected("`=` and a value")),
+        }
+        // The local isn't in scope in its own value, where the word is what it was.
+        self.reserved_names.extend(reserved);
+        Ok(())
+    }
+
+    /// The next token is the name.
+    fn reassignment(&mut self, body: NodeId) {
+        let node = self
+            .tree
+            .add(body, NodeKind::Reassignment, self.next_token_index);
+        self.advance();
+        self.take(TokenKind::Space);
+        self.value_after_equals(node);
+        self.end(node);
+    }
+
+    /// The next token is the `=`. The value is the next code, on its line or below it.
+    fn value_after_equals(&mut self, parent: NodeId) {
+        self.advance();
+        let start = self.next_token_index;
+        self.take_until(is_code);
+        self.last_expression(parent, start);
+    }
+
+    /// Reads the expression a statement ends with, to the end of the statement. `start` is as for `expression`.
+    fn last_expression(&mut self, parent: NodeId, start: usize) {
+        if self.expression(parent, start) {
             self.rest_of_value(parent);
         }
     }
 
-    /// Reads one expression into a node, `parent`'s last child, and reports what is wrong with it.
+    /// Reads one expression into a node, `parent`'s last child, and reports what is wrong with it. A comment from the token at `start` on counts as one inside it.
     /// Returns whether text after it may go on from it, and has then taken the spaces after it. When none may, the text up to the end of the statement is taken.
-    fn expression(&mut self, parent: NodeId) -> bool {
-        let start = self.next_token_index;
+    fn expression(&mut self, parent: NodeId, start: usize) -> bool {
         let mut open = Vec::new();
         let read = self.values(parent, &mut open);
         self.report_comment(start, "a comment inside an expression");
@@ -463,7 +530,7 @@ impl Parser<'_> {
             .filter(|&&id| self.tree.kind(id) == NodeKind::Call);
         let ends = statement_end(calls.count());
         if let Some(node) = unread {
-            self.take_text(ends);
+            self.take_text(start, ends);
             self.end(node);
         } else {
             self.skip(open.last().copied().unwrap_or(parent), ends);
@@ -542,8 +609,6 @@ impl Parser<'_> {
         let mut after = self.tree.tokens.iter().skip(self.next_token_index).skip(1);
         // What is right after it, such as the exponent of `1e-9`, the `.` of `a.b` or the rest of a `"""`.
         let second = after.clone().next().map_or("", |token| &token.text);
-        let past_space = after.clone().find(|token| token.kind != TokenKind::Space);
-        let next_on_line = past_space.map(|token| token.kind);
         let next_code = after.find(|token| is_code(token)).map(|token| token.kind);
         match (first.kind, first.text.as_str()) {
             _ if self.is_reserved_name() => NodeKind::Incomplete,
@@ -559,13 +624,22 @@ impl Parser<'_> {
             (TokenKind::Name, _) if is_argument && next_code == Some(TokenKind::Colon) => {
                 NodeKind::Unread
             }
-            (TokenKind::Name, _) if next_on_line == Some(TokenKind::OpenParen) => NodeKind::Call,
+            (TokenKind::Name, _) if self.next_on_line() == Some(TokenKind::OpenParen) => {
+                NodeKind::Call
+            }
             (TokenKind::Name, _) => NodeKind::Name,
             (TokenKind::OpenParen | TokenKind::Unknown, _) if starts_unread(first) => {
                 NodeKind::Unread
             }
             _ => NodeKind::Skipped,
         }
+    }
+
+    /// What stands after the next token and the spaces after it. A line break counts.
+    fn next_on_line(&self) -> Option<TokenKind> {
+        let mut after = self.tree.tokens.iter().skip(self.next_token_index).skip(1);
+        let next = after.find(|token| token.kind != TokenKind::Space);
+        next.map(|token| token.kind)
     }
 
     /// Takes a call's name and its `(`, and leaves the parser at the code after them.
@@ -640,7 +714,7 @@ impl Parser<'_> {
             }
         }
         let node = self.tree.wrap_last(parent, NodeKind::Unread);
-        self.take_text(statement_end(0));
+        self.take_text(self.next_token_index, statement_end(0));
         self.end(node);
     }
 
@@ -648,7 +722,7 @@ impl Parser<'_> {
     /// The caller has taken any spaces, line breaks and comments before the text, so the node starts with code.
     fn unread(&mut self, at: usize, parent: NodeId, form: &str, ends: impl FnMut(&Token) -> bool) {
         let start = self.next_token_index;
-        self.take_text(ends);
+        self.take_text(start, ends);
         if start < self.next_token_index {
             self.report_unread(at, form);
             let node = self.tree.add(parent, NodeKind::Unread, start);
@@ -659,7 +733,7 @@ impl Parser<'_> {
     /// The `Skipped` node starts at the text's first code. Text with no code in it gets no node.
     fn skip(&mut self, parent: NodeId, ends: impl FnMut(&Token) -> bool) {
         let from = self.next_token_index;
-        self.take_text(ends);
+        self.take_text(from, ends);
         let start = self.find(from, is_code);
         if start < self.next_token_index {
             let node = self.tree.add(parent, NodeKind::Skipped, start);
@@ -667,14 +741,13 @@ impl Parser<'_> {
         }
     }
 
-    /// Takes text that isn't read, and the lines below it that go on from it.
+    /// Takes text that isn't read and starts at the token at `start`, and the lines below it that go on from it. The caller may have taken some of it.
     /// Text that ends at once is no text, so nothing goes on from it.
-    fn take_text(&mut self, mut ends: impl FnMut(&Token) -> bool) {
+    fn take_text(&mut self, start: usize, mut ends: impl FnMut(&Token) -> bool) {
         let goes_on = |token: &Token| {
             token.text == "else" || token.kind == TokenKind::Colon || goes_on_from_value(token)
         };
         loop {
-            let start = self.next_token_index;
             self.take_until(&mut ends);
             if start == self.next_token_index || !self.take_to_code(goes_on) {
                 return;

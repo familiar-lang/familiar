@@ -112,9 +112,6 @@ FAM0011  unknown name                          case.fam:87:12
 FAM0011  unknown name                          case.fam:88:12
          `max` is built in, and `fam` doesn't read it yet.
 
-FAM0005  syntax problem                        case.fam:93:5
-         `fam` doesn't read statements other than `return` yet.
-
 FAM0011  unknown name                          case.fam:94:12
          No function is named `sub`.
 
@@ -269,4 +266,4 @@ FAM0005  syntax problem                        case.fam:242:1
 FAM0005  syntax problem                        case.fam:245:17
          Expected the string's closing quote, found the end of the line.
 
-75 problems
+74 problems

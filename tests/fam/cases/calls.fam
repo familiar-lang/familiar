@@ -90,7 +90,7 @@ function typesAndBuiltIn(count: Int) -> Int
 
 function belowALet() -> Int
 {
-    let sub = 1 // FAM0005
+    let sub = 1
     return sub(1) // FAM0011
 }
 

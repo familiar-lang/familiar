@@ -36,3 +36,11 @@ function noArrow()
 {
     return title() // FAM0012
 }
+
+// A local that is declared further down is known, so its use above that is a problem.
+
+function locals()
+{
+    let first = later // FAM0015
+    let later = other
+}

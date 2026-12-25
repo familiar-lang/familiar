@@ -2,8 +2,8 @@
 source: tests/fam/cases.rs
 expression: golden
 ---
-FAM0005  syntax problem                        case.fam:5:5
-         `fam` doesn't read statements other than `return` yet.
+FAM0005  syntax problem                        case.fam:5:9
+         Expected the local's name, found `=`.
 
 FAM0005  syntax problem                        case.fam:6:18
          `fam` doesn't read this expression yet.

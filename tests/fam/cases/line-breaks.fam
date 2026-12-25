@@ -1,0 +1,12 @@
+// Line breaks that `fam fmt` takes out. The format problem is at the first line that would change.
+
+function belowTheEquals(count: Int) -> Int
+{
+    let first  = count // FAM0006
+    let size =
+        first
+    let other =
+
+        size
+    return other
+}

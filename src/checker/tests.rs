@@ -215,6 +215,7 @@ fn an_unknown_name_is_a_problem_only_when_every_declaration_is_known() {
             "function f(a: Order)\n{}\n",
             "function f() -> Int\n{\n    return y\n}\n",
             "function f() -> Int\n{\n    return g()\n}\n",
+            "function f()\n{\n    y = 1\n}\n",
         ] {
             assert_eq!(
                 codes(&[("a.fam", function), ("b.fam", beside)], all_read),
@@ -357,7 +358,7 @@ fn a_function_cut_off_before_its_closing_parenthesis_is_broken() {
 #[test]
 fn a_function_gives_the_same_problems_whatever_is_checked_before_it() {
     let functions = [
-        ("function a() -> Int\n{\n    let x = 1\n}\n", None),
+        ("function a() -> Int\n{\n    var x = 1\n}\n", None),
         ("function b() -> Int\n{}\n", Some((Code::MissingReturn, 2))),
         (
             "function c() -> Int\n{\n    return \"a\"\n}\n",
@@ -367,6 +368,11 @@ fn a_function_gives_the_same_problems_whatever_is_checked_before_it() {
         (
             "function e() -> Int\n{\n    return y\n}\n",
             Some((Code::UnknownName, 3)),
+        ),
+        ("function f()\n{\n    let y = 1\n}\n", None),
+        (
+            "function g()\n{\n    y = 1\n    let y = 2\n}\n",
+            Some((Code::UsedBeforeLet, 3)),
         ),
     ];
     for (first, of_first) in functions {

@@ -494,6 +494,24 @@ fn many_comparisons_with_no_operator_are_checked_in_time() {
 }
 
 #[test]
+fn many_uses_of_a_name_above_many_lets_are_checked_in_time() {
+    let many = 30_000;
+    // A search through every use at each `let` is slow here. The `type` may declare the name, so no use is a problem.
+    let source = format!(
+        "type A = Int\n\nfunction f()\n{{\n{}{}}}\n",
+        "    x = 1\n".repeat(many),
+        "    let y = 1\n".repeat(many)
+    );
+    attack(
+        |project, _| fill(project, &[("lets.fam", source.as_bytes())]),
+        |command, run, _| {
+            assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
+            assert_reports(&run.stdout, &[("FAM0005", 1)], &["lets.fam"]);
+        },
+    );
+}
+
+#[test]
 fn text_that_goes_on_over_many_lines_is_checked_in_time() {
     let unread = 30_000;
     let goes_on = format!(

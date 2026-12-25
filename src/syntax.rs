@@ -127,6 +127,10 @@ pub(crate) enum NodeKind {
     /// A function's braces and the statements in them.
     Body,
     Return,
+    /// Its one child is its value, or an `Unread` node from the `:` on when it has a type.
+    Let,
+    /// A new value for a name. Its one child is the value.
+    Reassignment,
     /// A name where a value goes.
     Name,
     Int,
@@ -137,7 +141,7 @@ pub(crate) enum NodeKind {
     Call,
     /// Its children are its two values and nothing else.
     Comparison,
-    /// An expression that breaks off, such as a string with no closing quote or a call that isn't read to its `)`, or a use of a reserved word that the function gave a parameter as its name.
+    /// An expression that breaks off, such as a string with no closing quote or a call that isn't read to its `)`, or a use of a reserved word that the function gave a parameter or a local as its name.
     Incomplete,
     /// A form the design allows and `fam` doesn't read yet, or a value and the text that goes on from it, with the value's node as its child.
     Unread,
@@ -237,21 +241,27 @@ impl Tree {
             .filter(|token| is_code(token))
     }
 
-    /// The word after `function`, a reserved one too. `None` when no `(` follows it on its line.
-    pub(crate) fn function_word(&self, id: NodeId) -> Option<&Token> {
-        self.child(id, NodeKind::Parameters)?;
-        self.own(id)
-            .skip_while(|token| token.text != "function")
-            .nth(1)
+    /// The word that a function, a `let` or a parameter gives as a name, a reserved one too. `None` for a function when no `(` follows the word on its line.
+    pub(crate) fn declared_word(&self, id: NodeId) -> Option<&Token> {
+        let mut own = self.own(id);
+        match self.kind(id) {
+            NodeKind::Function => {
+                self.child(id, NodeKind::Parameters)?;
+                own.skip_while(|token| token.text != "function").nth(1)
+            }
+            NodeKind::Let => own.nth(1),
+            NodeKind::Parameter => own.next(),
+            _ => None,
+        }
     }
 
-    /// Like `function_word`, but `None` for a reserved word too.
-    pub(crate) fn function_name(&self, id: NodeId) -> Option<&Token> {
-        self.function_word(id)
+    /// Like `declared_word`, but `None` for a reserved word too.
+    pub(crate) fn declared_name(&self, id: NodeId) -> Option<&Token> {
+        self.declared_word(id)
             .filter(|token| token.kind == TokenKind::Name)
     }
 
-    /// The first of the node's own tokens, when it is a name. A function's name is `function_name`.
+    /// The first of the node's own tokens, when it is a name: a value's, a call's or the one that gets a new value. The name that a node declares is `declared_name`.
     pub(crate) fn name(&self, id: NodeId) -> Option<&Token> {
         self.own(id)
             .next()
@@ -293,9 +303,13 @@ impl Tree {
         self.tokens.get(self.node(id).tokens.start)
     }
 
-    /// Whether the node starts on the line of the code before it and ends on that line. A line break inside a block comment counts too.
-    pub(crate) fn is_on_one_line(&self, id: NodeId) -> bool {
-        self.follows_code(self.node(id).tokens.start) && !self.text_of(id).contains('\n')
+    /// Whether an expression that isn't read may declare a name or return: it starts below the code before it, ends below its own first line, or has a `let`, a `var` or a `return` among its own tokens. A line break inside a block comment counts too.
+    pub(crate) fn may_hold_statement(&self, id: NodeId) -> bool {
+        let starts_statement =
+            |token: &Token| matches!(token.text.as_str(), "let" | "var" | "return");
+        !self.follows_code(self.node(id).tokens.start)
+            || self.text_of(id).contains('\n')
+            || self.own(id).any(starts_statement)
     }
 
     /// Whether code stands before the token at `index` on its line.
