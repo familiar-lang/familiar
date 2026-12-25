@@ -574,6 +574,23 @@ fn many_uses_of_a_name_above_many_lets_are_checked_in_time() {
 }
 
 #[test]
+fn many_lets_of_a_reserved_word_are_checked_in_time() {
+    let many = 60_000;
+    // A list that gains the word at each `let` is slow to search at each value.
+    let source = format!(
+        "function f()\n{{\n{}}}\n",
+        "    let match = 1\n".repeat(many)
+    );
+    attack(
+        |project, _| fill(project, &[("words.fam", source.as_bytes())]),
+        |command, run, _| {
+            assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
+            assert_reports(&run.stdout, &[("FAM0010", many)], &["words.fam"]);
+        },
+    );
+}
+
+#[test]
 fn many_blocks_below_their_ifs_are_checked_in_time() {
     // No `else` is below any of these blocks, so a search for one that doesn't stop at the next code is slow here.
     let source = format!(

@@ -420,13 +420,8 @@ impl Parser<'_> {
                 };
                 self.end_block(&block);
                 blocks.extend(self.after_block(&block));
-            } else if self.next_word() == Some("if") {
-                let node = self
-                    .tree
-                    .add(innermost, NodeKind::If, self.next_token_index);
-                blocks.extend(self.condition(node));
             } else {
-                self.statement(innermost);
+                blocks.extend(self.statement(innermost));
             }
         }
         for block in &blocks {
@@ -449,7 +444,9 @@ impl Parser<'_> {
         self.advance();
         self.take(TokenKind::Space);
         if self.expression(parent, condition_end) && !self.take_to_code(is_open_brace) {
-            self.rest_of_condition(parent);
+            self.expected("`{`");
+            self.take_to_code(goes_on_from_value);
+            self.rest_of_value(parent, condition_end(0));
         }
         let block = self.open_block(parent, NodeKind::Block);
         self.end(parent);
@@ -500,10 +497,14 @@ impl Parser<'_> {
         None
     }
 
-    /// Any statement but an `if`.
-    fn statement(&mut self, parent: NodeId) {
+    /// Returns the block it opens, when it is an `if`.
+    fn statement(&mut self, parent: NodeId) -> Option<OpenBlock> {
         let start = self.next_token_index;
         match self.next_word() {
+            Some("if") => {
+                let node = self.tree.add(parent, NodeKind::If, start);
+                return self.condition(node);
+            }
             Some("return") => self.return_statement(parent),
             Some("let") if self.after_next().is_some_and(|token| token.text == "_") => {
                 self.unread(start, parent, "`let _`", statement_end(0));
@@ -516,6 +517,7 @@ impl Parser<'_> {
             }
             Some(_) => self.unread(start, parent, "this statement", statement_end(0)),
         }
+        None
     }
 
     /// Whether the next token is a name with a `=` after it on its line.
@@ -594,12 +596,15 @@ impl Parser<'_> {
     /// Reads the expression a statement ends with, to the end of the statement.
     fn last_expression(&mut self, parent: NodeId) {
         if self.expression(parent, statement_end) {
-            self.rest_of_value(parent);
+            if self.require_end(statement_end(0)).is_ok() && self.take_to_code(goes_on_from_value) {
+                self.expected("a statement");
+            }
+            self.rest_of_value(parent, statement_end(0));
         }
     }
 
     /// Reads one expression into a node, `parent`'s last child, and reports what is wrong with it. A comment between the code before it and its first token counts as one inside it.
-    /// Returns whether text after it may go on from it, and has then taken the spaces after it. When none may, the text is taken up to what `ends` gives for the number of brackets that are open.
+    /// Returns whether all of it is read, and has then taken the spaces after it. When it isn't, the text is taken up to what `ends` gives for the number of brackets that are open.
     fn expression<E: FnMut(&Token) -> bool>(
         &mut self,
         parent: NodeId,
@@ -610,7 +615,11 @@ impl Parser<'_> {
         let read = self.values(parent, &mut open);
         self.report_comment(start, "a comment inside an expression");
         let Err(BreaksOff { unread }) = read else {
-            return true;
+            let goes_on = self.unread_operator();
+            if goes_on {
+                self.rest_of_value(parent, ends(0));
+            }
+            return !goes_on;
         };
         let calls = open
             .iter()
@@ -765,48 +774,22 @@ impl Parser<'_> {
 
     /// The next token can't follow an argument, `call`'s last child.
     fn rest_of_argument(&mut self, call: NodeId) -> BreaksOff {
+        let is_unread = self.unread_operator();
+        if !is_unread {
+            self.expected("`,` or `)`");
+        }
         let next = self.next_token();
-        let is_unread = next.is_some_and(starts_unread);
         let goes_on = if self.tree.code_before(self.next_token_index).is_some() {
             next.is_some_and(|token| token.kind != TokenKind::CloseBrace)
         } else {
             // Any other text below the argument is most likely the next statement.
             is_unread || next.is_some_and(goes_on_from_value)
         };
-        if is_unread {
-            self.report_unread(self.next_token_index, "this expression");
-        } else {
-            self.expected("`,` or `)`");
-        }
         let unread = goes_on.then(|| self.tree.wrap_last(call, NodeKind::Unread));
         BreaksOff { unread }
     }
 
-    /// The value is `parent`'s last child, and the spaces after it are taken. Text that goes on from it, on its line or below, is one problem, and goes into one `Unread` node with the value.
-    fn rest_of_value(&mut self, parent: NodeId) {
-        if !self.unread_operator() && self.require_end(statement_end(0)).is_ok() {
-            if !self.take_to_code(goes_on_from_value) {
-                return;
-            }
-            self.expected("a statement");
-        }
-        self.take_rest(parent, statement_end(0));
-    }
-
-    /// The value is `parent`'s last child, and the next code isn't a `{`, which is a problem. Text that goes on from the value is as in `rest_of_value`, up to the `{` that opens the block.
-    fn rest_of_condition(&mut self, parent: NodeId) {
-        if !self.unread_operator() {
-            self.expected("`{`");
-            if self.next_token().is_none_or(statement_end(0))
-                && !self.take_to_code(goes_on_from_value)
-            {
-                return;
-            }
-        }
-        self.take_rest(parent, condition_end(0));
-    }
-
-    /// Whether an operator that isn't read goes on from the value just read: any on its line, or a `.` or `?.` below it. Goes to it and reports it.
+    /// Whether an operator that isn't read goes on from the value just read: any at the next token, or a `.` or `?.` as the next code. Goes to it and reports it.
     fn unread_operator(&mut self) -> bool {
         let next_code = self.find(self.next_token_index, is_code);
         let start = join(self.tree.tokens.iter().skip(next_code).take(2));
@@ -820,11 +803,14 @@ impl Parser<'_> {
         found
     }
 
-    /// Takes text into one `Unread` node with the value it goes on from, `parent`'s last child.
-    fn take_rest(&mut self, parent: NodeId, ends: impl FnMut(&Token) -> bool) {
-        let node = self.tree.wrap_last(parent, NodeKind::Unread);
+    /// The text goes into one `Unread` node with the value it goes on from, `parent`'s last child. Text that ends at once gives nothing.
+    fn rest_of_value(&mut self, parent: NodeId, ends: impl FnMut(&Token) -> bool) {
+        let start = self.next_token_index;
         self.take_text(ends);
-        self.end(node);
+        if start < self.next_token_index {
+            let node = self.tree.wrap_last(parent, NodeKind::Unread);
+            self.end(node);
+        }
     }
 
     /// The text goes into an `Unread` node and is reported at the token at `at`. Text that ends at once gives nothing.

@@ -18,6 +18,17 @@ function eachBlockReturns(count: Int) -> Int
     }
 }
 
+function belowAnIfThatReturns(isOpen: Bool) -> Int
+{
+    if isOpen {
+        return 1
+    } else {
+        return 2
+    }
+
+    let three = 3
+}
+
 function noElse(count: Int) -> Int
 {
     if count == 0 {
@@ -180,6 +191,15 @@ function besideTheBraceAlone(isOpen: Bool) -> Int
     }
 }
 
+function noValueInABlock(isOpen: Bool) -> Int
+{
+    if isOpen {
+        let size =
+    } // FAM0005
+
+    return cuont // FAM0011
+}
+
 // What a name was above a block, it is again below it.
 
 function reservedName(isOpen: Bool, count: Int) -> Int
@@ -244,6 +264,35 @@ function elseBelowAComment(count: Int) -> Int
     }
 }
 
+function forWithItsBraceBelow() -> Int
+{
+    for item in items // FAM0005
+    {
+        return 1
+    }
+}
+
+function braceUnderAValue() -> Int
+{
+    return "a"
+    { // FAM0005
+        return 1
+    }
+}
+
+function elifBelow(count: Int) -> Int
+{
+    if count == 1 {
+        return 1
+    }
+    elif count == 2 { // FAM0005
+        return 2
+    }
+    else {
+        return 3
+    }
+}
+
 // What is under a condition or an `else` with no `{` was most likely meant for the block.
 
 function noBrace(isOpen: Bool) -> Int
@@ -269,27 +318,6 @@ function noBraceAboveAName(isOpen: Bool) -> Int
 {
     if isOpen // FAM0005
         return totl // FAM0011
-}
-
-function forWithItsBraceBelow() -> Int
-{
-    for item in items // FAM0005
-    {
-        return 1
-    }
-}
-
-function elifBelow(count: Int) -> Int
-{
-    if count == 1 {
-        return 1
-    }
-    elif count == 2 { // FAM0005
-        return 2
-    }
-    else {
-        return 3
-    }
 }
 
 // An `if` has one `else`, and it comes last.
@@ -324,14 +352,6 @@ function returnInTheSecondElse(isOpen: Bool) -> Int
         return 2
     } else { // FAM0005
         return 3
-    }
-}
-
-function braceUnderAValue() -> Int
-{
-    return "a"
-    { // FAM0005
-        return 1
     }
 }
 
@@ -411,6 +431,15 @@ function noCondition() -> Int
     if // FAM0005
 }
 
+function braceAlone() -> Int
+{
+    if { // FAM0005
+        return 1
+    }
+
+    return 2
+}
+
 function noConditionAfterAnElse(isOpen: Bool) -> Int
 {
     if isOpen {
@@ -451,17 +480,6 @@ function oneEquals(isOpen: Bool) -> Int
 function fewer(count: Int) -> Bool
 {
     return count < 3
-}
-
-function belowAnIfThatReturns(isOpen: Bool) -> Int
-{
-    if isOpen {
-        return 1
-    } else {
-        return 2
-    }
-
-    let three = 3
 }
 
 function noConditionInAnElseIf(isOpen: Bool) -> Int
@@ -685,24 +703,6 @@ function letInAnElif(count: Int) -> Int
         let late = 2
     }
     return late
-}
-
-function braceAlone() -> Int
-{
-    if { // FAM0005
-        return 1
-    }
-
-    return 2
-}
-
-function noValueInABlock(isOpen: Bool) -> Int
-{
-    if isOpen {
-        let size =
-    } // FAM0005
-
-    return cuont // FAM0011
 }
 
 // A line that ends in a `:` or an operator goes on over the next one, which isn't judged.

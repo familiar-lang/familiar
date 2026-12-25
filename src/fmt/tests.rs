@@ -163,7 +163,6 @@ fn each_statement_is_written_in_the_one_format() {
     }
 }
 
-/// `project::write` refuses a text over the limit, so a source is never written with its end cut off.
 #[test]
 fn a_text_past_the_limit_is_never_cut_to_the_limit() {
     let at_limit = format!("// {}\n", "x".repeat(FILE_LIMIT - 4));

@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::mem::replace;
 
 use crate::problems::{Code, Problem, counted, listed};
 use crate::syntax::{NodeId, NodeKind, Parse, Token, TokenKind, Visit};
@@ -231,7 +232,7 @@ fn check_body(function: &Function, functions: &Functions, all_known: bool) -> Ve
         problems.extend(unknown.map(|name| unknown_name(parse, name, &BUILT_IN_FAILURES, reason)));
     }
     if let Returns::Type(wanted) = signature.returns
-        && !body.ends
+        && !body.block.ends
         && let Some(brace) = tree.closing(node, TokenKind::CloseBrace)
     {
         let reason = format!(
@@ -266,14 +267,18 @@ struct Local<'a> {
     is_parameter: bool,
 }
 
-/// A block that is open, with what `Body` holds again when it ends.
-struct OpenBlock<'a> {
-    /// The byte offset of its `{`.
+/// A block that is open, or the body, as far as the walk has come.
+struct Block<'a> {
+    /// The byte offset of its `{`, or 0 for the body.
     start: usize,
-    /// Each name that a `let` in it took, in order, with what had the name before.
-    taken: Vec<(&'a str, Option<Local<'a>>)>,
+    /// The name of each `let` in it.
+    declared: Vec<&'a str>,
+    /// Whether text of this function that wasn't read, the first lines or a statement above, may declare any name.
     may_declare_any: bool,
+    /// Whether every path to here has ended, or may have, in text that wasn't read.
     ends: bool,
+    /// Whether every path ends in each block so far of the `if` that is open in it.
+    ifs_blocks_end: bool,
 }
 
 /// Judges each node once: a new value's name as the walk enters the node, and anything else as the walk leaves it.
@@ -283,19 +288,15 @@ struct Body<'a> {
     functions: &'a Functions<'a>,
     /// Whether every declaration of the project is known.
     all_known: bool,
-    /// The names in scope.
-    names: BTreeMap<&'a str, Local<'a>>,
+    /// What each name in scope was declared as, the innermost last. That one holds.
+    names: BTreeMap<&'a str, Vec<Local<'a>>>,
     problems: Vec<Problem>,
     /// Each use of a name that isn't in scope, by the name and in order, until a `let` further down in its block or one around it declares the name, or the body ends.
     kept_uses: BTreeMap<&'a str, Vec<&'a Token>>,
-    /// The innermost last, without the body.
-    open_blocks: Vec<OpenBlock<'a>>,
-    /// Whether text of this function that wasn't read, the first lines or a statement above, may declare any name in the innermost open block.
-    may_declare_any: bool,
-    /// Whether every path to here in the innermost open block has ended, or may have, in text that wasn't read.
-    ends: bool,
-    /// Whether every path ends in each block so far of an open `if`, the innermost `if` last.
-    blocks_end: Vec<bool>,
+    /// The innermost.
+    block: Block<'a>,
+    /// The open blocks around `block`, the innermost last.
+    around: Vec<Block<'a>>,
     /// The `Unread` node that the walk is in. Nothing in one is judged, and none holds another.
     unread: Option<NodeId>,
 }
@@ -307,7 +308,7 @@ impl<'a> Body<'a> {
         functions: &'a Functions<'a>,
         all_known: bool,
     ) -> Self {
-        let mut names = BTreeMap::new();
+        let mut names: BTreeMap<_, Vec<_>> = BTreeMap::new();
         // Of two parameters with one name, the later one holds.
         for parameter in &signature.parameters {
             if let Some(name) = parameter.name {
@@ -316,7 +317,7 @@ impl<'a> Body<'a> {
                     kind: parameter.kind,
                     is_parameter: true,
                 };
-                names.insert(name.text.as_str(), local);
+                names.entry(name.text.as_str()).or_default().push(local);
             }
         }
         Self {
@@ -327,10 +328,14 @@ impl<'a> Body<'a> {
             names,
             problems: Vec::new(),
             kept_uses: BTreeMap::new(),
-            open_blocks: Vec::new(),
-            may_declare_any: signature.broken,
-            ends: false,
-            blocks_end: Vec::new(),
+            block: Block {
+                start: 0,
+                declared: Vec::new(),
+                may_declare_any: signature.broken,
+                ends: false,
+                ifs_blocks_end: false,
+            },
+            around: Vec::new(),
             unread: None,
         }
     }
@@ -344,13 +349,17 @@ impl<'a> Body<'a> {
                     self.reassign(name);
                 }
             }
-            NodeKind::If => self.blocks_end.push(true),
-            NodeKind::Block | NodeKind::Else => self.open_blocks.push(OpenBlock {
-                start: tree.first_token(id).map_or(0, |brace| brace.byte_offset),
-                taken: Vec::new(),
-                may_declare_any: self.may_declare_any,
-                ends: self.ends,
-            }),
+            NodeKind::If => self.block.ifs_blocks_end = true,
+            NodeKind::Block | NodeKind::Else => {
+                let block = Block {
+                    start: tree.first_token(id).map_or(0, |brace| brace.byte_offset),
+                    declared: Vec::new(),
+                    may_declare_any: self.block.may_declare_any,
+                    ends: self.block.ends,
+                    ifs_blocks_end: false,
+                };
+                self.around.push(replace(&mut self.block, block));
+            }
             _ => {}
         }
     }
@@ -364,7 +373,7 @@ impl<'a> Body<'a> {
         match tree.kind(id) {
             NodeKind::Return => {
                 self.problems.extend(self.check_return(id));
-                self.ends = true;
+                self.block.ends = true;
             }
             NodeKind::Let => {
                 let value = tree.children(id).first();
@@ -384,37 +393,33 @@ impl<'a> Body<'a> {
             }
             NodeKind::Block | NodeKind::Else => self.end_block(),
             NodeKind::If => {
-                self.problems.extend(self.check_conditions(id));
-                let each_ends = self.blocks_end.pop() == Some(true);
-                // What is below a missing `{` was most likely meant for the block, and may hold its `return`.
-                self.ends |=
-                    tree.lacks_block(id) || each_ends && tree.child(id, NodeKind::Else).is_some();
+                for &child in tree.children(id) {
+                    self.problems.extend(self.check_condition(child));
+                }
+                let has_else = tree.child(id, NodeKind::Else).is_some();
+                // A block that is missing may be one that returns.
+                self.block.ends |= tree.lacks_block(id) || has_else && self.block.ifs_blocks_end;
             }
             // Text that may declare a name may also end the block.
             NodeKind::Unread | NodeKind::Skipped if tree.may_hold_statement(id) => {
-                self.may_declare_any = true;
-                self.ends = true;
+                self.block.may_declare_any = true;
+                self.block.ends = true;
             }
             _ => {}
         }
     }
 
-    /// What was above the innermost open block holds again.
+    /// Ends the innermost block, and the names that its `let`s gave with it.
     fn end_block(&mut self) {
-        let Some(block) = self.open_blocks.pop() else {
+        let Some(around) = self.around.pop() else {
             return;
         };
-        if let Some(each_ends) = self.blocks_end.last_mut() {
-            *each_ends &= self.ends;
-        }
-        self.ends = block.ends;
-        self.may_declare_any = block.may_declare_any;
-        // In reverse, so a name that two `let`s took is what it was above the first.
-        for (name, before) in block.taken.into_iter().rev() {
-            match before {
-                Some(local) => self.names.insert(name, local),
-                None => self.names.remove(name),
-            };
+        let ended = replace(&mut self.block, around);
+        self.block.ifs_blocks_end &= ended.ends;
+        for name in ended.declared {
+            if let Some(locals) = self.names.get_mut(name) {
+                locals.pop();
+            }
         }
     }
 
@@ -422,9 +427,8 @@ impl<'a> Body<'a> {
     fn declare(&mut self, name: &'a Token, kind: Option<Type>) {
         let parse = self.parse;
         self.problems.extend(check_style(parse, name));
-        let start = self.open_blocks.last().map_or(0, |block| block.start);
         if let Some(uses) = self.kept_uses.get_mut(name.text.as_str()) {
-            while let Some(used) = uses.pop_if(|used| used.byte_offset >= start) {
+            while let Some(used) = uses.pop_if(|used| used.byte_offset >= self.block.start) {
                 let reason = "`{0}` is used before its `let`.";
                 self.problems.push(
                     Problem::new(Code::UsedBeforeLet, parse.location(used), reason)
@@ -438,10 +442,8 @@ impl<'a> Body<'a> {
             kind,
             is_parameter: false,
         };
-        let before = self.names.insert(&name.text, local);
-        if let Some(block) = self.open_blocks.last_mut() {
-            block.taken.push((&name.text, before));
-        }
+        self.names.entry(&name.text).or_default().push(local);
+        self.block.declared.push(&name.text);
     }
 
     /// Judges the name that gets a new value.
@@ -460,14 +462,14 @@ impl<'a> Body<'a> {
 
     /// Keeps a use of a name that isn't in scope, unless text above may declare the name.
     fn keep(&mut self, name: &'a Token) {
-        if !self.may_declare_any {
+        if !self.block.may_declare_any {
             self.kept_uses.entry(&name.text).or_default().push(name);
         }
     }
 
     /// The local or the parameter that `name` means here, or `None` when none in scope has the name.
     fn local(&self, name: &Token) -> Option<&Local<'a>> {
-        self.names.get(name.text.as_str())
+        self.names.get(name.text.as_str())?.last()
     }
 
     /// The type a value gives, or `None` when that isn't known.
@@ -601,24 +603,14 @@ impl<'a> Body<'a> {
         Some(Problem::new(Code::WrongType, location, reason))
     }
 
-    /// Judges the conditions of an `if`, but not the names in them. A condition is a value, and nothing else in an `if` has a type.
-    fn check_conditions(&self, id: NodeId) -> Vec<Problem> {
-        let tree = &self.parse.tree;
-        let mut problems = Vec::new();
-        for &child in tree.children(id) {
-            if let Some(found) = self.type_of(child)
-                && found != Type::Bool
-                && let Some(start) = tree.first_token(child)
-            {
-                let reason = format!(
-                    "An `if` condition is `Bool`, and this is `{}`.",
-                    found.name()
-                );
-                let location = self.parse.location(start);
-                problems.push(Problem::new(Code::WrongType, location, reason));
-            }
-        }
-        problems
+    /// Judges a child of an `if`, but not the names in it. Only a condition has a type.
+    fn check_condition(&self, id: NodeId) -> Option<Problem> {
+        let found = self.type_of(id).filter(|&found| found != Type::Bool)?;
+        let reason = format!(
+            "An `if` condition is `Bool`, and this is `{}`.",
+            found.name()
+        );
+        self.wrong_type(id, reason)
     }
 
     fn check_return(&self, id: NodeId) -> Option<Problem> {
@@ -641,7 +633,12 @@ impl<'a> Body<'a> {
             }
             _ => return None,
         };
-        let start = tree.first_token(value.unwrap_or(id))?;
+        self.wrong_type(value.unwrap_or(id), reason)
+    }
+
+    /// The problem is at the first token of `id`.
+    fn wrong_type(&self, id: NodeId, reason: String) -> Option<Problem> {
+        let start = self.parse.tree.first_token(id)?;
         let location = self.parse.location(start);
         Some(Problem::new(Code::WrongType, location, reason))
     }
