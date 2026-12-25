@@ -41,7 +41,7 @@ function find_name() -> Text? // FAM0005 FAM0009
 function Open( // FAM0009
 {} // FAM0005
 
-// No `(` follows the first word of the next two, so it isn't taken for the name.
+// No `(` follows the first word of the next two, so its style isn't judged.
 
 function String label(count: Int) // FAM0005
 {}
