@@ -104,6 +104,18 @@ function ifInTheOnlyBlock(isOpen: Bool, count: Int) -> Int
     }
 } // FAM0013
 
+function ifBelowAnIf(isOpen: Bool) -> Int
+{
+    if isOpen {
+        let size = 1
+    }
+    if isOpen {
+        return 1
+    } else {
+        return 2
+    }
+}
+
 function belowAReturn(isOpen: Bool) -> Int
 {
     return 1
@@ -357,7 +369,7 @@ function noBraceInABlock(isOpen: Bool, count: Int) -> Int
         if count == 1 // FAM0005
             return 1
     }
-}
+} // FAM0013
 
 function noBraceAboveAName(isOpen: Bool) -> Int
 {

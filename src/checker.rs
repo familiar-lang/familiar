@@ -11,6 +11,8 @@ struct Function<'a> {
     parse: &'a Parse,
     id: NodeId,
     signature: Signature<'a>,
+    /// Whether a `}` stands below it, outside any declaration. That may be the one that ends its body.
+    brace_below: bool,
 }
 
 /// The project's functions by name, each with the token of its name. `None` when no call to the name can be judged: two functions have it, or its one function may have parameters that weren't read.
@@ -113,13 +115,20 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
     let mut unknown_types = Vec::new();
     for &parse in &parses {
         let tree = &parse.tree;
-        let nodes = tree.children(tree.root()).iter().copied();
-        for id in nodes.filter(|&id| tree.kind(id) == NodeKind::Function) {
-            functions.push(Function {
-                parse,
-                id,
-                signature: Signature::read(parse, id, &mut unknown_types),
-            });
+        let mut nodes = tree.children(tree.root()).iter().peekable();
+        while let Some(&id) = nodes.next() {
+            if tree.kind(id) == NodeKind::Function {
+                let brace_below = nodes.peek().is_some_and(|&&below| {
+                    tree.kind(below) == NodeKind::Skipped
+                        && tree.holds(below, TokenKind::CloseBrace)
+                });
+                functions.push(Function {
+                    parse,
+                    id,
+                    signature: Signature::read(parse, id, &mut unknown_types),
+                    brace_below,
+                });
+            }
         }
     }
     let all_known = all_read
@@ -233,7 +242,7 @@ fn check_body(function: &Function, functions: &Functions, all_known: bool) -> Ve
     }
     if let Returns::Type(wanted) = signature.returns
         && !body.block.ends
-        && !body.lacks_block
+        && !function.brace_below
         && let Some(brace) = tree.closing(node, TokenKind::CloseBrace)
     {
         let reason = format!(
@@ -310,8 +319,6 @@ struct Body<'a> {
     block: Block<'a>,
     /// The open blocks around `block`, the innermost last.
     around: Vec<Block<'a>>,
-    /// Whether an `if` so far lacks a block. That block may be one that returns, and the `}` written for it ends another.
-    lacks_block: bool,
     /// The `Unread` node that the walk is in. Nothing in one is judged, and none holds another.
     unread: Option<NodeId>,
 }
@@ -345,7 +352,6 @@ impl<'a> Body<'a> {
             kept_uses: BTreeMap::new(),
             block: Block::new(0, signature.broken),
             around: Vec::new(),
-            lacks_block: false,
             unread: None,
         }
     }
@@ -402,8 +408,8 @@ impl<'a> Body<'a> {
                     self.problems.extend(self.check_condition(child));
                 }
                 let has_else = tree.child(id, NodeKind::Else).is_some();
-                self.block.ends |= has_else && self.block.ifs_blocks_end;
-                self.lacks_block |= tree.lacks_block(id);
+                // A block that is missing may be one that returns.
+                self.block.ends |= tree.lacks_block(id) || has_else && self.block.ifs_blocks_end;
             }
             // Text that may declare a name may also end the block.
             NodeKind::Unread | NodeKind::Skipped if tree.may_hold_statement(id) => {

@@ -44,3 +44,15 @@ function locals()
     let first = later // FAM0015
     let later = other
 }
+
+// The braces of the declaration below are its own.
+
+function noReturn() -> Int
+{
+    let size = 1
+} // FAM0013
+
+enum Kind // FAM0005
+{
+    small
+}
