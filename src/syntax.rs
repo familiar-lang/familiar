@@ -131,7 +131,7 @@ pub(crate) enum NodeKind {
     Let,
     /// A new value for a name. Its one child is the value, as for a `Let`.
     Reassignment,
-    /// A condition and its `Block`, the same again for each `else if`, then an `Else`. A condition is a value's own node. A part that is missing has no node. Text after the last block, or after an `else` with no `{`, is a `Skipped` child.
+    /// A condition and its `Block`, the same again for each `else if`, then an `Else`. A condition is a value's own node, or a `Skipped` one when its text starts none. A part that is missing has no node. Text after the last block, or after an `else` with no `{`, is a `Skipped` child.
     If,
     /// The braces after a condition and the statements in them.
     Block,

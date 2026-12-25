@@ -233,6 +233,7 @@ fn check_body(function: &Function, functions: &Functions, all_known: bool) -> Ve
     }
     if let Returns::Type(wanted) = signature.returns
         && !body.block.ends
+        && !body.lacks_block
         && let Some(brace) = tree.closing(node, TokenKind::CloseBrace)
     {
         let reason = format!(
@@ -275,10 +276,22 @@ struct Block<'a> {
     declared: Vec<&'a str>,
     /// Whether text of this function that wasn't read, the first lines or a statement above, may declare any name.
     may_declare_any: bool,
-    /// Whether every path to here has ended, or may have, in text that wasn't read.
+    /// Whether every path from its start to here has ended, or may have, in text that wasn't read.
     ends: bool,
     /// Whether every path ends in each block so far of the `if` that is open in it.
     ifs_blocks_end: bool,
+}
+
+impl Block<'_> {
+    fn new(start: usize, may_declare_any: bool) -> Self {
+        Self {
+            start,
+            declared: Vec::new(),
+            may_declare_any,
+            ends: false,
+            ifs_blocks_end: false,
+        }
+    }
 }
 
 /// Judges each node once: a new value's name as the walk enters the node, and anything else as the walk leaves it.
@@ -297,6 +310,8 @@ struct Body<'a> {
     block: Block<'a>,
     /// The open blocks around `block`, the innermost last.
     around: Vec<Block<'a>>,
+    /// Whether an `if` so far lacks a block. That block may be one that returns, and the `}` written for it ends another.
+    lacks_block: bool,
     /// The `Unread` node that the walk is in. Nothing in one is judged, and none holds another.
     unread: Option<NodeId>,
 }
@@ -328,14 +343,9 @@ impl<'a> Body<'a> {
             names,
             problems: Vec::new(),
             kept_uses: BTreeMap::new(),
-            block: Block {
-                start: 0,
-                declared: Vec::new(),
-                may_declare_any: signature.broken,
-                ends: false,
-                ifs_blocks_end: false,
-            },
+            block: Block::new(0, signature.broken),
             around: Vec::new(),
+            lacks_block: false,
             unread: None,
         }
     }
@@ -351,13 +361,8 @@ impl<'a> Body<'a> {
             }
             NodeKind::If => self.block.ifs_blocks_end = true,
             NodeKind::Block | NodeKind::Else => {
-                let block = Block {
-                    start: tree.first_token(id).map_or(0, |brace| brace.byte_offset),
-                    declared: Vec::new(),
-                    may_declare_any: self.block.may_declare_any,
-                    ends: self.block.ends,
-                    ifs_blocks_end: false,
-                };
+                let start = tree.first_token(id).map_or(0, |brace| brace.byte_offset);
+                let block = Block::new(start, self.block.may_declare_any);
                 self.around.push(replace(&mut self.block, block));
             }
             _ => {}
@@ -397,8 +402,8 @@ impl<'a> Body<'a> {
                     self.problems.extend(self.check_condition(child));
                 }
                 let has_else = tree.child(id, NodeKind::Else).is_some();
-                // A block that is missing may be one that returns.
-                self.block.ends |= tree.lacks_block(id) || has_else && self.block.ifs_blocks_end;
+                self.block.ends |= has_else && self.block.ifs_blocks_end;
+                self.lacks_block |= tree.lacks_block(id);
             }
             // Text that may declare a name may also end the block.
             NodeKind::Unread | NodeKind::Skipped if tree.may_hold_statement(id) => {
