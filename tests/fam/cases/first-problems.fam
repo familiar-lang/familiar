@@ -1,0 +1,84 @@
+// Seats in a workshop, with mistakes on purpose.
+// The first `if` has its `{` on a line of its own, and that is no problem while the source has one from parsing.
+
+function seatsLeft(seats: Int, taken: Int) -> Int
+{
+    if taken == seats
+    {
+        return false // FAM0012
+    }
+
+    return seets // FAM0011
+}
+
+function isFull(seats: Int, taken: Int) -> Bool
+{
+    let full = left == 0 // FAM0015
+    let left = seatsLeft(seats, taken)
+    return full
+}
+
+function label(count: Int) -> String
+{
+    if count == 1 {
+        return "one seat"
+    }
+} // FAM0013
+
+function price(seats: Int) -> Int
+{
+    let total = 20
+    if seats > 10 {
+        total = 15 // FAM0016
+    }
+
+    return total
+}
+
+function say_hello() -> String // FAM0009
+{
+    return "Hello!"
+}
+
+function match(count: Int) -> Int // FAM0010
+{
+    return count
+}
+
+function room() -> String
+{
+    return "blue"
+}
+
+function room() -> String // FAM0008
+{
+    return "red"
+}
+
+function visitors(count: Int) -> Int
+access   public // FAM0017
+{
+    return count
+}
+
+// A type that `fam` doesn't know is one problem, and nothing follows from it.
+// No type that it knows fits all three uses of `day`.
+function isFirst(day: Day) -> Bool // FAM0011
+{
+    if day == 1 {
+        return day == "Monday"
+    }
+
+    return day
+}
+
+// The call below is checked against this first line, though the body is broken.
+function discount(seats: Int) -> Int
+{
+    return seats 2 // FAM0005
+}
+
+function lowPrice(seats: Int) -> Int
+{
+    return discount(seats, 10) // FAM0014
+}

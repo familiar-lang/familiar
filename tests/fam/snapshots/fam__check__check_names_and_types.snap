@@ -1,0 +1,49 @@
+---
+source: tests/fam/check.rs
+expression: run.stdout
+---
+FAM0012  wrong type                            first-problems.fam:8
+         This function returns `Int`, and this is `Bool`.
+
+FAM0011  unknown name                          first-problems.fam:11
+         No parameter or local is named `seets` here. `let` declares a local.
+
+FAM0015  used before its let                   first-problems.fam:16
+         `left` is used before its `let`.
+
+see      first-problems.fam:17
+
+FAM0013  missing return                        first-problems.fam:26
+         This function returns `String`, and its body can end here without a `return`.
+
+FAM0016  reassigned                            first-problems.fam:32
+         `total` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there.
+
+see      first-problems.fam:30
+
+FAM0009  name style                            first-problems.fam:38
+         `say_hello` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
+
+FAM0010  reserved word                         first-problems.fam:43
+         `match` is a reserved word, so nothing can have it as its name.
+
+FAM0008  name clash                            first-problems.fam:53
+         Another function is named `room`, and a function called by name can't share it.
+
+see      first-problems.fam:48
+
+FAM0017  header line                           first-problems.fam:59
+         A function has no `access` line. Its header lines are `uses`, `fails`, `requires` and `ensures`.
+
+FAM0011  unknown name                          first-problems.fam:66
+         `fam` reads no type named `Day` yet. It reads `Bool`, `Int` and `String`.
+
+FAM0005  syntax problem                        first-problems.fam:78
+         Expected the end of the line, found a number.
+
+FAM0014  argument count                        first-problems.fam:83
+         `discount` takes 1 argument, and this call passes 2.
+
+see      first-problems.fam:76
+
+12 problems
