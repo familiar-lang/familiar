@@ -127,9 +127,9 @@ pub(crate) enum NodeKind {
     /// A function's braces and the statements in them.
     Body,
     Return,
-    /// Its one child is its value, or an `Unread` node from the `:` on when it has a type.
+    /// Its one child is its value, or an `Unread` node from the `:` on when it has a type. It has none when the body ends where the value goes.
     Let,
-    /// A new value for a name. Its one child is the value.
+    /// A new value for a name. Its one child is the value, as for a `Let`.
     Reassignment,
     /// A name where a value goes.
     Name,
