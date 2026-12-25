@@ -1051,7 +1051,8 @@ fn only_a_whole_word_starts_another_declarations_header_lines() {
         ),
     ] {
         for word in ["audit", "where", "access", "caller", "gives"] {
-            let (_, problems) = outline(&format!("function f(){gap}{word} a\n{{}}\n"));
+            let text = format!("function f(){gap}{word} match a {{ 1 => b }}\n{{}}\n");
+            let (_, problems) = outline(&text);
             assert_eq!(found(&problems), [(Code::HeaderLine, position)], "{word}");
             let reason = format!(
                 "A function has no `{word}` line. Its header lines are `uses`, `fails`, `requires` and `ensures`."
@@ -1081,30 +1082,20 @@ fn only_a_whole_word_starts_another_declarations_header_lines() {
     }
 }
 
-/// Asserts that `header`, under the line `function f()`, is one `Unread` with one problem, at its first word, and that the `{` after it and `gap` is the body's.
+/// Asserts that `header`, under the line `function f()`, is one `Unread` with one problem, at its first word, and that the `{}` after it and `gap` is the body.
 fn assert_header_lines(header: &str, gap: &str) {
-    let text = format!("function f()\n{header}{gap}{{\n    return\n}}");
-    let (nodes, problems) = outline(&text);
-    let expected = [
-        (1, Function, text.as_str()),
-        (2, Parameters, "()"),
-        (2, Unread, header),
-        (2, Body, "{\n    return\n}"),
-        (3, Return, "return"),
-    ];
-    assert_eq!(
-        nodes,
-        expected.map(|(depth, kind, text)| (depth, kind, text.to_owned()))
+    assert_function(
+        &format!("function f()\n{header}{gap}{{}}\n"),
+        &[(2, Parameters, "()"), (2, Unread, header), (2, Body, "{}")],
+        &[(at(2, 1), "`fam` doesn't read header lines yet.")],
     );
-    let positions: Vec<_> = problems.iter().map(Problem::position).collect();
-    assert_eq!(positions, [Some(at(2, 1))], "{text:?}");
 }
 
 #[test]
 fn a_brace_in_a_header_line_doesnt_open_the_body() {
     for header in [
         "requires match a { 1 => b, else => c }",
-        "where match a {\n    1 => b\n    else => c\n}",
+        "requires match a {\n    1 => b\n    else => c\n}",
         "requires match a { 1 => b }\nensures match c { 1 => d }",
         "requires match match a { 1 => 2 } { 2 => b }",
         "requires match a { 1 => { if b { c } } }",
