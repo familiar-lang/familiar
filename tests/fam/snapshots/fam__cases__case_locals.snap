@@ -1,0 +1,349 @@
+---
+source: tests/fam/cases.rs
+expression: golden
+---
+FAM0012  wrong type                            case.fam:21:12
+         This function returns `Int`, and this is `String`.
+
+FAM0015  used before its let                   case.fam:34:17
+         `second` is used before its `let`.
+
+see      case.fam:35:9
+
+FAM0015  used before its let                   case.fam:35:18
+         `second` is used before its `let`.
+
+see      case.fam:35:9
+
+FAM0016  reassigned                            case.fam:41:5
+         `total` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there.
+
+see      case.fam:40:9
+
+FAM0016  reassigned                            case.fam:42:5
+         `count` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there.
+
+see      case.fam:38:20
+
+FAM0011  unknown name                          case.fam:43:5
+         No parameter or local is named `other` here. `let` declares a local.
+
+FAM0015  used before its let                   case.fam:50:17
+         `same` is used before its `let`.
+
+see      case.fam:51:9
+
+FAM0016  reassigned                            case.fam:53:5
+         `same` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there.
+
+see      case.fam:52:9
+
+FAM0012  wrong type                            case.fam:54:12
+         This function returns `Int`, and this is `String`.
+
+FAM0016  reassigned                            case.fam:59:5
+         `count` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there.
+
+see      case.fam:57:36
+
+FAM0016  reassigned                            case.fam:65:5
+         `count` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there.
+
+see      case.fam:64:9
+
+FAM0012  wrong type                            case.fam:66:12
+         This function returns `Int`, and this is `String`.
+
+FAM0015  used before its let                   case.fam:71:5
+         `late` is used before its `let`.
+
+see      case.fam:72:9
+
+FAM0016  reassigned                            case.fam:79:5
+         `count` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there.
+
+see      case.fam:77:32
+
+FAM0016  reassigned                            case.fam:85:5
+         `count` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there.
+
+see      case.fam:83:34
+
+FAM0011  unknown name                          case.fam:85:13
+         No parameter or local is named `missing` here. `let` declares a local.
+
+FAM0016  reassigned                            case.fam:90:5
+         `count` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there.
+
+see      case.fam:88:24
+
+FAM0013  missing return                        case.fam:91:1
+         This function returns `Int`, and its body can end here without a `return`.
+
+FAM0009  name style                            case.fam:95:9
+         `user_id` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
+
+FAM0009  name style                            case.fam:96:9
+         `_count` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
+
+FAM0010  reserved word                         case.fam:97:9
+         `in` is a reserved word, so nothing can have it as its name.
+
+FAM0011  unknown name                          case.fam:105:17
+         No parameter or local is named `missing` here. `let` declares a local.
+
+FAM0005  syntax problem                        case.fam:111:17
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:112:13
+         `fam` doesn't read a `let` with a type yet.
+
+FAM0012  wrong type                            case.fam:119:17
+         `nothing` returns nothing, so this call has no value.
+
+see      case.fam:8:10
+
+FAM0005  syntax problem                        case.fam:125:23
+         Expected `==`, found `=`.
+
+FAM0012  wrong type                            case.fam:131:17
+         `nothing` returns nothing, so this call has no value.
+
+see      case.fam:8:10
+
+FAM0012  wrong type                            case.fam:138:12
+         This function returns nothing, and this `return` has a value. A function's type goes after `->`.
+
+FAM0011  unknown name                          case.fam:145:15
+         No parameter or local is named `missing` here. `let` declares a local.
+
+FAM0014  argument count                        case.fam:146:12
+         `add` takes 2 arguments, and this call passes 1.
+
+see      case.fam:3:10
+
+FAM0011  unknown name                          case.fam:151:5
+         No parameter or local is named `_` here. `let` declares a local.
+
+FAM0005  syntax problem                        case.fam:158:15
+         Expected `=` and a value, found a comment.
+
+FAM0005  syntax problem                        case.fam:159:9
+         Expected the local's name, found a comment.
+
+FAM0005  syntax problem                        case.fam:164:9
+         Expected the local's name, found a comment.
+
+FAM0005  syntax problem                        case.fam:170:15
+         Expected `=` and a value, found a comment.
+
+FAM0005  syntax problem                        case.fam:177:13
+         Expected `=` and a value, found a name.
+
+FAM0005  syntax problem                        case.fam:183:13
+         Expected `=` and a value, found a name.
+
+FAM0012  wrong type                            case.fam:192:12
+         This function returns `String`, and this is `Int`.
+
+FAM0005  syntax problem                        case.fam:198:5
+         Expected a value, found a reserved word.
+
+FAM0005  syntax problem                        case.fam:204:5
+         Expected a value, found a reserved word.
+
+FAM0005  syntax problem                        case.fam:211:1
+         Expected a value, found `}`.
+
+FAM0013  missing return                        case.fam:211:1
+         This function returns `Int`, and its body can end here without a `return`.
+
+FAM0005  syntax problem                        case.fam:216:1
+         Expected a value, found `}`.
+
+FAM0013  missing return                        case.fam:216:1
+         This function returns `Int`, and its body can end here without a `return`.
+
+FAM0005  syntax problem                        case.fam:220:17
+         `fam` doesn't read a comment inside an expression yet.
+
+FAM0014  argument count                        case.fam:221:9
+         `add` takes 2 arguments, and this call passes 1.
+
+see      case.fam:3:10
+
+FAM0016  reassigned                            case.fam:227:5
+         `count` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there.
+
+see      case.fam:225:32
+
+FAM0005  syntax problem                        case.fam:227:13
+         `fam` doesn't read a comment inside an expression yet.
+
+FAM0011  unknown name                          case.fam:228:9
+         No parameter or local is named `missing` here. `let` declares a local.
+
+FAM0005  syntax problem                        case.fam:236:5
+         Expected `,` or `)`, found a reserved word.
+
+FAM0005  syntax problem                        case.fam:241:16
+         `fam` doesn't read this expression yet.
+
+FAM0010  reserved word                         case.fam:247:31
+         `match` is a reserved word, so nothing can have it as its name.
+
+FAM0005  syntax problem                        case.fam:249:22
+         Expected the end of the line, found a reserved word.
+
+FAM0010  reserved word                         case.fam:259:9
+         `match` is a reserved word, so nothing can have it as its name.
+
+FAM0010  reserved word                         case.fam:260:9
+         `true` is a reserved word, so nothing can have it as its name.
+
+FAM0010  reserved word                         case.fam:267:9
+         `match` is a reserved word, so nothing can have it as its name.
+
+FAM0005  syntax problem                        case.fam:267:17
+         `fam` doesn't read this expression yet.
+
+FAM0010  reserved word                         case.fam:276:9
+         `in` is a reserved word, so nothing can have it as its name.
+
+FAM0005  syntax problem                        case.fam:276:11
+         `fam` doesn't read a `let` with a type yet.
+
+FAM0005  syntax problem                        case.fam:284:5
+         `fam` doesn't read this statement yet.
+
+FAM0005  syntax problem                        case.fam:291:5
+         `fam` doesn't read this statement yet.
+
+FAM0015  used before its let                   case.fam:298:17
+         `second` is used before its `let`.
+
+see      case.fam:300:9
+
+FAM0005  syntax problem                        case.fam:299:5
+         `fam` doesn't read this statement yet.
+
+FAM0005  syntax problem                        case.fam:304:3
+         `fam` doesn't read this statement yet.
+
+FAM0005  syntax problem                        case.fam:309:3
+         `fam` doesn't read this statement yet.
+
+FAM0005  syntax problem                        case.fam:317:9
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:323:17
+         `fam` doesn't read this expression yet.
+
+FAM0012  wrong type                            case.fam:327:12
+         This function returns `Int`, and this is `Bool`.
+
+FAM0016  reassigned                            case.fam:332:5
+         `count` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there.
+
+see      case.fam:330:33
+
+FAM0005  syntax problem                        case.fam:333:9
+         Expected a statement, found an unknown character.
+
+FAM0011  unknown name                          case.fam:338:5
+         No parameter or local is named `other` here. `let` declares a local.
+
+FAM0005  syntax problem                        case.fam:339:9
+         Expected a statement, found an unknown character.
+
+FAM0005  syntax problem                        case.fam:345:5
+         Expected a statement, found `(`.
+
+FAM0012  wrong type                            case.fam:346:12
+         This function returns `String`, and this is `Int`.
+
+FAM0005  syntax problem                        case.fam:352:15
+         `fam` doesn't read this expression yet.
+
+FAM0012  wrong type                            case.fam:355:12
+         This function returns `Int`, and this is `String`.
+
+FAM0005  syntax problem                        case.fam:362:13
+         `fam` doesn't read a `let` with a type yet.
+
+FAM0011  unknown name                          case.fam:363:12
+         No parameter or local is named `prt` here. `let` declares a local.
+
+FAM0005  syntax problem                        case.fam:368:15
+         `fam` doesn't read a `let` with a type yet.
+
+FAM0011  unknown name                          case.fam:369:12
+         No parameter or local is named `cuont` here. `let` declares a local.
+
+FAM0009  name style                            case.fam:374:9
+         `Part` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
+
+FAM0005  syntax problem                        case.fam:374:13
+         `fam` doesn't read a `let` with a type yet.
+
+FAM0005  syntax problem                        case.fam:381:5
+         `fam` doesn't read `let _` yet.
+
+FAM0005  syntax problem                        case.fam:387:5
+         `fam` doesn't read `let _` yet.
+
+FAM0005  syntax problem                        case.fam:395:23
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:396:21
+         Expected the end of the line, found a name.
+
+FAM0011  unknown name                          case.fam:397:12
+         No parameter or local is named `totl` here. `let` declares a local.
+
+FAM0005  syntax problem                        case.fam:402:25
+         Expected the end of the line, found `{`.
+
+FAM0005  syntax problem                        case.fam:408:23
+         `fam` doesn't read this expression yet.
+
+FAM0013  missing return                        case.fam:409:1
+         This function returns `Int`, and its body can end here without a `return`.
+
+FAM0005  syntax problem                        case.fam:413:18
+         Expected the end of the line, found `;`.
+
+FAM0005  syntax problem                        case.fam:419:18
+         Expected the end of the line, found `;`.
+
+FAM0005  syntax problem                        case.fam:425:13
+         Expected the end of the line, found `;`.
+
+FAM0005  syntax problem                        case.fam:431:19
+         Expected the end of the line, found a reserved word.
+
+FAM0005  syntax problem                        case.fam:436:16
+         Expected a value, found a reserved word.
+
+FAM0005  syntax problem                        case.fam:441:18
+         Expected the end of the line, found `;`.
+
+FAM0005  syntax problem                        case.fam:446:18
+         Expected the end of the line, found `;`.
+
+FAM0005  syntax problem                        case.fam:451:18
+         Expected the end of the line, found `;`.
+
+FAM0011  unknown name                          case.fam:452:12
+         No parameter or local is named `frist` here. `let` declares a local.
+
+FAM0010  reserved word                         case.fam:457:29
+         `return` is a reserved word, so nothing can have it as its name.
+
+FAM0005  syntax problem                        case.fam:459:23
+         `fam` doesn't read this expression yet.
+
+FAM0011  unknown name                          case.fam:460:12
+         No parameter or local is named `totl` here. `let` declares a local.
+
+102 problems

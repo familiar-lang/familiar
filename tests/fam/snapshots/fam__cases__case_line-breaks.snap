@@ -1,0 +1,10 @@
+---
+source: tests/fam/cases.rs
+expression: golden
+---
+FAM0006  format problem                        case.fam:5:1
+         Run `fam fmt`, which writes every file in the one format.
+
+fmt          let first = count // FAM0006
+
+1 problem

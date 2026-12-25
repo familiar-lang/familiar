@@ -44,6 +44,8 @@ pub(crate) enum Code {
     WrongType = 12,
     MissingReturn = 13,
     ArgumentCount = 14,
+    UsedBeforeLet = 15,
+    Reassigned = 16,
     #[cfg_attr(
         not(test),
         expect(
@@ -72,6 +74,8 @@ impl Code {
             Code::WrongType => "wrong type",
             Code::MissingReturn => "missing return",
             Code::ArgumentCount => "argument count",
+            Code::UsedBeforeLet => "used before its let",
+            Code::Reassigned => "reassigned",
             Code::UnhandledFailure => "unhandled failure",
         }
     }

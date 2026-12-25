@@ -1,12 +1,15 @@
 use crate::problems::Code::{NotADeclaration, Syntax};
 use crate::problems::{Code, Position, Problem};
 use crate::syntax::NodeKind::{
-    self, Body, Bool, Call, Comparison, Declaration, Function, Incomplete, Int, Name, Parameter,
-    Parameters, Return, ReturnType, Skipped, Unread,
+    self, Body, Bool, Call, Comparison, Declaration, Function, Incomplete, Int, Let, Name,
+    Parameter, Parameters, Reassignment, Return, ReturnType, Skipped, Unread,
 };
 use crate::syntax::tests::{PATH, RESERVED};
 use crate::syntax::{Parse, parse};
 use crate::tests::files::FORMATTED;
+
+/// The reason for a statement that isn't read.
+const NOT_READ: &str = "`fam` doesn't read this statement yet.";
 
 /// The root's children, each as its kind and its text, and the problems.
 /// It also checks the tree's ranges, and that the tree prints back `text`.
@@ -323,10 +326,7 @@ fn assert_one_unread(statement: &str) {
             (3, Return, "return \"ok\""),
             (4, NodeKind::String, "\"ok\""),
         ],
-        &[(
-            at(3, 5),
-            "`fam` doesn't read statements other than `return` yet.",
-        )],
+        &[(at(3, 5), NOT_READ)],
     );
 }
 
@@ -509,7 +509,6 @@ fn a_word_that_starts_no_statement_is_a_problem() {
         );
     }
     for word in [
-        "let",
         "var",
         "fail",
         "if",
@@ -1149,12 +1148,22 @@ fn a_use_of_a_reserved_word_given_as_a_name_is_no_second_problem() {
         problems.iter().map(Problem::reason).collect()
     }
     for word in RESERVED {
-        for (type_after, problem) in [
-            (": Int", (Code::ReservedWord, at(1, 12))),
-            ("", (Syntax, at(1, 12 + word.len()))),
+        let body = format!("-> Int\n{{\n    return {word}\n}}\n");
+        let local = format!("-> Int\n{{\n    let {word} = 1\n    return {word}\n}}\n");
+        for (first, problem) in [
+            (
+                format!("function f({word}: Int) {body}"),
+                (Code::ReservedWord, at(1, 12)),
+            ),
+            (
+                format!("function f({word}) {body}"),
+                (Syntax, at(1, 12 + word.len())),
+            ),
+            (
+                format!("function f() {local}"),
+                (Code::ReservedWord, at(3, 9)),
+            ),
         ] {
-            let body = format!("-> Int\n{{\n    return {word}\n}}\n");
-            let first = format!("function f({word}{type_after}) {body}");
             let (first_nodes, first_problems) = outline(&first);
             assert_eq!(found(&first_problems), [problem], "{first}");
             let last = first_nodes.last();
@@ -1175,6 +1184,27 @@ fn a_use_of_a_reserved_word_given_as_a_name_is_no_second_problem() {
 }
 
 #[test]
+fn a_reserved_word_is_no_locals_name_when_its_let_breaks_off() {
+    let value = "match a {\n        b => c\n    }";
+    let last = format!("return {value}");
+    assert_body(
+        &format!("{{\n    let match\n    {last}\n}}"),
+        &[
+            (3, Skipped, "let match"),
+            (3, Return, &last),
+            (4, Unread, value),
+        ],
+        &[
+            (
+                at(3, 14),
+                "Expected `=` and a value, found the end of the line.",
+            ),
+            (at(4, 12), "`fam` doesn't read this expression yet."),
+        ],
+    );
+}
+
+#[test]
 fn a_reserved_word_given_as_a_functions_name_is_what_it_was_in_its_body() {
     for word in RESERVED {
         let body = |name| {
@@ -1191,27 +1221,23 @@ fn a_reserved_word_given_as_a_functions_name_is_what_it_was_in_its_body() {
 }
 
 #[test]
-fn a_statement_that_isnt_a_return_is_unread() {
-    for statement in ["let x = 1", "print(\"a\")", "returns \"a\""] {
+fn other_statements_are_unread() {
+    for statement in ["var x = 1", "print(\"a\")", "returns \"a\""] {
         assert_body(
             &format!("{{\n    {statement}\n    return\n}}"),
             &[(3, Unread, statement), (3, Return, "return")],
-            &[(
-                at(3, 5),
-                "`fam` doesn't read statements other than `return` yet.",
-            )],
+            &[(at(3, 5), NOT_READ)],
         );
     }
 }
 
 #[test]
 fn unread_text_ends_where_a_statement_does() {
-    let reason = "`fam` doesn't read statements other than `return` yet.";
     for end in ["}", " }", "\n}", " // note\n}"] {
         assert_body(
-            &format!("{{ let x = 1{end}"),
-            &[(3, Unread, "let x = 1")],
-            &[(at(2, 3), reason)],
+            &format!("{{ var x = 1{end}"),
+            &[(3, Unread, "var x = 1")],
+            &[(at(2, 3), NOT_READ)],
         );
     }
     assert_body(
@@ -1232,10 +1258,7 @@ fn an_unread_statement_takes_its_whole_block() {
             (3, Return, "return \"b\""),
             (4, NodeKind::String, "\"b\""),
         ],
-        &[(
-            at(3, 5),
-            "`fam` doesn't read statements other than `return` yet.",
-        )],
+        &[(at(3, 5), NOT_READ)],
     );
 }
 
@@ -1251,10 +1274,7 @@ fn braces_in_strings_and_comments_dont_count() {
         assert_body(
             &format!("{{\n    {unread}{after}\n    return\n}}"),
             &[(3, Unread, unread), (3, Return, "return")],
-            &[(
-                at(3, 5),
-                "`fam` doesn't read statements other than `return` yet.",
-            )],
+            &[(at(3, 5), NOT_READ)],
         );
     }
 }
@@ -1262,9 +1282,9 @@ fn braces_in_strings_and_comments_dont_count() {
 #[test]
 fn a_line_break_inside_brackets_doesnt_end_an_unread_statement() {
     for statement in [
-        "let x = g(\n        a,\n        [\n            b // why\n        ]\n    )",
-        "let x = g('a'\n    )",
-        "let x = g('a\n    )",
+        "var x = g(\n        a,\n        [\n            b // why\n        ]\n    )",
+        "var x = g('a'\n    )",
+        "var x = g('a\n    )",
     ] {
         assert_one_unread(statement);
     }
@@ -1276,9 +1296,9 @@ fn an_unread_statement_goes_on_after_a_comma_or_an_operator() {
         ",", "+", "-", "*", "/", "%", "=", "<", ">", "&", "|", "!", "?", ":", "==", "!=", "<=",
         ">=", "===", "=>", "&&",
     ] {
-        assert_one_unread(&format!("let x = a {text}\n        b"));
+        assert_one_unread(&format!("var x = a {text}\n        b"));
         assert_one_unread(&format!(
-            "let x = a {text} // why\n\n        // more\n        b"
+            "var x = a {text} // why\n\n        // more\n        b"
         ));
     }
 }
@@ -1293,7 +1313,6 @@ fn text_that_isnt_read_goes_on_over_a_line_that_starts_with_an_else() {
     ] {
         assert_one_unread(statement);
     }
-    let unread = "`fam` doesn't read statements other than `return` yet.";
     for (lines, statements, problems) in [
         (
             "return -a\n    else {}",
@@ -1329,14 +1348,14 @@ fn text_that_isnt_read_goes_on_over_a_line_that_starts_with_an_else() {
                 (3, Skipped, "/* c */\n    else {}"),
             ],
             &[
-                (at(3, 5), unread),
+                (at(3, 5), NOT_READ),
                 (at(4, 5), "Expected a statement, found a block comment."),
             ],
         ),
         (
             "elif a {}\n    elsewhere()",
             &[(3, Unread, "elif a {}"), (3, Unread, "elsewhere()")],
-            &[(at(3, 5), unread), (at(4, 5), unread)],
+            &[(at(3, 5), NOT_READ), (at(4, 5), NOT_READ)],
         ),
     ] {
         assert_body(&format!("{{\n    {lines}\n}}"), statements, problems);
@@ -1346,7 +1365,7 @@ fn text_that_isnt_read_goes_on_over_a_line_that_starts_with_an_else() {
             &format!("{{\n    elif a {{}}\n    {word}\n}}"),
             &[(3, Unread, "elif a {}"), (3, Skipped, word)],
             &[
-                (at(3, 5), unread),
+                (at(3, 5), NOT_READ),
                 (at(4, 5), "Expected a statement, found a reserved word."),
             ],
         );
@@ -1448,27 +1467,32 @@ fn a_dot_below_an_unclosed_string_is_a_problem_of_its_own() {
 
 #[test]
 fn text_that_isnt_read_goes_on_over_a_line_that_starts_with_an_operator() {
-    for lines in ["+ b\n        + c", ".b", "=== b", "? 1\n        : 2"] {
-        assert_one_unread(&format!("let x = a\n        {lines}"));
-        let skipped = format!("; x\n        {lines}");
-        assert_body(
-            &format!("{{\n    {skipped}\n    return\n}}"),
-            &[(3, Skipped, &skipped), (3, Return, "return")],
-            &[(at(3, 5), "Expected a statement, found `;`.")],
-        );
+    let no_name = "Expected the local's name, found the end of the line.";
+    let no_equals = "Expected `=` and a value, found the end of the line.";
+    for lines in ["+ b\n        + c", ".b", "= b", "=== b", "? 1\n        : 2"] {
+        assert_one_unread(&format!("var x = a\n        {lines}"));
+        for (above, column, reason) in [
+            ("; x", 5, "Expected a statement, found `;`."),
+            ("let", 8, no_name),
+            ("let a", 10, no_equals),
+        ] {
+            let skipped = format!("{above}\n        {lines}");
+            assert_body(
+                &format!("{{\n    {skipped}\n    return\n}}"),
+                &[(3, Skipped, &skipped), (3, Return, "return")],
+                &[(at(3, column), reason)],
+            );
+        }
     }
     assert_body(
-        "{\n    let x = a\n        , b\n    return\n}",
+        "{\n    var x = a\n        , b\n    return\n}",
         &[
-            (3, Unread, "let x = a"),
+            (3, Unread, "var x = a"),
             (3, Skipped, ", b"),
             (3, Return, "return"),
         ],
         &[
-            (
-                at(3, 5),
-                "`fam` doesn't read statements other than `return` yet.",
-            ),
+            (at(3, 5), NOT_READ),
             (at(4, 9), "Expected a statement, found `,`."),
         ],
     );
@@ -1477,12 +1501,12 @@ fn text_that_isnt_read_goes_on_over_a_line_that_starts_with_an_operator() {
 #[test]
 fn other_ends_of_a_line_end_the_statement() {
     for statement in [
-        "let x = a;",
-        "let x = a.",
-        "let x = a ->",
-        "let x = a /* c */",
-        "let x = a + /* c */",
-        "let x = \"a +",
+        "var x = a;",
+        "var x = a.",
+        "var x = a ->",
+        "var x = a /* c */",
+        "var x = a + /* c */",
+        "var x = \"a +",
     ] {
         assert_one_unread(statement);
     }
@@ -1511,16 +1535,13 @@ fn an_open_bracket_doesnt_hide_the_end_of_the_body() {
             (2, Parameters, "()"),
             (2, Body, "{}"),
         ],
-        &[(
-            at(3, 5),
-            "`fam` doesn't read statements other than `return` yet.",
-        )],
+        &[(at(3, 5), NOT_READ)],
     );
 }
 
 #[test]
 fn an_unclosed_string_in_brackets_ends_its_statement() {
-    for statement in ["let x = g(\"a", "let x = [\"a", "let x = g([\"a"] {
+    for statement in ["var x = g(\"a", "var x = [\"a", "var x = g([\"a"] {
         assert_one_unread(statement);
     }
 }
@@ -1948,42 +1969,131 @@ fn a_second_comparison_is_unread_with_the_first_in_it() {
 }
 
 #[test]
-fn any_closing_bracket_closes_the_last_open_one() {
-    let reason = "`fam` doesn't read statements other than `return` yet.";
+fn a_value_may_start_below_its_equals() {
+    let comment = "`fam` doesn't read a comment inside an expression yet.";
+    let unread = "`fam` doesn't read this expression yet.";
+    let word = "Expected a value, found a reserved word.";
+    for (kind, start) in [(Let, "let a ="), (Reassignment, "a =")] {
+        let after = at(3, 6 + start.len());
+        for (gap, value_kind, value, problem) in [
+            ("\n        ", Int, "1", None),
+            ("\n\n    \n        ", Int, "1", None),
+            ("\n    ", Skipped, "return a", Some((at(4, 5), word))),
+            ("\n    ", Skipped, "let b = 2", Some((at(4, 5), word))),
+            (" // why\n        ", Int, "1", Some((after, comment))),
+            (" // why\n        ", Unread, "-1", Some((at(4, 9), unread))),
+        ] {
+            let statement = format!("{start}{gap}{value}");
+            assert_body(
+                &format!("{{\n    {statement}\n    return\n}}"),
+                &[
+                    (3, kind, &statement),
+                    (4, value_kind, value),
+                    (3, Return, "return"),
+                ],
+                problem.as_slice(),
+            );
+        }
+        for gap in ["", " // why"] {
+            assert_body(
+                &format!("{{\n    {start}{gap}\n}}"),
+                &[(3, kind, start)],
+                &[(at(4, 1), "Expected a value, found `}`.")],
+            );
+        }
+    }
+}
+
+#[test]
+fn a_let_that_breaks_off_before_its_value_is_skipped_whole() {
+    for (statement, column, reason) in [
+        (
+            "let",
+            8,
+            "Expected the local's name, found the end of the line.",
+        ),
+        ("let 1 = 2", 9, "Expected the local's name, found a number."),
+        (
+            "let a",
+            10,
+            "Expected `=` and a value, found the end of the line.",
+        ),
+        (
+            "let mut a = 0",
+            13,
+            "Expected `=` and a value, found a name.",
+        ),
+    ] {
+        assert_body(
+            &format!("{{\n    {statement}\n    return\n}}"),
+            &[(3, Skipped, statement), (3, Return, "return")],
+            &[(at(3, column), reason)],
+        );
+    }
+}
+
+#[test]
+fn a_let_that_isnt_read_goes_on_over_lines() {
+    let dropped = "let _ = a\n        .b()";
     assert_body(
-        "{\n    let x = g(a]\n    b)\n    return \"ok\"\n}",
+        &format!("{{\n    {dropped}\n    return\n}}"),
+        &[(3, Unread, dropped), (3, Return, "return")],
+        &[(at(3, 5), "`fam` doesn't read `let _` yet.")],
+    );
+    for typed in [": Int =\n        1", ": Int\n        = 1"] {
+        let statement = format!("let a{typed}");
+        assert_body(
+            &format!("{{\n    {statement}\n    return\n}}"),
+            &[
+                (3, Let, &statement),
+                (4, Unread, typed),
+                (3, Return, "return"),
+            ],
+            &[(at(3, 10), "`fam` doesn't read a `let` with a type yet.")],
+        );
+    }
+}
+
+#[test]
+fn only_an_equals_right_after_a_name_gives_a_new_value() {
+    for statement in ["a\n        = 1", "a += 1", "a == 1", "match = 1"] {
+        assert_one_unread(statement);
+    }
+}
+
+#[test]
+fn any_closing_bracket_closes_the_last_open_one() {
+    assert_body(
+        "{\n    var x = g(a]\n    b)\n    return \"ok\"\n}",
         &[
-            (3, Unread, "let x = g(a]"),
+            (3, Unread, "var x = g(a]"),
             (3, Unread, "b)"),
             (3, Return, "return \"ok\""),
             (4, NodeKind::String, "\"ok\""),
         ],
-        &[(at(3, 5), reason), (at(4, 5), reason)],
+        &[(at(3, 5), NOT_READ), (at(4, 5), NOT_READ)],
     );
 }
 
 #[test]
 fn parsing_goes_on_after_an_unread_form() {
     assert_function(
-        "function f(a: Int) -> List[Int]\nuses A\n{\n    let x = 1\n    return \"a\"\n}\n",
+        "function f(a: Int) -> List[Int]\nuses A\n{\n    var x = 1\n    return \"a\"\n}\n",
         &[
             (2, Parameters, "(a: Int)"),
             (3, Parameter, "a: Int"),
             (2, ReturnType, "-> List[Int]"),
             (3, Unread, "[Int]"),
             (2, Unread, "uses A"),
-            (2, Body, "{\n    let x = 1\n    return \"a\"\n}"),
-            (3, Unread, "let x = 1"),
+            (2, Body, "{\n    var x = 1\n    return \"a\"\n}"),
+            (3, Unread, "var x = 1"),
             (3, Return, "return \"a\""),
             (4, NodeKind::String, "\"a\""),
         ],
         &[
             (at(1, 27), "`fam` doesn't read this return type yet."),
             (at(2, 1), "`fam` doesn't read header lines yet."),
-            (
-                at(4, 5),
-                "`fam` doesn't read statements other than `return` yet.",
-            ),
+            (at(4, 5), NOT_READ),
         ],
     );
 }
@@ -2291,10 +2401,18 @@ fn an_unread_statement_doesnt_hide_a_missing_closing_brace() {
                 at(2, 1),
                 "Expected `}` to close the body, found the end of the file.",
             ),
+            (at(3, 5), NOT_READ),
+        ],
+    );
+    assert_body(
+        "{\n    return\n    let _ = \"a }",
+        &[(3, Return, "return"), (3, Unread, "let _ = \"a }")],
+        &[
             (
-                at(3, 5),
-                "`fam` doesn't read statements other than `return` yet.",
+                at(2, 1),
+                "Expected `}` to close the body, found the end of the file.",
             ),
+            (at(4, 5), "`fam` doesn't read `let _` yet."),
         ],
     );
     assert_body(
@@ -2325,6 +2443,36 @@ fn an_unclosed_string_may_hold_the_closing_brace() {
         &[(3, Return, "return -\"a }"), (4, Unread, "-\"a }")],
         &[(at(2, 10), "`fam` doesn't read this expression yet.")],
     );
+    assert_body(
+        "{\n    var x = 1\n    return \"a }",
+        &[
+            (3, Unread, "var x = 1"),
+            (3, Return, "return \"a }"),
+            (4, Incomplete, "\"a }"),
+        ],
+        &[
+            (at(3, 5), NOT_READ),
+            (
+                at(4, 12),
+                "Expected the string's closing quote, found the end of the line.",
+            ),
+        ],
+    );
+}
+
+#[test]
+fn an_unclosed_string_in_a_value_may_hold_the_closing_brace() {
+    for (kind, start) in [(Let, "let a ="), (Reassignment, "a =")] {
+        let statement = format!("{start} \"x }}");
+        assert_body(
+            &format!("{{ {statement}"),
+            &[(3, kind, &statement), (4, Incomplete, "\"x }")],
+            &[(
+                at(2, 4 + start.len()),
+                "Expected the string's closing quote, found the end of the line.",
+            )],
+        );
+    }
 }
 
 #[test]
@@ -2781,14 +2929,16 @@ fn a_closing_brace_in_the_first_lines_is_skipped_like_any_token() {
 #[test]
 fn a_skip_doesnt_hide_a_missing_closing_brace() {
     let missing = "Expected `}` to close the body, found the end of the file.";
-    assert_body(
-        "{\n    ; x",
-        &[(3, Skipped, "; x")],
-        &[
-            (at(2, 1), missing),
-            (at(3, 5), "Expected a statement, found `;`."),
-        ],
-    );
+    for skipped in ["; x", "; \"x"] {
+        assert_body(
+            &format!("{{\n    {skipped}"),
+            &[(3, Skipped, skipped)],
+            &[
+                (at(2, 1), missing),
+                (at(3, 5), "Expected a statement, found `;`."),
+            ],
+        );
+    }
     assert_body(
         "{\n    return \"a\n    ; x",
         &[
@@ -2946,13 +3096,10 @@ fn a_declaration_line_inside_a_body_starts_a_new_declaration() {
         "Expected `}` to close the body, found a declaration line.",
     );
     let broken = (at(3, 5), "Expected a statement, found `;`.");
-    let unread = (
-        at(3, 5),
-        "`fam` doesn't read statements other than `return` yet.",
-    );
+    let unread = (at(3, 5), NOT_READ);
     for (statement, node, problems) in [
         ("return", Return, &[unclosed][..]),
-        ("let x = 1", Unread, &[unclosed, unread]),
+        ("var x = 1", Unread, &[unclosed, unread]),
         ("; x", Skipped, &[unclosed, broken]),
         ("if ok {\n        while ok {", Unread, &[unclosed, unread]),
         ("; {\n        return \"a\"", Skipped, &[unclosed, broken]),
@@ -2980,21 +3127,18 @@ fn a_declaration_line_inside_a_body_starts_a_new_declaration() {
 #[test]
 fn a_declaration_line_inside_an_open_bracket_starts_a_new_declaration() {
     assert_cut_off(
-        "function f()\n{\n    let x = g(a,\n",
+        "function f()\n{\n    var x = g(a,\n",
         &[
             (2, Parameters, "()"),
-            (2, Body, "{\n    let x = g(a,"),
-            (3, Unread, "let x = g(a,"),
+            (2, Body, "{\n    var x = g(a,"),
+            (3, Unread, "var x = g(a,"),
         ],
         &[
             (
                 at(2, 1),
                 "Expected `}` to close the body, found a declaration line.",
             ),
-            (
-                at(3, 5),
-                "`fam` doesn't read statements other than `return` yet.",
-            ),
+            (at(3, 5), NOT_READ),
         ],
         None,
     );
@@ -3032,10 +3176,7 @@ fn a_keyword_alone_inside_a_function_doesnt_start_a_declaration() {
         ],
         &[
             (at(4, 1), "`fam` doesn't read header lines yet."),
-            (
-                at(7, 5),
-                "`fam` doesn't read statements other than `return` yet.",
-            ),
+            (at(7, 5), NOT_READ),
         ],
     );
 }
@@ -3053,7 +3194,7 @@ fn declaration_words_inside_a_line_dont_start_a_declaration() {
                 (3, Unread, nested),
             ][..],
             at(1, 16),
-            "`fam` doesn't read statements other than `return` yet.",
+            NOT_READ,
         ),
         (
             "function f() {\n  return x function g() {}\n}\n",

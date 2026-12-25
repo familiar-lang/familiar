@@ -17,4 +17,9 @@ FAM0011  unknown name                          case.fam:31:12
 FAM0012  wrong type                            case.fam:37:12
          This function returns nothing, and this `return` has a value. A function's type goes after `->`.
 
-5 problems
+FAM0015  used before its let                   case.fam:44:17
+         `later` is used before its `let`.
+
+see      case.fam:45:9
+
+6 problems

@@ -215,6 +215,7 @@ fn an_unknown_name_is_a_problem_only_when_every_declaration_is_known() {
             "function f(a: Order)\n{}\n",
             "function f() -> Int\n{\n    return y\n}\n",
             "function f() -> Int\n{\n    return g()\n}\n",
+            "function f()\n{\n    y = 1\n}\n",
         ] {
             assert_eq!(
                 codes(&[("a.fam", function), ("b.fam", beside)], all_read),
@@ -296,15 +297,23 @@ fn a_call_that_isnt_checked_gives_no_type() {
 
 /// A name that the code wrote goes in `names`, so the reason holds only its number.
 #[test]
-fn the_reason_of_a_call_holds_no_name_that_the_code_wrote() {
+fn a_reason_holds_no_name_that_the_code_wrote() {
     const G: &str = "function g(a: Int) -> Int\n{\n    return a\n}\n";
-    for call in ["f()", "g()", "g(\"a\")", "h()", "Int(1)"] {
-        let text = format!("function caller() -> Int\n{{\n    return {call}\n}}\n");
+    for body in [
+        "return f()",
+        "return g()",
+        "return g(\"a\")",
+        "return h()",
+        "return Int(1)",
+        "let b = a\n    let a = 1\n    return b",
+        "let a = 1\n    a = 2\n    return a",
+    ] {
+        let text = format!("function caller() -> Int\n{{\n    {body}\n}}\n");
         let problems = checked(&[("x.fam", &text), ("y.fam", F), ("z.fam", G)], true);
         let reasons: Vec<_> = problems.iter().map(Problem::reason).collect();
         assert!(
             matches!(reasons[..], [reason] if reason.contains("`{0}`")),
-            "{call}: {reasons:?}"
+            "{body}: {reasons:?}"
         );
     }
 }
@@ -357,7 +366,7 @@ fn a_function_cut_off_before_its_closing_parenthesis_is_broken() {
 #[test]
 fn a_function_gives_the_same_problems_whatever_is_checked_before_it() {
     let functions = [
-        ("function a() -> Int\n{\n    let x = 1\n}\n", None),
+        ("function a() -> Int\n{\n    var x = 1\n}\n", None),
         ("function b() -> Int\n{}\n", Some((Code::MissingReturn, 2))),
         (
             "function c() -> Int\n{\n    return \"a\"\n}\n",
@@ -367,6 +376,11 @@ fn a_function_gives_the_same_problems_whatever_is_checked_before_it() {
         (
             "function e() -> Int\n{\n    return y\n}\n",
             Some((Code::UnknownName, 3)),
+        ),
+        ("function f()\n{\n    let y = 1\n}\n", None),
+        (
+            "function g()\n{\n    y = 1\n    let y = 2\n}\n",
+            Some((Code::UsedBeforeLet, 3)),
         ),
     ];
     for (first, of_first) in functions {

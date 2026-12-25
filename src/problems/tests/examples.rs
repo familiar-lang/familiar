@@ -57,6 +57,8 @@ fn example(code: Code) -> Option<Build> {
         Code::WrongType => Some(|| Some(edited("-> String", "-> Int"))),
         Code::MissingReturn => Some(|| Some(edited("{\n    return \"Hello, world!\"\n}", "{}"))),
         Code::ArgumentCount => Some(|| Some(returning("hello(1)"))),
+        Code::UsedBeforeLet => Some(|| Some(starting("let text = name", "let name = 1"))),
+        Code::Reassigned => Some(|| Some(starting("let name = 1", "name = 2"))),
         Code::UnhandledFailure => None,
     }
 }
@@ -65,6 +67,14 @@ fn example(code: Code) -> Option<Build> {
 fn edited(from: &str, to: &str) -> TempDir {
     let text = FORMATTED.replace(from, to);
     project(&[("hello.fam", text.as_bytes())])
+}
+
+/// A project of `FORMATTED` alone, with two statements above its `return`.
+fn starting(first: &str, second: &str) -> TempDir {
+    edited(
+        "    return",
+        &format!("    {first}\n    {second}\n    return"),
+    )
 }
 
 /// A project of `FORMATTED`, with a second function that returns `call`.
@@ -99,6 +109,8 @@ fn corrected(code: Code) -> Option<Build> {
             ]))
         }),
         Code::ArgumentCount => Some(|| Some(returning("hello()"))),
+        Code::UsedBeforeLet => Some(|| Some(starting("let name = 1", "let text = name"))),
+        Code::Reassigned => Some(|| Some(starting("let name = 1", "let other = 2"))),
         Code::UnhandledFailure => None,
     }
 }

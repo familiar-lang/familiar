@@ -113,7 +113,7 @@ FAM0011  unknown name                          case.fam:88:12
          `max` is built in, and `fam` doesn't read it yet.
 
 FAM0005  syntax problem                        case.fam:93:5
-         `fam` doesn't read statements other than `return` yet.
+         `fam` doesn't read this statement yet.
 
 FAM0011  unknown name                          case.fam:94:12
          No function is named `sub`.

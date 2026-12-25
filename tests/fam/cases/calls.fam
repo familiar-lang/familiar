@@ -88,9 +88,9 @@ function typesAndBuiltIn(count: Int) -> Int
     return max(count, 1) // FAM0011
 }
 
-function belowALet() -> Int
+function belowAVar() -> Int
 {
-    let sub = 1 // FAM0005
+    var sub = 1 // FAM0005
     return sub(1) // FAM0011
 }
 

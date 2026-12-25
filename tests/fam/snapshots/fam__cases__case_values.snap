@@ -69,7 +69,7 @@ FAM0011  unknown name                          case.fam:100:12
          No parameter or local is named `missing` here. `let` declares a local.
 
 FAM0005  syntax problem                        case.fam:101:5
-         `fam` doesn't read statements other than `return` yet.
+         `fam` doesn't read this statement yet.
 
 FAM0005  syntax problem                        case.fam:106:18
          Expected the end of the line, found a block comment.
@@ -111,7 +111,7 @@ FAM0005  syntax problem                        case.fam:159:9
          Expected a statement, found a number.
 
 FAM0005  syntax problem                        case.fam:164:5
-         `fam` doesn't read statements other than `return` yet.
+         `fam` doesn't read this statement yet.
 
 FAM0005  syntax problem                        case.fam:165:9
          Expected a statement, found a number.
@@ -150,16 +150,16 @@ FAM0005  syntax problem                        case.fam:227:16
          Expected the end of the line, found a name.
 
 FAM0005  syntax problem                        case.fam:233:5
-         `fam` doesn't read statements other than `return` yet.
+         `fam` doesn't read this statement yet.
 
 FAM0012  wrong type                            case.fam:236:12
          This function returns `Int`, and this is `Bool`.
 
 FAM0005  syntax problem                        case.fam:241:5
-         `fam` doesn't read statements other than `return` yet.
+         `fam` doesn't read this statement yet.
 
 FAM0005  syntax problem                        case.fam:247:5
-         `fam` doesn't read statements other than `return` yet.
+         `fam` doesn't read this statement yet.
 
 FAM0012  wrong type                            case.fam:248:12
          This function returns `String`, and this is `Int`.

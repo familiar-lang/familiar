@@ -146,6 +146,16 @@ fn a_comparison_is_written_on_one_line() {
 }
 
 #[test]
+fn a_let_and_a_new_value_are_written_on_one_line() {
+    for (statement, expected) in [("let a =\n\n1", "let a = 1"), ("a =\n2", "a = 2")] {
+        assert_formats(
+            &format!("function f()\n{{\n{statement}\n}}\n"),
+            &format!("function f()\n{{\n    {expected}\n}}\n"),
+        );
+    }
+}
+
+#[test]
 fn a_source_with_a_problem_from_parsing_has_no_format() {
     for (text, code) in [
         ("say hello\r\n", Code::NotADeclaration),
@@ -339,6 +349,8 @@ fn every_kind_of_node_is_in_a_source_or_only_in_broken_text() {
             | NodeKind::ReturnType
             | NodeKind::Body
             | NodeKind::Return
+            | NodeKind::Let
+            | NodeKind::Reassignment
             | NodeKind::Name
             | NodeKind::Int
             | NodeKind::Bool
@@ -356,7 +368,6 @@ fn every_kind_of_token_is_in_a_source_or_only_in_broken_text() {
     for kind in TokenKind::iter() {
         let only_broken = match kind {
             TokenKind::UnclosedString
-            | TokenKind::Equals
             | TokenKind::FatArrow
             | TokenKind::Semicolon
             | TokenKind::SingleQuoted
@@ -377,6 +388,7 @@ fn every_kind_of_token_is_in_a_source_or_only_in_broken_text() {
             | TokenKind::Arrow
             | TokenKind::Colon
             | TokenKind::Comma
+            | TokenKind::Equals
             | TokenKind::Comparison
             | TokenKind::ByteOrderMark => false,
         };
