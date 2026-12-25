@@ -70,7 +70,7 @@ CI's `mutants` job makes one small change at a time to the code a PR's diff touc
 ## Checks
 
 - `bash scripts/gate.sh` runs format, the check that both lock files agree on the crates `fam` is built from, lint on the code for both systems, tests and the text checks, and fails when no test ran.
-- CI runs the gate on both platforms, plus the dependency audit, the coverage floor, the check for snapshots no test reads, the mutants of a PR's diff, a short run of each fuzz target and the hostile-repository suite in its jail. CodeQL checks the Rust code and the workflows too. It is set up in the repository's settings on GitHub, and `scripts/ship.sh` waits for it and refuses a PR without it.
+- CI runs the gate on both platforms, plus the dependency audit, the coverage floor, the check for snapshots no test reads, the mutants of a PR's diff, a short run of each fuzz target and the hostile-repository suite in its jail. CodeQL checks the Rust code and the workflows too. It is set up in the repository's settings on GitHub, and `scripts/ship.sh` refuses a PR without it.
 - Tools beyond the Rust toolchain, such as cargo-fuzz, are pinned in the CI workflow. A local run installs the same version with `cargo install --locked --version`. Long runs, such as fuzz campaigns, run on demand.
 - A PR that adds a check shows it failing once: the PR gives the bad change and the failing output. The bad change is a real past mistake when there is one.
 - A new check fixes what it finds in the same PR. When that is too much for one PR, the fixes land first in their own PRs, then the check.

@@ -125,6 +125,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # scripts/ship.sh names each part. The two change together.
         shard: [0, 1, 2, 3]
     runs-on: ubuntu-24.04
     steps:
