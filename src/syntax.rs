@@ -366,17 +366,6 @@ impl Tree {
         join(self.tokens.iter().skip(range.start).take(range.len()))
     }
 
-    #[cfg_attr(
-        not(any(test, fuzzing)),
-        expect(
-            dead_code,
-            reason = "no command calls it yet, and the tests and the fuzz target do"
-        )
-    )]
-    pub(crate) fn text(&self) -> String {
-        join(self.tokens.iter())
-    }
-
     #[expect(
         clippy::expect_used,
         reason = "a `NodeId` is made only by the tree that holds its node"
@@ -397,9 +386,20 @@ impl Tree {
             .expect("a `NodeId` is made only by the tree that holds its node")
     }
 
+    /// Asserts that the tree is sound: `check_ranges` holds, and the tree prints back `text`, the whole text it was parsed from.
+    #[cfg(any(test, fuzzing))]
+    pub(crate) fn check(&self, text: &str) {
+        self.check_ranges();
+        assert_eq!(
+            self.text_of(self.root()),
+            text,
+            "the tree prints back the text"
+        );
+    }
+
     /// Asserts that the root covers every token, that each node's children lie inside it, in order, without overlap, and that every node is reached exactly once from the root.
     #[cfg(any(test, fuzzing))]
-    pub(crate) fn check_ranges(&self) {
+    fn check_ranges(&self) {
         let root = self.root();
         assert_eq!(
             self.node(root).tokens,
