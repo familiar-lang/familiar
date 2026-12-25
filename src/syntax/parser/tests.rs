@@ -2405,14 +2405,14 @@ fn an_unread_statement_doesnt_hide_a_missing_closing_brace() {
         ],
     );
     assert_body(
-        "{ let _ = \"a }",
-        &[(3, Unread, "let _ = \"a }")],
+        "{\n    return\n    let _ = \"a }",
+        &[(3, Return, "return"), (3, Unread, "let _ = \"a }")],
         &[
             (
                 at(2, 1),
                 "Expected `}` to close the body, found the end of the file.",
             ),
-            (at(2, 3), "`fam` doesn't read `let _` yet."),
+            (at(4, 5), "`fam` doesn't read `let _` yet."),
         ],
     );
     assert_body(
@@ -2442,6 +2442,21 @@ fn an_unclosed_string_may_hold_the_closing_brace() {
         "{ return -\"a }",
         &[(3, Return, "return -\"a }"), (4, Unread, "-\"a }")],
         &[(at(2, 10), "`fam` doesn't read this expression yet.")],
+    );
+    assert_body(
+        "{\n    var x = 1\n    return \"a }",
+        &[
+            (3, Unread, "var x = 1"),
+            (3, Return, "return \"a }"),
+            (4, Incomplete, "\"a }"),
+        ],
+        &[
+            (at(3, 5), NOT_READ),
+            (
+                at(4, 12),
+                "Expected the string's closing quote, found the end of the line.",
+            ),
+        ],
     );
 }
 

@@ -297,15 +297,23 @@ fn a_call_that_isnt_checked_gives_no_type() {
 
 /// A name that the code wrote goes in `names`, so the reason holds only its number.
 #[test]
-fn the_reason_of_a_call_holds_no_name_that_the_code_wrote() {
+fn a_reason_holds_no_name_that_the_code_wrote() {
     const G: &str = "function g(a: Int) -> Int\n{\n    return a\n}\n";
-    for call in ["f()", "g()", "g(\"a\")", "h()", "Int(1)"] {
-        let text = format!("function caller() -> Int\n{{\n    return {call}\n}}\n");
+    for body in [
+        "return f()",
+        "return g()",
+        "return g(\"a\")",
+        "return h()",
+        "return Int(1)",
+        "let b = a\n    let a = 1\n    return b",
+        "let a = 1\n    a = 2\n    return a",
+    ] {
+        let text = format!("function caller() -> Int\n{{\n    {body}\n}}\n");
         let problems = checked(&[("x.fam", &text), ("y.fam", F), ("z.fam", G)], true);
         let reasons: Vec<_> = problems.iter().map(Problem::reason).collect();
         assert!(
             matches!(reasons[..], [reason] if reason.contains("`{0}`")),
-            "{call}: {reasons:?}"
+            "{body}: {reasons:?}"
         );
     }
 }

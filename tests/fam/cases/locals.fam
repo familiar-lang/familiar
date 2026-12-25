@@ -43,7 +43,7 @@ function newValues(count: Int)
     other = 4 // FAM0011
 }
 
-// Of two locals or two parameters with one name, the later one holds.
+// Of two locals or two parameters with one name, the later one holds. So does a local with the name of a parameter.
 
 function twoLocals(count: Int) -> Int
 {
@@ -57,6 +57,13 @@ function twoLocals(count: Int) -> Int
 function twoParameters(count: Int, count: String)
 {
     count = 1 // FAM0016
+}
+
+function localAndParameter(count: Int) -> Int
+{
+    let count = "a"
+    count = 1 // FAM0016
+    return count // FAM0012
 }
 
 function newValueAbove()
@@ -270,7 +277,7 @@ function reservedNameWithAType() -> Int
     return in
 }
 
-// A statement that isn't read may declare any name used below it, also on the line of the `{`.
+// A statement that isn't read may end the body, and may declare any name used below it, also on the line of the `{`.
 
 function newValueBelowAVar() -> Int
 {
@@ -296,6 +303,10 @@ function useAboveAVar()
 function besideTheBrace(count: Int) -> Int
 { count += 1 // FAM0005
     return total
+}
+
+function aloneBesideTheBrace(count: Int) -> Int
+{ count += 1 // FAM0005
 }
 
 // A line that goes on from a value is a part of it. Any other is a problem of its own, and the value above it is whole.
@@ -350,6 +361,12 @@ function localWithAType() -> Int
 {
     let part: Int = 1 // FAM0005
     return prt // FAM0011
+}
+
+function colonAndEquals() -> Int
+{
+    let count := 1 // FAM0005
+    return cuont // FAM0011
 }
 
 function styleOfALocalWithAType()
