@@ -303,10 +303,14 @@ impl Tree {
         self.tokens.get(self.node(id).tokens.start)
     }
 
-    /// Whether an expression that isn't read may declare a name or return: it starts below the code before it, ends below its own first line, or has a `let`, a `var` or a `return` among its own tokens. A line break inside a block comment counts too.
+    /// Whether an expression that isn't read may hold a statement that declares a local or ends the body: it starts below the code before it, ends below its own first line, or has the first word of such a statement among its own tokens. A line break inside a block comment counts too.
     pub(crate) fn may_hold_statement(&self, id: NodeId) -> bool {
-        let starts_statement =
-            |token: &Token| matches!(token.text.as_str(), "let" | "var" | "return");
+        let starts_statement = |token: &Token| {
+            matches!(
+                token.text.as_str(),
+                "let" | "var" | "return" | "fail" | "unreachable"
+            )
+        };
         !self.follows_code(self.node(id).tokens.start)
             || self.text_of(id).contains('\n')
             || self.own(id).any(starts_statement)

@@ -65,7 +65,7 @@ function newValueAbove()
     let late = 2
 }
 
-// A new value is judged, and changes no type.
+// A new value is judged. It changes no type, and is no `return`.
 
 function newValueOfAnotherType(count: Int) -> Int
 {
@@ -77,6 +77,11 @@ function newValueOfAnUnknownName(count: Int)
 {
     count = missing // FAM0016 FAM0011
 }
+
+function newValueAlone(count: Int) -> Int
+{
+    count = 2 // FAM0016
+} // FAM0013
 
 function names() -> Int
 {
@@ -265,7 +270,7 @@ function reservedNameWithAType() -> Int
     return in
 }
 
-// A statement that isn't read may declare any name, also on the line of the `{`.
+// A statement that isn't read may declare any name used below it, also on the line of the `{`.
 
 function newValueBelowAVar() -> Int
 {
@@ -279,6 +284,13 @@ function letBelowAVar() -> Int
     var late = 1 // FAM0005
     return late
     let late = 2
+}
+
+function useAboveAVar()
+{
+    let first = second // FAM0015
+    var other = 1 // FAM0005
+    let second = 2
 }
 
 function besideTheBrace(count: Int) -> Int
@@ -405,6 +417,16 @@ function returnAfterAValue() -> Int
 function returnAsTheValue(count: Int) -> Int
 {
     let size = return count // FAM0005
+}
+
+function failAfterAValue() -> Int
+{
+    let first = 1; fail NotFound // FAM0005
+}
+
+function unreachableAfterAValue() -> Int
+{
+    let first = 1; unreachable // FAM0005
 }
 
 function belowASemicolon() -> Int

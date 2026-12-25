@@ -1,4 +1,4 @@
-// Line breaks that `fam fmt` takes out. The format problem is at the first line that would change.
+// A value below its `=` is read, and `fam fmt` joins the two. The format problem is at the first line that would change, and a line that ends in a `=` can't hold a mark.
 
 function belowTheEquals(count: Int) -> Int
 {

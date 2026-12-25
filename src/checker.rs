@@ -282,7 +282,7 @@ struct Body<'a> {
     kept_uses: BTreeMap<&'a str, Vec<&'a Token>>,
     /// Whether text of this function that wasn't read, the first lines or a statement above, may declare any name.
     may_declare_any: bool,
-    /// Whether a `return` was seen, or text that may hold one.
+    /// Whether a `return` was seen, or text that may end the body.
     ends: bool,
     /// The `Unread` node that the walk is in. Nothing in one is judged, and none holds another.
     unread: Option<NodeId>,
@@ -362,7 +362,7 @@ impl<'a> Body<'a> {
                     self.keep(name);
                 }
             }
-            // Text that may declare a name may also hold a `return`.
+            // Text that may declare a name may also end the body.
             NodeKind::Unread | NodeKind::Skipped
                 if id == statement || tree.may_hold_statement(id) =>
             {
