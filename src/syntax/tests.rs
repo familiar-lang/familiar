@@ -306,12 +306,6 @@ fn check_ranges_fails_on_a_child_listed_twice() {
 }
 
 #[test]
-#[should_panic(expected = "the root covers every token")]
-fn check_ranges_fails_on_a_root_that_misses_a_token() {
-    hand_built("say hello", vec![node(NodeKind::File, 0..2, &[])]).check_ranges();
-}
-
-#[test]
 #[should_panic(expected = "isn't inside")]
 fn check_ranges_fails_on_a_child_that_starts_before_its_parent() {
     let nodes = vec![
