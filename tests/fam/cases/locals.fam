@@ -171,12 +171,6 @@ function letAndVar()
     let var count = 1 // FAM0005
 }
 
-function braceAfterTheValue(count: Int) -> Int
-{
-    let person = Person { count } // FAM0005
-    return count
-}
-
 // The value may start on a line below the `=`.
 
 function valueBelow(count: Int) -> String
@@ -234,7 +228,7 @@ function matchOverLines(count: Int) -> Int
 {
     let size = match count { // FAM0005
         1 => return 1
-        _ => return 2
+        else => return 2
     }
 }
 
@@ -242,7 +236,7 @@ function matchOfAReservedName(match: Int) -> Int // FAM0010
 {
     let size = match match { // FAM0005
         1 => return 1
-        _ => return 2
+        else => return 2
     }
 }
 
@@ -260,7 +254,7 @@ function reservedNameAndItsValue(count: Int) -> Int
 {
     let match = match count { // FAM0010 FAM0005
         1 => 1
-        _ => 2
+        else => 2
     }
     return match
 }
@@ -372,6 +366,12 @@ function belowOneLine(count: Int) -> Int
     let total = count * 4000 // FAM0005
     let two = count and count // FAM0005
     return totl // FAM0011
+}
+
+function braceAfterTheValue(count: Int) -> Int
+{
+    let person = Person { count } // FAM0005
+    return count
 }
 
 function noReturnBelowOneLine(count: Int) -> Int

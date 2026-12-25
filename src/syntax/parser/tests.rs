@@ -2405,6 +2405,17 @@ fn an_unread_statement_doesnt_hide_a_missing_closing_brace() {
         ],
     );
     assert_body(
+        "{ let _ = \"a }",
+        &[(3, Unread, "let _ = \"a }")],
+        &[
+            (
+                at(2, 1),
+                "Expected `}` to close the body, found the end of the file.",
+            ),
+            (at(2, 3), "`fam` doesn't read `let _` yet."),
+        ],
+    );
+    assert_body(
         "{\n    return -1",
         &[(3, Return, "return -1"), (4, Unread, "-1")],
         &[

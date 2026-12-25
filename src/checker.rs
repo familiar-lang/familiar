@@ -357,7 +357,7 @@ impl<'a> Body<'a> {
             NodeKind::Comparison => self.problems.extend(self.compare(id)),
             NodeKind::Name => {
                 if let Some(name) = tree.name(id)
-                    && !self.names.contains_key(name.text.as_str())
+                    && self.local(name).is_none()
                 {
                     self.keep(name);
                 }
@@ -396,7 +396,7 @@ impl<'a> Body<'a> {
 
     /// Judges the name that gets a new value.
     fn reassign(&mut self, name: &'a Token) {
-        let Some(local) = self.names.get(name.text.as_str()) else {
+        let Some(declared) = self.local(name).map(|local| local.declared) else {
             self.keep(name);
             return;
         };
@@ -404,7 +404,7 @@ impl<'a> Body<'a> {
         self.problems.push(
             Problem::new(Code::Reassigned, self.parse.location(name), reason)
                 .naming(&name.text)
-                .seeing(self.parse.location(local.declared)),
+                .seeing(self.parse.location(declared)),
         );
     }
 
@@ -415,6 +415,11 @@ impl<'a> Body<'a> {
         }
     }
 
+    /// The local or the parameter that `name` means here, or `None` when none in scope has the name.
+    fn local(&self, name: &Token) -> Option<&Local<'a>> {
+        self.names.get(name.text.as_str())
+    }
+
     /// The type a value gives, or `None` when that isn't known.
     /// It never asks about a value inside this one, since values nest as deep as the source allows.
     fn type_of(&self, value: NodeId) -> Option<Type> {
@@ -423,7 +428,7 @@ impl<'a> Body<'a> {
             NodeKind::String => Some(Type::String),
             NodeKind::Int => Some(Type::Int),
             NodeKind::Bool => Some(Type::Bool),
-            NodeKind::Name => self.names.get(tree.name(value)?.text.as_str())?.kind,
+            NodeKind::Name => self.local(tree.name(value)?)?.kind,
             NodeKind::Call => {
                 let Called::Function(function, _) = self.called(tree.name(value)?) else {
                     return None;
@@ -444,7 +449,7 @@ impl<'a> Body<'a> {
         match tree.kind(value) {
             NodeKind::Name => tree
                 .name(value)
-                .and_then(|name| self.names.get(name.text.as_str()))
+                .and_then(|name| self.local(name))
                 .is_none_or(|local| local.is_parameter || local.kind.is_some()),
             NodeKind::Call => tree.name(value).is_some_and(|name| {
                 matches!(self.called(name), Called::Function(function, _)
@@ -459,7 +464,7 @@ impl<'a> Body<'a> {
         let text = name.text.as_str();
         // It may mean a parameter: one that wasn't read, or one of a type `fam` doesn't know, which may be a function. A local is never one.
         let may_be_a_function = |local: &Local| local.is_parameter && local.kind.is_none();
-        if self.signature.broken || self.names.get(text).is_some_and(may_be_a_function) {
+        if self.signature.broken || self.local(name).is_some_and(may_be_a_function) {
             return Called::Hidden;
         }
         match self.functions.get(text) {
