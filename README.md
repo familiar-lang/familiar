@@ -49,7 +49,7 @@ If your editor saved `hello.fam` with CR LF line endings or without a final line
 
 `fam` doesn't read most of the language yet, so it can report problems in code the spec allows. So far it reads functions with parameters, `let`, `if` and `else`, `return`, calls and comparisons, and the types `Bool`, `Int` and `String`, but not every form of them.
 
-`fam` doesn't check a value in a string yet: `"Hello, {name}"` gives no problem, even when nothing is named `name`.
+`fam` also misses problems. For example, it doesn't check a value in a string yet: `"Hello, {name}"` gives no problem, even when nothing is named `name`.
 
 `fam` can't tell a closed stdout from one that works. A command run with stdout closed prints nothing and exits as if it had printed: `fam fmt` still writes every file, and `fam check` keeps its exit code.
 

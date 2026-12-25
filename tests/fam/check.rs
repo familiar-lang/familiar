@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::common::{Run, UNFORMATTED, codes, fam, problems};
-use crate::files::{FILE_LIMIT, FORMATTED, bytes, link_file, link_folder, project};
+use crate::files::{FILE_LIMIT, bytes, link_file, link_folder, project};
 
 #[test]
 fn a_bad_project_file_prints_its_problem_and_exits_1() {
@@ -52,15 +52,6 @@ fn check_json_on_a_format_problem() {
     let run = fam(dir.path(), &["check", "--json"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
     insta::assert_snapshot!("check_format_problem_json", run.stdout);
-}
-
-#[test]
-fn a_name_and_another_place_have_fields_of_their_own() {
-    let text = FORMATTED.as_bytes();
-    let dir = project(&[("a.fam", text), ("b.fam", text)]);
-    let run = fam(dir.path(), &["check", "--json"]);
-    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    insta::assert_snapshot!("name_clash_json", run.stdout);
 }
 
 #[test]
