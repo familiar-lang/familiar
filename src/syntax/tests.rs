@@ -115,11 +115,8 @@ fn parsing_any_prefix_never_fails_and_prints_back_exactly() {
         .map(|end| SAMPLE.get(..end).unwrap());
     for text in prefixes.chain(INPUTS) {
         let tree = parse(PATH, text).tree;
-        tree.check_ranges();
-        let root = tree.root();
-        assert_eq!(tree.kind(root), NodeKind::File, "{text:?}");
-        assert_eq!(tree.text(), text);
-        assert_eq!(tree.text_of(root), text);
+        tree.check(text);
+        assert_eq!(tree.kind(tree.root()), NodeKind::File, "{text:?}");
     }
 }
 
@@ -309,12 +306,6 @@ fn check_ranges_fails_on_a_child_listed_twice() {
 }
 
 #[test]
-#[should_panic(expected = "the root covers every token")]
-fn check_ranges_fails_on_a_root_that_misses_a_token() {
-    hand_built("say hello", vec![node(NodeKind::File, 0..2, &[])]).check_ranges();
-}
-
-#[test]
 #[should_panic(expected = "isn't inside")]
 fn check_ranges_fails_on_a_child_that_starts_before_its_parent() {
     let nodes = vec![
@@ -356,4 +347,16 @@ fn check_ranges_fails_on_a_child_that_ends_before_it_starts() {
         node(NodeKind::Skipped, backwards, &[]),
     ];
     hand_built("say hello", nodes).check_ranges();
+}
+
+#[test]
+#[should_panic(expected = "the tree prints back the text")]
+fn check_fails_on_another_text() {
+    hand_built("say hello", vec![node(NodeKind::File, 0..3, &[])]).check("say jello");
+}
+
+#[test]
+#[should_panic(expected = "the root covers every token")]
+fn check_fails_on_a_root_that_misses_a_token() {
+    hand_built("say hello", vec![node(NodeKind::File, 0..2, &[])]).check("say hello");
 }

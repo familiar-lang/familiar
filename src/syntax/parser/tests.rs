@@ -12,12 +12,11 @@ use crate::tests::files::FORMATTED;
 const NOT_READ: &str = "`fam` doesn't read this statement yet.";
 
 /// The root's children, each as its kind and its text, and the problems.
-/// It also checks the tree's ranges, and that the tree prints back `text`.
+/// It also checks the tree with `Tree::check`.
 fn parsed(text: &str) -> (Vec<(NodeKind, String)>, Vec<Problem>) {
     let parse = parse(PATH, text);
     let tree = parse.tree;
-    tree.check_ranges();
-    assert_eq!(tree.text(), text);
+    tree.check(text);
     let children = tree
         .children(tree.root())
         .iter()
@@ -246,7 +245,7 @@ fn a_comment_never_silences_a_problem() {
 }
 
 /// Every node below the root, in the order of the text, each as its depth, its kind and its text, and the problems by position.
-/// It also checks the tree's ranges, that no node below the root is empty, and that the tree prints back `text`.
+/// It also checks the tree with `Tree::check`, and that no node below the root is empty.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "the depth stays below the number of nodes"
@@ -255,8 +254,7 @@ fn outline(text: &str) -> (Vec<(usize, NodeKind, String)>, Vec<Problem>) {
     let Parse {
         tree, mut problems, ..
     } = parse(PATH, text);
-    tree.check_ranges();
-    assert_eq!(tree.text(), text);
+    tree.check(text);
     problems.sort_by_key(Problem::position);
     let mut nodes = Vec::new();
     let mut stack = vec![(0, tree.root())];

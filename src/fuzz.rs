@@ -7,14 +7,13 @@ use crate::{checker, problems, project, syntax};
 ///
 /// # Panics
 ///
-/// Only when the tree doesn't print back the text, `Tree::check_ranges` fails, or the formatter finds a source with no problem from parsing that closes what it didn't open.
+/// Only when `Tree::check` fails, or the formatter finds a source with no problem from parsing that closes what it didn't open.
 pub fn source(bytes: &[u8]) {
     let path = "fuzz.fam";
     let problems = match project::decode(path, bytes) {
         Ok(text) => {
             let parse = syntax::parse(path, text);
-            assert_eq!(parse.tree.text(), text, "the tree prints back the text");
-            parse.tree.check_ranges();
+            parse.tree.check(text);
             fmt::check(text, &parse)
                 .into_iter()
                 .chain(checker::check(std::slice::from_ref(&parse), true))
