@@ -33,7 +33,7 @@ Test each rule once, at the lowest level that can see it break.
 - A new problem code brings its two examples and a golden, which pins its title, its reason and the layout. The golden is a case file's, or one in `tests/fam/check.rs`. It brings a JSON golden only when it has a field of its own, since both forms render from the same fields. The list of those goldens is in `dev/test-suites.md`.
 - A changed report type changes `schemas/check.schema.json`. A unit test fails and prints the generated schema: copy it into the file, and read the diff.
 - A new fuzz target has the name of the entry point it calls in `src/fuzz.rs`. CI runs every target `cargo fuzz list` names.
-- A change to the crates `fam` is built from, one by Dependabot included, moves the fuzz crate's lock file in the same PR: copy `Cargo.lock` over `fuzz/Cargo.lock`, then run `cargo update --workspace --manifest-path fuzz/Cargo.toml`, which takes out what the fuzz crate doesn't use and adds what it does. The gate fails until then.
+- A change to the crates `fam` is built from, one by Dependabot included, moves the fuzz crate's lock file in the same PR, and the gate fails until then. Copy `Cargo.lock` over `fuzz/Cargo.lock`, then run `cargo update --workspace --manifest-path fuzz/Cargo.toml`, which takes out what the fuzz crate doesn't use and adds what it does. Crates that only the fuzz crate uses move too, to the root's version or else to their newest, so read the diff. If the gate then still shows a crate, the root's lock holds two versions of it and the fuzz lock took the newer one. Move it back: `cargo update --manifest-path fuzz/Cargo.toml -p <crate>@<newer> --precise <older>`.
 
 ## Pinned output
 
@@ -67,7 +67,7 @@ CI's `mutants` job makes one small change at a time to the code a PR's diff touc
 
 ## Checks
 
-- `bash scripts/gate.sh` runs format, the check that the two lock files agree, lint on the code for both systems, tests and the text checks, and fails when no test ran.
+- `bash scripts/gate.sh` runs format, the check that both lock files agree on the crates `fam` is built from, lint on the code for both systems, tests and the text checks, and fails when no test ran.
 - CI runs the gate on both platforms, plus the dependency audit, the coverage floor, the check for snapshots no test reads, the mutants of a PR's diff, a short run of each fuzz target and the hostile-repository suite in its jail. CodeQL checks the Rust code and the workflows too. It is set up in the repository's settings on GitHub, and `scripts/ship.sh` waits for it.
 - Tools beyond the Rust toolchain, such as cargo-fuzz, are pinned in the CI workflow. A local run installs the same version with `cargo install --locked --version`. Long runs, such as fuzz campaigns, run on demand.
 - A PR that adds a check shows it failing once: the PR gives the bad change and the failing output. The bad change is a real past mistake when there is one.

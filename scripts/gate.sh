@@ -23,7 +23,8 @@ built_from() { cargo tree --locked "$@" -p fam -e no-dev --target all --prefix n
 # Not read inside the diff: a `cargo tree` that fails in `<(...)` stops nothing,
 # and two empty lists are equal.
 root=$(built_from) || fail "cargo tree fails on Cargo.lock"
-fuzz=$(built_from --manifest-path fuzz/Cargo.toml) || fail "cargo tree fails on fuzz/Cargo.lock"
+fuzz=$(built_from --manifest-path fuzz/Cargo.toml) ||
+    fail 'cargo tree fails on fuzz/Cargo.lock. "What a change brings with it" in dev/testing.md says how to mend it.'
 diff -U0 --label Cargo.lock --label fuzz/Cargo.lock <(echo "$root") <(echo "$fuzz") ||
     fail 'the lock files differ on a crate `fam` is built from. "What a change brings with it" in dev/testing.md says how to mend it.'
 cargo clippy --locked --all-targets -- -D warnings || fail "clippy"
