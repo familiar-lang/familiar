@@ -20,8 +20,10 @@ function otherTypes(count: Int, name: String) -> Bool
 
 function orderOfBools(count: Int, isOpen: Bool) -> Bool
 {
-    return isOpen > true // FAM0012
+    return isOpen < true // FAM0012
     return isOpen <= isOpen // FAM0012
+    return isOpen > true // FAM0012
+    return isOpen >= isOpen // FAM0012
     return isOpen < count // FAM0012
 }
 
