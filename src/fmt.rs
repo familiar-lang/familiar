@@ -11,7 +11,7 @@ const INDENT: &str = "    ";
 
 /// `None` when the source has a problem from parsing.
 /// A text over `FILE_LIMIT` stops at the end of the line that passes the limit. So it is still over it, and `project::write` refuses it.
-pub(crate) fn format(parse: &Parse) -> Option<String> {
+fn format(parse: &Parse) -> Option<String> {
     if !parse.problems.is_empty() {
         return None;
     }

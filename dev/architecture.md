@@ -28,7 +28,7 @@ How Familiar's code is laid out.
 - `project` and `syntax` report through `problems`.
 - `problems` calls nothing.
 - `fam::run` calls `cli`, and `problems` only when it can't read the current folder.
-- `fuzz` calls `project`, `syntax`, `problems`, `fmt` and `checker`, so `fuzz::source` runs what `fam check` runs on a source, `fmt::check` and `checker::check` included, and the `format` target reaches the formatter.
+- `fuzz` calls `project`, `syntax`, `problems`, `fmt` and `checker`. The `source` target runs what `fam check` runs on a source, the `format` target reaches the formatter, and the `check` target reaches the checker and the formatter.
 - These arrows bind product code. The problem code examples in `src/problems/tests/` run the whole check through `cli`, and read each project through `project` to check the formatter's properties on it.
 
 ## Tests

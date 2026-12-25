@@ -16,6 +16,13 @@ libfuzzer-sys = "0.4"
 unsafe_code = "forbid"
 
 [[bin]]
+name = "check"
+path = "fuzz_targets/check.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "format"
 path = "fuzz_targets/format.rs"
 test = false

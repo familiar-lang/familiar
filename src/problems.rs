@@ -271,8 +271,13 @@ impl Problem {
         }
     }
 
+    #[cfg(any(test, fuzzing))]
+    pub(crate) fn code(&self) -> Code {
+        self.code
+    }
+
     /// The reason as the text shows it, with the escaped name in it.
-    fn words(&self) -> String {
+    pub(crate) fn words(&self) -> String {
         match self.names.first() {
             Some(name) => self.reason.replace("{0}", &escape(name)),
             None => self.reason.clone(),

@@ -8,10 +8,6 @@ mod examples;
 const SCHEMA_FILE: &str = include_str!("../../schemas/check.schema.json");
 
 impl Problem {
-    pub(crate) fn code(&self) -> Code {
-        self.code
-    }
-
     pub(crate) fn location(&self) -> &Location {
         &self.location
     }
