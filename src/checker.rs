@@ -218,12 +218,10 @@ fn check_body(function: &Function, functions: &Functions, all_known: bool) -> Ve
         return Vec::new();
     };
     let mut body = Body::new(parse, signature, functions, all_known);
-    for &statement in tree.children(node) {
-        for visit in tree.visits(statement) {
-            match visit {
-                Visit::Enter(id) => body.enter(id),
-                Visit::Leave(id) => body.leave(id, statement),
-            }
+    for visit in tree.visits(node) {
+        match visit {
+            Visit::Enter(id) => body.enter(id),
+            Visit::Leave(id) => body.leave(id),
         }
     }
     let mut problems = body.problems;
@@ -268,6 +266,16 @@ struct Local<'a> {
     is_parameter: bool,
 }
 
+/// A block that is open, with what `Body` holds again when it ends.
+struct OpenBlock<'a> {
+    /// The byte offset of its `{`.
+    start: usize,
+    /// Each name that a `let` in it took, in order, with what had the name before.
+    taken: Vec<(&'a str, Option<Local<'a>>)>,
+    may_declare_any: bool,
+    ends: bool,
+}
+
 /// Judges each node once: a new value's name as the walk enters the node, and anything else as the walk leaves it.
 struct Body<'a> {
     parse: &'a Parse,
@@ -278,12 +286,16 @@ struct Body<'a> {
     /// The names in scope.
     names: BTreeMap<&'a str, Local<'a>>,
     problems: Vec<Problem>,
-    /// Each use of a name that isn't in scope, by the name, until a `let` below declares the name or the body ends.
+    /// Each use of a name that isn't in scope, by the name and in order, until a `let` further down in its block or one around it declares the name, or the body ends.
     kept_uses: BTreeMap<&'a str, Vec<&'a Token>>,
-    /// Whether text of this function that wasn't read, the first lines or a statement above, may declare any name.
+    /// The innermost last, without the body.
+    open_blocks: Vec<OpenBlock<'a>>,
+    /// Whether text of this function that wasn't read, the first lines or a statement above, may declare any name in the innermost open block.
     may_declare_any: bool,
-    /// Whether a `return` was seen, or text that may end the body.
+    /// Whether every path to here in the innermost open block has ended, or may have, in text that wasn't read.
     ends: bool,
+    /// Whether every path ends in each block so far of an open `if`, the innermost `if` last.
+    blocks_end: Vec<bool>,
     /// The `Unread` node that the walk is in. Nothing in one is judged, and none holds another.
     unread: Option<NodeId>,
 }
@@ -315,8 +327,10 @@ impl<'a> Body<'a> {
             names,
             problems: Vec::new(),
             kept_uses: BTreeMap::new(),
+            open_blocks: Vec::new(),
             may_declare_any: signature.broken,
             ends: false,
+            blocks_end: Vec::new(),
             unread: None,
         }
     }
@@ -330,12 +344,18 @@ impl<'a> Body<'a> {
                     self.reassign(name);
                 }
             }
+            NodeKind::If => self.blocks_end.push(true),
+            NodeKind::Block | NodeKind::Else => self.open_blocks.push(OpenBlock {
+                start: tree.first_token(id).map_or(0, |brace| brace.byte_offset),
+                taken: Vec::new(),
+                may_declare_any: self.may_declare_any,
+                ends: self.ends,
+            }),
             _ => {}
         }
     }
 
-    /// `statement` is the one the walk is in, or the node itself.
-    fn leave(&mut self, id: NodeId, statement: NodeId) {
+    fn leave(&mut self, id: NodeId) {
         if self.unread.is_some_and(|unread| unread != id) {
             return;
         }
@@ -362,10 +382,16 @@ impl<'a> Body<'a> {
                     self.keep(name);
                 }
             }
-            // Text that may declare a name may also end the body.
-            NodeKind::Unread | NodeKind::Skipped
-                if id == statement || tree.may_hold_statement(id) =>
-            {
+            NodeKind::Block | NodeKind::Else => self.end_block(),
+            NodeKind::If => {
+                self.problems.extend(self.check_conditions(id));
+                let each_ends = self.blocks_end.pop() == Some(true);
+                // What is below a missing `{` was most likely meant for the block, and may hold its `return`.
+                self.ends |=
+                    tree.lacks_block(id) || each_ends && tree.child(id, NodeKind::Else).is_some();
+            }
+            // Text that may declare a name may also end the block.
+            NodeKind::Unread | NodeKind::Skipped if tree.may_hold_statement(id) => {
                 self.may_declare_any = true;
                 self.ends = true;
             }
@@ -373,25 +399,49 @@ impl<'a> Body<'a> {
         }
     }
 
-    /// The local has the name from here on, and any use of the name kept until now is above its `let`.
+    /// What was above the innermost open block holds again.
+    fn end_block(&mut self) {
+        let Some(block) = self.open_blocks.pop() else {
+            return;
+        };
+        if let Some(each_ends) = self.blocks_end.last_mut() {
+            *each_ends &= self.ends;
+        }
+        self.ends = block.ends;
+        self.may_declare_any = block.may_declare_any;
+        // In reverse, so a name that two `let`s took is what it was above the first.
+        for (name, before) in block.taken.into_iter().rev() {
+            match before {
+                Some(local) => self.names.insert(name, local),
+                None => self.names.remove(name),
+            };
+        }
+    }
+
+    /// The local has the name from here to the end of its block. Any use of the name kept since the start of that block is above its `let`.
     fn declare(&mut self, name: &'a Token, kind: Option<Type>) {
         let parse = self.parse;
         self.problems.extend(check_style(parse, name));
-        let used_above = self.kept_uses.remove(name.text.as_str());
-        for used in used_above.into_iter().flatten() {
-            let reason = "`{0}` is used before its `let`.";
-            self.problems.push(
-                Problem::new(Code::UsedBeforeLet, parse.location(used), reason)
-                    .naming(&name.text)
-                    .seeing(parse.location(name)),
-            );
+        let start = self.open_blocks.last().map_or(0, |block| block.start);
+        if let Some(uses) = self.kept_uses.get_mut(name.text.as_str()) {
+            while let Some(used) = uses.pop_if(|used| used.byte_offset >= start) {
+                let reason = "`{0}` is used before its `let`.";
+                self.problems.push(
+                    Problem::new(Code::UsedBeforeLet, parse.location(used), reason)
+                        .naming(&name.text)
+                        .seeing(parse.location(name)),
+                );
+            }
         }
         let local = Local {
             declared: name,
             kind,
             is_parameter: false,
         };
-        self.names.insert(&name.text, local);
+        let before = self.names.insert(&name.text, local);
+        if let Some(block) = self.open_blocks.last_mut() {
+            block.taken.push((&name.text, before));
+        }
     }
 
     /// Judges the name that gets a new value.
@@ -549,6 +599,26 @@ impl<'a> Body<'a> {
         };
         let location = self.parse.location(operator);
         Some(Problem::new(Code::WrongType, location, reason))
+    }
+
+    /// Judges the conditions of an `if`, but not the names in them. A condition is a value, and nothing else in an `if` has a type.
+    fn check_conditions(&self, id: NodeId) -> Vec<Problem> {
+        let tree = &self.parse.tree;
+        let mut problems = Vec::new();
+        for &child in tree.children(id) {
+            if let Some(found) = self.type_of(child)
+                && found != Type::Bool
+                && let Some(start) = tree.first_token(child)
+            {
+                let reason = format!(
+                    "An `if` condition is `Bool`, and this is `{}`.",
+                    found.name()
+                );
+                let location = self.parse.location(start);
+                problems.push(Problem::new(Code::WrongType, location, reason));
+            }
+        }
+        problems
     }
 
     fn check_return(&self, id: NodeId) -> Option<Problem> {

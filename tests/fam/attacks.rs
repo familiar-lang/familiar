@@ -446,6 +446,46 @@ fn a_call_with_many_arguments_is_checked_in_time() {
 }
 
 #[test]
+fn deep_source_never_overflows_the_stack_or_grows_without_bound() {
+    let deep = 100_000;
+    // Four more spaces stand before each block than before the one around it, so the whole formatted text would be 40 GB.
+    let blocks = format!(
+        "function f(b: Bool)\n{{\n{}{}}}\n",
+        "if b {\n".repeat(deep),
+        "}\n".repeat(deep)
+    );
+    let calls = format!(
+        "function g(a: Int) -> Int\n{{\n    return {}a{}\n}}\n",
+        "g(".repeat(deep),
+        ")".repeat(deep)
+    );
+    attack(
+        |project, _| {
+            fill(
+                project,
+                &[
+                    ("blocks.fam", blocks.as_bytes()),
+                    ("calls.fam", calls.as_bytes()),
+                ],
+            );
+        },
+        |command, run, project| {
+            assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
+            let code = if command == ["fmt"] {
+                "FAM0007"
+            } else {
+                "FAM0006"
+            };
+            assert_reports(&run.stdout, &[(code, 1)], &["blocks.fam"]);
+            assert!(
+                bytes(&project.join("blocks.fam")) == blocks.as_bytes(),
+                "{command:?} changed blocks.fam"
+            );
+        },
+    );
+}
+
+#[test]
 fn source_that_never_closes_what_it_opens_is_checked_in_time() {
     // A look back over the blank lines for the end of each call is slow here.
     let calls = format!(
@@ -458,11 +498,18 @@ fn source_that_never_closes_what_it_opens_is_checked_in_time() {
         "function h(b: Bool)\n{{\n    return {}",
         "d(b == ".repeat(20_000)
     );
+    // A look back over the blank lines for the end of each block is slow here.
+    let blocks = format!(
+        "function k(b: Bool)\n{{\n{}{}",
+        "if b {\n".repeat(20_000),
+        "\n".repeat(160_000)
+    );
     attack(
         |project, _| {
             fill(
                 project,
                 &[
+                    ("blocks.fam", blocks.as_bytes()),
                     ("calls.fam", calls.as_bytes()),
                     ("comparisons.fam", comparisons.as_bytes()),
                 ],
@@ -470,8 +517,9 @@ fn source_that_never_closes_what_it_opens_is_checked_in_time() {
         },
         |command, run, _| {
             assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
-            let codes = [("FAM0005", 2), ("FAM0005", 2)];
-            assert_reports(&run.stdout, &codes, &["calls.fam", "comparisons.fam"]);
+            let codes = [("FAM0005", 1), ("FAM0005", 2), ("FAM0005", 2)];
+            let paths = ["blocks.fam", "calls.fam", "comparisons.fam"];
+            assert_reports(&run.stdout, &codes, &paths);
         },
     );
 }
@@ -502,11 +550,60 @@ fn many_uses_of_a_name_above_many_lets_are_checked_in_time() {
         "    x = 1\n".repeat(many),
         "    let y = 1\n".repeat(many)
     );
+    // A search at each `let` through the uses above its own block is slow here.
+    let blocks = format!(
+        "function g(b: Bool)\n{{\n{}{}}}\n",
+        "    x = 1\n".repeat(100_000),
+        "    if b {\n        let x = 1\n    }\n".repeat(60_000)
+    );
     attack(
-        |project, _| fill(project, &[("lets.fam", source.as_bytes())]),
+        |project, _| {
+            fill(
+                project,
+                &[
+                    ("blocks.fam", blocks.as_bytes()),
+                    ("lets.fam", source.as_bytes()),
+                ],
+            );
+        },
         |command, run, _| {
             assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
             assert_reports(&run.stdout, &[("FAM0005", 1)], &["lets.fam"]);
+        },
+    );
+}
+
+#[test]
+fn many_blocks_below_their_ifs_are_checked_in_time() {
+    // No `else` is below any of these blocks, so a search for one that doesn't stop at the next code is slow here.
+    let source = format!(
+        "type A = Int\n\nfunction f(b: Bool)\n{{\n{}}}\n",
+        "    if b\n\n    // c\n    {\n    }\n\n".repeat(30_000)
+    );
+    attack(
+        |project, _| fill(project, &[("below.fam", source.as_bytes())]),
+        |command, run, _| {
+            assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
+            assert_reports(&run.stdout, &[("FAM0005", 1)], &["below.fam"]);
+        },
+    );
+}
+
+#[test]
+fn many_blocks_below_many_names_are_checked_in_time() {
+    let many = 30_000;
+    // A copy of the names at each block is slow here.
+    let names: Vec<_> = (0..many).map(|n| format!("    let n{n} = 1\n")).collect();
+    let source = format!(
+        "function f(b: Bool)\n{{\n{}{}}}\n",
+        names.concat(),
+        "    if b {}\n".repeat(many)
+    );
+    attack(
+        |project, _| fill(project, &[("names.fam", source.as_bytes())]),
+        |command, run, _| {
+            assert_eq!((run.code, run.stderr.as_str()), (0, ""), "{command:?}");
+            assert_reports(&run.stdout, &[], &[]);
         },
     );
 }

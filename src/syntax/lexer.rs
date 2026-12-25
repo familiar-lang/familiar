@@ -59,7 +59,7 @@ pub(crate) enum TokenKind {
 
 pub(crate) struct Token {
     pub(super) kind: TokenKind,
-    pub(super) byte_offset: usize,
+    pub(crate) byte_offset: usize,
     pub(crate) text: String,
 }
 

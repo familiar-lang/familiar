@@ -1,0 +1,31 @@
+// Says in words how many workshops there are.
+function describe(count: Int) -> String
+{
+    if count == 0 {
+        return "none yet"
+    } else if count < 10 {
+        return "a few"
+    }
+
+    return "many"
+}
+
+function isBusy(count: Int, isOpen: Bool) -> Bool
+{
+    let limit = 10
+    if isOpen {
+        return count >= limit
+    }
+
+    return false
+}
+
+function summary(count: Int) -> String
+{
+    let busy = isBusy(count, true)
+    if busy == false {
+        return describe(count)
+    }
+
+    return "full"
+}

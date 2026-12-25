@@ -1,8 +1,8 @@
 use crate::problems::Code::{NotADeclaration, Syntax};
 use crate::problems::{Code, Position, Problem};
 use crate::syntax::NodeKind::{
-    self, Body, Bool, Call, Comparison, Declaration, Function, Incomplete, Int, Let, Name,
-    Parameter, Parameters, Reassignment, Return, ReturnType, Skipped, Unread,
+    self, Block, Body, Bool, Call, Comparison, Declaration, Else, Function, If, Incomplete, Int,
+    Let, Name, Parameter, Parameters, Reassignment, Return, ReturnType, Skipped, Unread,
 };
 use crate::syntax::tests::{PATH, RESERVED};
 use crate::syntax::{Parse, parse};
@@ -511,7 +511,6 @@ fn a_word_that_starts_no_statement_is_a_problem() {
     for word in [
         "var",
         "fail",
-        "if",
         "for",
         "break",
         "continue",
@@ -1249,8 +1248,7 @@ fn unread_text_ends_where_a_statement_does() {
 
 #[test]
 fn an_unread_statement_takes_its_whole_block() {
-    let block =
-        "if ok { // why\n        return \"a\"\n    } else {\n        while ok {\n        }\n    }";
+    let block = "for x in y { // why\n        return \"a\"\n    } else {\n        while ok {\n        }\n    }";
     assert_body(
         &format!("{{\n    {block}\n    return \"b\"\n}}"),
         &[
@@ -1306,10 +1304,9 @@ fn an_unread_statement_goes_on_after_a_comma_or_an_operator() {
 #[test]
 fn text_that_isnt_read_goes_on_over_a_line_that_starts_with_an_else() {
     for statement in [
-        "if a {\n    }\n    else {\n    }",
         "elif a {\n    }\n    else {\n    }",
-        "if a {\n    } // why\n\n    // more\n    else {\n    }",
-        "if a {\n    }\n    else if b {\n    }\n    else {\n    }",
+        "elif a {\n    } // why\n\n    // more\n    else {\n    }",
+        "elif a {\n    }\n    else if b {\n    }\n    else {\n    }",
     ] {
         assert_one_unread(statement);
     }
@@ -1826,6 +1823,7 @@ fn a_value_goes_into_the_unread_text_that_goes_on_from_it() {
         ("\n        with (b: 1)", at(4, 9), unread),
         ("\n        # b", at(4, 9), &unknown),
         ("\n        = b", at(4, 9), &equals),
+        ("\n        { b }", at(4, 9), &expected("`{`")),
         (" => b", at(3, 16), unread),
         ("\n        => b", at(4, 9), unread),
     ] {
@@ -1863,7 +1861,7 @@ fn a_value_goes_into_the_unread_text_that_goes_on_from_it() {
     ];
     assert_returned("g(a == b: 1)", &nodes, Some((at(3, 20), &expected("`:`"))));
     // Any other text below the value is most likely the next statement.
-    for (below, found) in [("b)", "a name"), (": b)", "`:`"), ("{ b })", "`{`")] {
+    for (below, found) in [("b)", "a name"), (": b)", "`:`")] {
         let call = format!("g(1\n        {below}");
         assert_returned(
             &call,
@@ -2059,6 +2057,411 @@ fn only_an_equals_right_after_a_name_gives_a_new_value() {
     for statement in ["a\n        = 1", "a += 1", "a == 1", "match = 1"] {
         assert_one_unread(statement);
     }
+}
+
+#[test]
+fn an_if_holds_each_condition_and_block() {
+    let statement = "if a {\n        return 1\n    } else if b == 1 {} else if c {} else {\n        return\n    }";
+    assert_body(
+        &format!("{{\n    {statement}\n    if d {{ if e {{}} }}\n    return\n}}"),
+        &[
+            (3, If, statement),
+            (4, Name, "a"),
+            (4, Block, "{\n        return 1\n    }"),
+            (5, Return, "return 1"),
+            (6, Int, "1"),
+            (4, Comparison, "b == 1"),
+            (5, Name, "b"),
+            (5, Int, "1"),
+            (4, Block, "{}"),
+            (4, Name, "c"),
+            (4, Block, "{}"),
+            (4, Else, "{\n        return\n    }"),
+            (5, Return, "return"),
+            (3, If, "if d { if e {} }"),
+            (4, Name, "d"),
+            (4, Block, "{ if e {} }"),
+            (5, If, "if e {}"),
+            (6, Name, "e"),
+            (6, Block, "{}"),
+            (3, Return, "return"),
+        ],
+        &[],
+    );
+}
+
+#[test]
+fn an_if_ends_with_its_else() {
+    let line_end = |found| format!("Expected the end of the line, found {found}.");
+    let brace = |found| format!("Expected `{{`, found {found}.");
+    let first = "if a {}";
+    let block = (4, Block, "{}");
+    let last = (4, Else, "{}");
+    for (start, parts, rest, position, reason) in [
+        (
+            "if a {} else {}",
+            &[block, last][..],
+            " else {}",
+            at(3, 21),
+            line_end("a reserved word"),
+        ),
+        (
+            "if a {} else {}",
+            &[block, last],
+            " else if b {\n    } else {}",
+            at(3, 21),
+            line_end("a reserved word"),
+        ),
+        // Any other text after a block or an `else` ends it too.
+        (first, &[block], " b {}", at(3, 13), line_end("a name")),
+        (first, &[block], ";", at(3, 12), line_end("`;`")),
+        (
+            "if a {} else",
+            &[block],
+            " b {\n    }\n    else {}",
+            at(3, 18),
+            brace("a name"),
+        ),
+        (
+            "if a {} else",
+            &[block],
+            "",
+            at(3, 17),
+            brace("the end of the line"),
+        ),
+    ] {
+        let statement = format!("{start}{rest}");
+        let mut nodes = vec![(3, If, statement.as_str()), (4, Name, "a")];
+        nodes.extend(parts);
+        let skipped = (4, Skipped, rest.trim_start());
+        nodes.extend((!rest.is_empty()).then_some(skipped));
+        nodes.push((3, Return, "return"));
+        assert_body(
+            &format!("{{\n    {statement}\n    return\n}}"),
+            &nodes,
+            &[(position, &reason)],
+        );
+    }
+    assert_body(
+        "{\n    if a {} else {}\n    else {}\n}",
+        &[
+            (3, If, "if a {} else {}"),
+            (4, Name, "a"),
+            block,
+            last,
+            (3, Skipped, "else {}"),
+        ],
+        &[(at(4, 5), "Expected a statement, found a reserved word.")],
+    );
+}
+
+/// Asserts that `condition` is one `Unread` that holds the nodes `value` and gives one problem, and that the block after it is read.
+fn assert_unread_condition(
+    condition: &str,
+    value: &[(usize, NodeKind, &str)],
+    position: Position,
+    reason: &str,
+) {
+    let statement = format!("if {condition} {{\n        return\n    }}");
+    assert_body(
+        &format!("{{\n    {statement}\n}}"),
+        &[
+            &[(3, If, statement.as_str()), (4, Unread, condition)],
+            value,
+            &[
+                (4, Block, "{\n        return\n    }"),
+                (5, Return, "return"),
+            ],
+        ]
+        .concat(),
+        &[(position, reason)],
+    );
+}
+
+#[test]
+fn an_unread_condition_ends_before_its_block() {
+    let unread = "`fam` doesn't read this expression yet.";
+    let a = [(5, Name, "a")];
+    for condition in [
+        "(a)",
+        "(a",
+        "!a",
+        "try a()",
+        "a.b(c => { return d })",
+        "[a, b].c(a)",
+        "match a { 1 => { b }, else => c }",
+        "match match a { 1 => 2 } { 2 => b }",
+        "match a(match b { 1 => 2 }) { 2 => b }",
+        "match a\n    { 1 => b }",
+    ] {
+        assert_unread_condition(condition, &[], at(3, 8), unread);
+    }
+    for (rest, position, reason) in [
+        (" && b", at(3, 10), unread),
+        (" ? b : c", at(3, 10), unread),
+        (" &&\n        b", at(3, 10), unread),
+        (":\n        b", at(3, 9), "Expected `{`, found `:`."),
+        (" && match b { 1 => c }", at(3, 10), unread),
+        (" and b", at(3, 10), "Expected `{`, found a name."),
+        ("\n        .b()", at(4, 9), unread),
+        ("\n        ?.b", at(4, 9), unread),
+        (
+            "\n        && b\n        && c",
+            at(3, 9),
+            "Expected `{`, found the end of the line.",
+        ),
+    ] {
+        assert_unread_condition(&format!("a{rest}"), &a, position, reason);
+    }
+    for (condition, nodes, position, reason) in [
+        (
+            "g(a",
+            &[(4, Incomplete, "g(a"), (5, Unread, "a"), (6, Name, "a")][..],
+            at(3, 12),
+            "Expected `,` or `)`, found `{`.",
+        ),
+        (
+            "a == -b",
+            &[
+                (4, Incomplete, "a == -b"),
+                (5, Name, "a"),
+                (5, Unread, "-b"),
+            ],
+            at(3, 13),
+            unread,
+        ),
+        (
+            "g(\n        -b\n    ) == 2",
+            &[
+                (4, Incomplete, "g(\n        -b\n    ) == 2"),
+                (5, Unread, "-b\n    ) == 2"),
+            ],
+            at(4, 9),
+            unread,
+        ),
+        ("", &[], at(3, 8), "Expected a value, found `{`."),
+        (
+            "; b",
+            &[(4, Skipped, "; b")],
+            at(3, 8),
+            "Expected a value, found `;`.",
+        ),
+    ] {
+        let start = format!("if {condition}");
+        let statement = format!("{} {{}}", start.trim_end());
+        assert_body(
+            &format!("{{\n    {statement}\n}}"),
+            &[&[(3, If, statement.as_str())], nodes, &[(4, Block, "{}")]].concat(),
+            &[(position, reason)],
+        );
+    }
+}
+
+#[test]
+fn a_block_that_never_ends_ends_with_the_body() {
+    let missing = (
+        at(2, 1),
+        "Expected `}` to close the body, found the end of the file.",
+    );
+    let inner = "if b {\n        return";
+    let outer = format!("if a {{}} else {{\n        {inner}");
+    let block = format!("{{\n        {inner}");
+    let body = format!("{{\n    {outer}");
+    let nodes = [
+        (3, If, outer.as_str()),
+        (4, Name, "a"),
+        (4, Block, "{}"),
+        (4, Else, &block),
+        (5, If, inner),
+        (6, Name, "b"),
+        (6, Block, "{\n        return"),
+        (7, Return, "return"),
+    ];
+    assert_body(&body, &nodes, &[missing]);
+    assert_cut_off(
+        &format!("function f()\n{body}\n"),
+        &[
+            &[(2, Parameters, "()"), (2, Body, body.as_str())],
+            &nodes[..],
+        ]
+        .concat(),
+        &[(
+            at(2, 1),
+            "Expected `}` to close the body, found a declaration line.",
+        )],
+        None,
+    );
+    // The string may hold each `}`.
+    assert_body(
+        "{ if a { return \"b } }",
+        &[
+            (3, If, "if a { return \"b } }"),
+            (4, Name, "a"),
+            (4, Block, "{ return \"b } }"),
+            (5, Return, "return \"b } }"),
+            (6, Incomplete, "\"b } }"),
+        ],
+        &[(
+            at(2, 17),
+            "Expected the string's closing quote, found the end of the line.",
+        )],
+    );
+}
+
+#[test]
+fn a_block_may_open_below_its_if() {
+    for gap in ["\n    ", " // why\n\n    // more\n    "] {
+        let statement = format!("if a{gap}{{}}");
+        assert_body(
+            &format!("{{\n    {statement}\n}}"),
+            &[(3, If, &statement), (4, Name, "a"), (4, Block, "{}")],
+            &[],
+        );
+    }
+    assert_body(
+        "{\n    if\n    {}\n}",
+        &[(3, If, "if\n    {}"), (4, Block, "{}")],
+        &[(at(3, 7), "Expected a value, found the end of the line.")],
+    );
+    // Any other text below the condition is the next statement.
+    assert_body(
+        "{\n    if a\n\n        return\n}",
+        &[(3, If, "if a"), (4, Name, "a"), (3, Return, "return")],
+        &[(at(3, 9), "Expected `{`, found the end of the line.")],
+    );
+    assert_body(
+        "{ if a }",
+        &[(3, If, "if a"), (4, Name, "a")],
+        &[(at(2, 8), "Expected `{`, found `}`.")],
+    );
+}
+
+#[test]
+fn an_else_and_its_block_may_start_below_the_brace_before_them() {
+    for gap in ["\n    ", " // why\n\n    // more\n    "] {
+        let statement = format!("if a {{}}{gap}else if b{gap}{{}}{gap}else{gap}{{}}");
+        assert_body(
+            &format!("{{\n    {statement}\n}}"),
+            &[
+                (3, If, &statement),
+                (4, Name, "a"),
+                (4, Block, "{}"),
+                (4, Name, "b"),
+                (4, Block, "{}"),
+                (4, Else, "{}"),
+            ],
+            &[],
+        );
+    }
+    // An `if` on the line under an `else` is a statement of its own.
+    assert_body(
+        "{\n    if a {} else\n    if b {}\n}",
+        &[
+            (3, If, "if a {} else"),
+            (4, Name, "a"),
+            (4, Block, "{}"),
+            (3, If, "if b {}"),
+            (4, Name, "b"),
+            (4, Block, "{}"),
+        ],
+        &[(at(3, 17), "Expected `{`, found the end of the line.")],
+    );
+}
+
+#[test]
+fn a_missing_brace_after_a_condition_with_its_own_problem_isnt_a_second_one() {
+    let unread = "`fam` doesn't read this expression yet.";
+    let no_value = "Expected a value, found the end of the line.";
+    let first = (4, Name, "a");
+    for (statement, nodes, position, reason) in [
+        ("if", &[][..], at(3, 7), no_value),
+        ("if !a", &[(4, Unread, "!a")], at(3, 8), unread),
+        (
+            "if a && b",
+            &[(4, Unread, "a && b"), (5, Name, "a")],
+            at(3, 10),
+            unread,
+        ),
+        (
+            "if \"a",
+            &[(4, Incomplete, "\"a")],
+            at(3, 8),
+            "Expected the string's closing quote, found the end of the line.",
+        ),
+        (
+            "if a ==\n        in",
+            &[
+                (4, Incomplete, "a ==\n        in"),
+                (5, Name, "a"),
+                (5, Skipped, "in"),
+            ],
+            at(4, 9),
+            "Expected a value, found a reserved word.",
+        ),
+        (
+            "if a {} else if",
+            &[first, (4, Block, "{}")],
+            at(3, 20),
+            no_value,
+        ),
+    ] {
+        assert_body(
+            &format!("{{\n    {statement}\n    return\n}}"),
+            &[&[(3, If, statement)], nodes, &[(3, Return, "return")]].concat(),
+            &[(position, reason)],
+        );
+    }
+}
+
+#[test]
+fn text_that_isnt_read_goes_on_over_a_line_that_starts_with_a_brace() {
+    for gap in ["\n    ", " // why\n\n    // more\n    "] {
+        assert_one_unread(&format!("for a in b{gap}{{\n        return\n    }}"));
+        assert_one_unread(&format!("elif a{gap}{{}}\n    else{gap}{{}}"));
+        let skipped = format!("; x{gap}{{}}");
+        assert_body(
+            &format!("{{\n    {skipped}\n}}"),
+            &[(3, Skipped, &skipped)],
+            &[(at(3, 5), "Expected a statement, found `;`.")],
+        );
+    }
+    assert_goes_on(
+        "\n    {\n        return\n    }",
+        at(4, 5),
+        "Expected a statement, found `{`.",
+    );
+}
+
+#[test]
+fn a_reserved_word_is_a_locals_name_only_in_its_block() {
+    /// The kinds of the values that are returned.
+    fn returned(body: &str) -> Vec<NodeKind> {
+        let (nodes, _) = outline(&format!("function f(try: Int)\n{{\n{body}}}\n"));
+        let values = nodes.windows(2).filter(|pair| pair[0].1 == Return);
+        values.map(|pair| pair[1].1).collect()
+    }
+    let block = "let match = 1\nreturn match\nreturn try";
+    for body in [
+        format!("if a {{\n{block}\n}}\n"),
+        format!("if a {{}} else {{\n{block}\n}}\n"),
+        format!("if a {{}} else if b {{\n{block}\n}}\n"),
+    ] {
+        assert_eq!(
+            returned(&format!("{body}return match\nreturn try\n")),
+            [Incomplete, Incomplete, Unread, Incomplete],
+            "{body}"
+        );
+        assert_eq!(
+            returned(&format!("let match = 1\n{body}return match\n")),
+            [Incomplete, Incomplete, Incomplete],
+            "{body}"
+        );
+    }
+    // The word is what it was in the next condition too.
+    assert_eq!(
+        returned("if a {\nlet match = 1\n} else if match b { 1 => c } {\nreturn match\n}\n"),
+        [Unread]
+    );
 }
 
 #[test]
@@ -2392,7 +2795,7 @@ fn a_body_with_no_closing_brace_is_a_problem_at_its_opening_one() {
 
 #[test]
 fn an_unread_statement_doesnt_hide_a_missing_closing_brace() {
-    let block = "if ok {\n        return \"a";
+    let block = "while ok {\n        return \"a";
     assert_body(
         &format!("{{\n    {block}"),
         &[(3, Unread, block)],
@@ -2413,6 +2816,22 @@ fn an_unread_statement_doesnt_hide_a_missing_closing_brace() {
                 "Expected `}` to close the body, found the end of the file.",
             ),
             (at(4, 5), "`fam` doesn't read `let _` yet."),
+        ],
+    );
+    assert_body(
+        "{ if a { let _ = \"b }",
+        &[
+            (3, If, "if a { let _ = \"b }"),
+            (4, Name, "a"),
+            (4, Block, "{ let _ = \"b }"),
+            (5, Unread, "let _ = \"b }"),
+        ],
+        &[
+            (
+                at(2, 1),
+                "Expected `}` to close the body, found the end of the file.",
+            ),
+            (at(2, 10), "`fam` doesn't read `let _` yet."),
         ],
     );
     assert_body(
@@ -3101,7 +3520,11 @@ fn a_declaration_line_inside_a_body_starts_a_new_declaration() {
         ("return", Return, &[unclosed][..]),
         ("var x = 1", Unread, &[unclosed, unread]),
         ("; x", Skipped, &[unclosed, broken]),
-        ("if ok {\n        while ok {", Unread, &[unclosed, unread]),
+        (
+            "while ok {\n        while ok {",
+            Unread,
+            &[unclosed, unread],
+        ),
         ("; {\n        return \"a\"", Skipped, &[unclosed, broken]),
     ] {
         let body = format!("{{\n    {statement}");
