@@ -386,7 +386,7 @@ impl Tree {
             .expect("a `NodeId` is made only by the tree that holds its node")
     }
 
-    /// Asserts that the tree is sound and prints back `text`, the whole text it was parsed from.
+    /// Asserts that the tree is sound: its ranges hold, and it prints back `text`, the whole text it was parsed from.
     #[cfg(any(test, fuzzing))]
     pub(crate) fn check(&self, text: &str) {
         self.check_ranges();
