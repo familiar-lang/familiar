@@ -208,6 +208,7 @@ fn an_unknown_name_is_a_problem_only_when_every_declaration_is_known() {
         ("function ()\n{}\n", true, &[]),
         ("type A = Int\n", true, &[]),
         ("say hello\n", true, &[]),
+        ("function h\n{}\n", true, &[]),
         ("function in()\n{}\n", true, &[Code::UnknownName]),
     ] {
         for function in [
@@ -231,17 +232,20 @@ fn a_built_in_function_is_named_as_one_unless_the_project_has_its_own() {
     for name in ["min", "max", "abs"] {
         let call = format!("function f() -> Int\n{{\n    return {name}(1)\n}}\n");
         let own = format!("function {name}(a: Int, b: Int) -> Int\n{{\n    return a\n}}\n");
+        let broken = format!("function {name} -> Int\n{{\n    return 1\n}}\n");
         // The source that isn't read may declare a function of any name.
         for all_read in [true, false] {
             let problems = checked(&[("a.fam", &call)], all_read);
             let found: Vec<_> = problems.iter().map(|p| (p.code(), p.reason())).collect();
             let reason = format!("`{name}` is built in, and `fam` doesn't read it yet.");
             assert_eq!(found, [(Code::UnknownName, reason.as_str())]);
-            assert_eq!(
-                codes(&[("a.fam", &call), ("b.fam", &own)], all_read),
-                [Code::ArgumentCount],
-                "{name}"
-            );
+            for (function, expected) in [(&own, &[Code::ArgumentCount][..]), (&broken, &[])] {
+                assert_eq!(
+                    codes(&[("a.fam", &call), ("b.fam", function)], all_read),
+                    expected,
+                    "{function}"
+                );
+            }
         }
     }
 }
@@ -259,16 +263,41 @@ fn a_private_function_is_looked_up_in_the_whole_project() {
     assert_eq!(codes(&three, true), []);
 }
 
+#[test]
+fn a_call_isnt_checked_when_a_function_of_the_name_has_no_parentheses() {
+    const BROKEN: &str = "function label -> String\n{\n    return \"a\"\n}\n";
+    const WHOLE: &str = "function label(count: Int) -> Int\n{\n    return count\n}\n";
+    for (body, expected) in [
+        ("return label(1)", &[][..]),
+        ("return label()", &[]),
+        ("return label(\"a\")", &[]),
+        (
+            "return label(count)\n    let count = 1",
+            &[Code::UsedBeforeLet],
+        ),
+        ("return label(other)", &[]),
+    ] {
+        let caller = format!("function f() -> String\n{{\n    {body}\n}}\n");
+        for [first, second] in [[BROKEN, WHOLE], [WHOLE, BROKEN]] {
+            let text = [first, second, &caller].join("\n");
+            let apart = [("a.fam", first), ("b.fam", second), ("c.fam", &caller)];
+            for sources in [&[("x.fam", text.as_str())][..], &apart] {
+                assert_eq!(codes(sources, true), expected, "{sources:?}");
+            }
+        }
+    }
+}
+
 /// The caller's folder may have a private function of its own in what wasn't read.
 #[test]
 fn a_call_isnt_checked_against_another_folders_private_function_when_a_source_isnt_read() {
     const FUNCTION: &str = "function f(a: Int) -> Int\n{\n    return a\n}\n";
     const CALL: &str = "function g() -> Int\n{\n    return f()\n}\n";
     let private = format!("private {FUNCTION}");
-    let own = format!("private function f -> Int\n{{\n    return 1\n}}\n\n{CALL}");
+    let below_unread = format!("say hello\n\n{CALL}");
     for (path, function, call, all_read, expected) in [
         ("a/x.fam", private.as_str(), CALL, false, &[][..]),
-        ("a/x.fam", &private, &own, true, &[]),
+        ("a/x.fam", &private, &below_unread, true, &[]),
         ("b/x.fam", &private, CALL, false, &[Code::ArgumentCount]),
         ("a/x.fam", FUNCTION, CALL, false, &[Code::ArgumentCount]),
     ] {

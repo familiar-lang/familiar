@@ -247,22 +247,22 @@ impl Tree {
             .filter(|token| is_code(token))
     }
 
-    /// The word that a function, a `let` or a parameter gives as a name, a reserved one too. `None` for a function when no `(` follows the word on its line.
+    /// The word where a function, a `let` or a parameter gives its name, a reserved one too. It may not be a function's name when no `(` follows it on its line.
     pub(crate) fn declared_word(&self, id: NodeId) -> Option<&Token> {
         let mut own = self.own(id);
         match self.kind(id) {
-            NodeKind::Function => {
-                self.child(id, NodeKind::Parameters)?;
-                own.skip_while(|token| token.text != "function").nth(1)
-            }
+            NodeKind::Function => own.skip_while(|token| token.text != "function").nth(1),
             NodeKind::Let => own.nth(1),
             NodeKind::Parameter => own.next(),
             _ => None,
         }
     }
 
-    /// Like `declared_word`, but `None` for a reserved word too.
+    /// Like `declared_word`, but `None` for a reserved word, and for a function when no `(` follows the word on its line.
     pub(crate) fn declared_name(&self, id: NodeId) -> Option<&Token> {
+        if self.kind(id) == NodeKind::Function {
+            self.child(id, NodeKind::Parameters)?;
+        }
         self.declared_word(id)
             .filter(|token| token.kind == TokenKind::Name)
     }

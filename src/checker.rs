@@ -134,7 +134,7 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
         && parses.iter().all(|parse| {
             let tree = &parse.tree;
             let mut declarations = tree.children(tree.root()).iter();
-            declarations.all(|&id| tree.declared_word(id).is_some())
+            declarations.all(|&id| tree.child(id, NodeKind::Parameters).is_some())
         });
     let mut problems = if all_known { unknown_types } else { Vec::new() };
     // A problem names the first function of a group, so only that one is kept, and none is searched for.
@@ -143,14 +143,16 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
     let mut by_name = Functions::new();
     for (order, function) in functions.iter().enumerate() {
         let parse = function.parse;
+        if let Some(word) = parse.tree.declared_word(function.id) {
+            by_name
+                .entry(word.text.as_str())
+                .and_modify(|only| *only = None)
+                .or_insert((!function.signature.broken).then_some((function, word)));
+        }
         let Some(token) = parse.tree.declared_name(function.id) else {
             continue;
         };
         let name = token.text.as_str();
-        by_name
-            .entry(name)
-            .and_modify(|only| *only = None)
-            .or_insert((!function.signature.broken).then_some((function, token)));
         // For each function in these two groups, one folder can call both it and this one.
         let (own, other) = if parse.tree.is_private(function.id) {
             (Group::PrivateIn(top_folder(&parse.path)), Group::Visible)
