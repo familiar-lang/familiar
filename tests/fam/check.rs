@@ -257,7 +257,7 @@ fn a_source_with_a_syntax_problem_gets_no_format_problem() {
     assert_eq!(locations(&run.stdout), ["a.fam:2", "b.fam:1"]);
 }
 
-/// Runs `fam` in the project folder `root` and in `notes` below it, and checks that both give the same.
+/// Makes `notes` in the project folder `root`, runs `fam` in both, and checks that both give the same. For a run that writes nothing.
 #[track_caller]
 fn fam_in_root_and_notes(root: &Path, args: &[&str]) -> Run {
     let notes = root.join("notes");
