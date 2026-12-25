@@ -1,0 +1,49 @@
+---
+source: tests/fam/cases.rs
+expression: golden
+---
+FAM0012  wrong type                            case.fam:8:16
+         This function returns `Int`, and this is `Bool`.
+
+FAM0011  unknown name                          case.fam:11:12
+         No parameter or local is named `seets` here. `let` declares a local.
+
+FAM0015  used before its let                   case.fam:16:16
+         `left` is used before its `let`.
+
+see      case.fam:17:9
+
+FAM0013  missing return                        case.fam:26:1
+         This function returns `String`, and its body can end here without a `return`.
+
+FAM0016  reassigned                            case.fam:32:9
+         `total` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there.
+
+see      case.fam:30:9
+
+FAM0009  name style                            case.fam:38:10
+         `say_hello` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
+
+FAM0010  reserved word                         case.fam:43:10
+         `match` is a reserved word, so nothing can have it as its name.
+
+FAM0008  name clash                            case.fam:53:10
+         Another function is named `room`, and a function called by name can't share it.
+
+see      case.fam:48:10
+
+FAM0017  header line                           case.fam:59:1
+         A function has no `access` line. Its header lines are `uses`, `fails`, `requires` and `ensures`.
+
+FAM0011  unknown name                          case.fam:66:23
+         `fam` reads no type named `Day` yet. It reads `Bool`, `Int` and `String`.
+
+FAM0005  syntax problem                        case.fam:78:18
+         Expected the end of the line, found a number.
+
+FAM0014  argument count                        case.fam:83:12
+         `discount` takes 1 argument, and this call passes 2.
+
+see      case.fam:76:10
+
+12 problems

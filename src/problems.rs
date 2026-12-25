@@ -212,7 +212,7 @@ pub(crate) struct Problem {
     location: Location,
     /// Why this is a problem, in `fam`'s own words. In a problem with `names`, each `{0}` stands for the first of them, each `{1}` for the second, and so on. `fam` never writes one of these that stands for itself. Any other brace is a brace, and so is every brace in a problem without `names`.
     reason: String,
-    /// The names in the code that the reason is about, in the order the reason counts them. They are project text and may hold control characters. A problem whose reason is about none leaves this out.
+    /// The names in the code that the reason is about, in the order the reason counts them. They are project text and may hold control characters. A name that `fam` itself knows, such as `max` or a reserved word, can stand in the reason instead. A problem with no name to list leaves this out.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     // `default` keeps the schema from requiring the field, here and on the two below, and writes no default.
     #[cfg_attr(test, schemars(default, length(min = 1), extend("sourceText" = true)))]

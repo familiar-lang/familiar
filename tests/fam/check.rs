@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::common::{Run, UNFORMATTED, codes, fam, problems};
-use crate::files::{FILE_LIMIT, FORMATTED, link_file, link_folder, project};
+use crate::files::{FILE_LIMIT, FORMATTED, bytes, link_file, link_folder, project};
 
 #[test]
 fn a_bad_project_file_prints_its_problem_and_exits_1() {
@@ -348,4 +348,33 @@ say hello
     let run = fam(root, &["chekc"]);
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
     assert!(run.stderr.contains("`check`"), "{}", run.stderr);
+}
+
+#[test]
+fn check_reports_names_and_types_end_to_end() {
+    let branches = include_bytes!("cases/branches.fam");
+    let dir = project(&[("branches.fam", branches)]);
+    let root = dir.path();
+    std::fs::create_dir(root.join("notes")).unwrap();
+
+    let run = fam_in_root_and_notes(root, &["check"]);
+    assert_eq!(
+        (run.code, run.stdout.as_str(), run.stderr.as_str()),
+        (0, "no problems\n", "")
+    );
+
+    let first_problems = include_bytes!("cases/first-problems.fam");
+    std::fs::write(root.join("first-problems.fam"), first_problems).unwrap();
+    let run = fam_in_root_and_notes(root, &["check"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    insta::assert_snapshot!("check_names_and_types", run.stdout);
+    let run = fam_in_root_and_notes(root, &["check", "--json"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    insta::assert_snapshot!("check_names_and_types_json", run.stdout);
+
+    let run = fam_in_root_and_notes(root, &["fmt"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    assert_eq!(codes(&run.stdout), ["FAM0010", "FAM0017", "FAM0005"]);
+    assert_eq!(bytes(&root.join("branches.fam")), branches);
+    assert_eq!(bytes(&root.join("first-problems.fam")), first_problems);
 }

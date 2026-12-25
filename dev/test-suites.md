@@ -22,7 +22,7 @@ Background for changing or debugging one of these. What every change must do is 
 
 ## The JSON goldens and the schema
 
-- The JSON form has a golden for a problem with a position, one for a problem about a whole file, one for a format problem, one for a problem with `names` and `see`, and one for the report `check_reads_a_project_end_to_end` gives.
+- The JSON form has a golden for a problem with a position, one for a problem about a whole file, one for a format problem, one for a problem with `names` and `see`, and one for the report that each of `check_reads_a_project_end_to_end` and `check_reports_names_and_types_end_to_end` gives.
 - `--json` is rendered from the same fields as the text for people, and has a schema file in the repo: `schemas/check.schema.json` for `check`. `schemars` generates it from the report types, so their doc comments are its descriptions. A unit test compares the file with the generated schema. Another validates real output against the file with `jsonschema`.
 
 ## Mutants
