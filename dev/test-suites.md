@@ -39,6 +39,10 @@ A mutant is the code with one small change, such as `<` to `<=`, a `match` arm d
 
 They live in `fuzz/`, with their own lock file, and run with cargo-fuzz on a nightly toolchain pinned in the CI workflow as `FUZZ_TOOLCHAIN`. Run one with `cargo +<that toolchain> fuzz run <target>`.
 
+- `source` runs its bytes as one source through all that `fam check` does with one. It asserts that the syntax tree is sound.
+- `format` runs one of `SOURCES`, with other gaps between its tokens, through the parser and the formatter. It asserts the four properties of the formatter.
+- `check` builds a source from whole lines, so that most short ones have no problem from parsing, and runs the checker on it. When `fam fmt` would write the source's formatted text, it runs the checker on that too. It asserts that each syntax tree is sound, that the formatted text has no problem from parsing, and that the checker finds the same problems in both texts, in the same order. It compares their codes and their words, since formatting moves the places.
+
 ## Tests that need a certain setup
 
 Some tests make a file link, take away read or write access to a file or a folder, or give a file another group.
