@@ -837,12 +837,15 @@ impl Parser<'_> {
     }
 
     /// Takes text that isn't read, and the lines below it that go on from it.
-    /// Text that ends at once is no text, so nothing goes on from it. That also ends the loop at a `{` that ends the text.
+    /// Nothing goes on from text that ends at once, since that is no text, or from text that ends at code. So `ends` is asked about each token once.
     fn take_text(&mut self, mut ends: impl FnMut(&Token) -> bool) {
         loop {
             let start = self.next_token_index;
             self.take_until(&mut ends);
-            if start == self.next_token_index || !self.take_to_code(goes_on_from_unread) {
+            if start == self.next_token_index
+                || self.next_token().is_some_and(is_code)
+                || !self.take_to_code(goes_on_from_unread)
+            {
                 return;
             }
         }

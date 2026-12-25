@@ -420,10 +420,15 @@ impl<'a> Body<'a> {
     }
 
     /// Ends the innermost block, and the names that its `let`s gave with it.
+    #[expect(
+        clippy::expect_used,
+        reason = "the walk leaves only a block that it entered"
+    )]
     fn end_block(&mut self) {
-        let Some(around) = self.around.pop() else {
-            return;
-        };
+        let around = self
+            .around
+            .pop()
+            .expect("the walk leaves only a block that it entered");
         let ended = replace(&mut self.block, around);
         self.block.ifs_blocks_end &= ended.ends;
         for name in ended.declared {

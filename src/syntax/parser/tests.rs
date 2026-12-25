@@ -2309,6 +2309,14 @@ fn a_block_may_open_below_its_if() {
         &[(at(3, 9), "Expected `{`, found the end of the line.")],
     );
     assert_body(
+        "{\n    if a\n    else {}\n}",
+        &[(3, If, "if a"), (4, Name, "a"), (3, Skipped, "else {}")],
+        &[
+            (at(3, 9), "Expected `{`, found the end of the line."),
+            (at(4, 5), "Expected a statement, found a reserved word."),
+        ],
+    );
+    assert_body(
         "{ if a }",
         &[(3, If, "if a"), (4, Name, "a")],
         &[(at(2, 8), "Expected `{`, found `}`.")],
