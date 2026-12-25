@@ -40,6 +40,16 @@ function r() uses Clock -> Int // FAM0005
     return "a"
 }
 
+function f() access public // FAM0017
+{
+    return
+}
+
+function k() -> Int access public // FAM0005
+{
+    return "a"
+}
+
 function s()
 -> String // FAM0005
 {
@@ -92,7 +102,7 @@ function n(seats: Int): String // FAM0005
 
 // A return type that was read still holds when the line below it isn't read.
 function x(a: Int) -> String
-where a > 0 // FAM0005
+where    a > 0 // FAM0017
 {
     return a // FAM0012
 }

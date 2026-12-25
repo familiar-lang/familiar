@@ -59,6 +59,7 @@ fn example(code: Code) -> Option<Build> {
         Code::ArgumentCount => Some(|| Some(returning("hello(1)"))),
         Code::UsedBeforeLet => Some(|| Some(starting("let text = name", "let name = 1"))),
         Code::Reassigned => Some(|| Some(starting("let name = 1", "name = 2"))),
+        Code::HeaderLine => Some(|| Some(edited("String\n{", "String\naccess   public\n{"))),
         Code::UnhandledFailure => None,
     }
 }
@@ -99,7 +100,8 @@ fn corrected(code: Code) -> Option<Build> {
         | Code::ReservedWord
         | Code::UnknownName
         | Code::WrongType
-        | Code::MissingReturn => Some(|| Some(project(&[("hello.fam", FORMATTED.as_bytes())]))),
+        | Code::MissingReturn
+        | Code::HeaderLine => Some(|| Some(project(&[("hello.fam", FORMATTED.as_bytes())]))),
         Code::TooLarge => Some(|| Some(project(&[("big.fam", b"// Small.\n")]))),
         Code::NameClash => Some(|| {
             let goodbye = FORMATTED.replace("hello()", "goodbye()");

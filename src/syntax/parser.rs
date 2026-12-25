@@ -9,6 +9,9 @@ mod tests;
 
 const HEADER_WORDS: [&str; 4] = ["uses", "fails", "requires", "ensures"];
 
+/// The first release's header words that no function has. A later one, such as `limit`, is a likely name too, so it isn't here.
+const OTHER_HEADER_WORDS: [&str; 5] = ["audit", "where", "access", "caller", "gives"];
+
 /// The problems are in the order found.
 pub(super) fn parse_file(
     path: &str,
@@ -242,18 +245,30 @@ impl Parser<'_> {
         }
         self.take_until(is_code);
         if self.next_token().is_some_and(starts_header_line) {
-            self.unread(
-                self.next_token_index,
-                function,
-                "header lines",
-                is_open_brace,
-            );
+            self.header_lines(function);
         }
         if self.peek() == Some(TokenKind::OpenBrace) {
             Ok(())
         } else {
             Err(self.expected("`{`"))
         }
+    }
+
+    /// The next token is the first line's word. Only that line gives a problem, since the lines under it aren't read.
+    fn header_lines(&mut self, function: NodeId) {
+        let index = self.next_token_index;
+        let word = self.next_word();
+        let mut others = OTHER_HEADER_WORDS.iter();
+        match others.find(|&&other| word == Some(other)) {
+            Some(other) => {
+                let own = listed(&HEADER_WORDS, "and");
+                let reason =
+                    format!("A function has no `{other}` line. Its header lines are {own}.");
+                self.report(index, Code::HeaderLine, reason);
+            }
+            None => self.report_unread(index, "header lines"),
+        }
+        self.take_unread(function, header_lines_end());
     }
 
     /// Takes the name a declaration, a parameter or a local gives, and what stands after it up to a token that `ends_gap`.
@@ -813,16 +828,24 @@ impl Parser<'_> {
         }
     }
 
-    /// The text goes into an `Unread` node and is reported at the token at `at`. Text that ends at once gives nothing.
-    /// The caller has taken any spaces, line breaks and comments before the text, so the node starts with code.
+    /// Like `take_unread`, and reports the text at the token at `at` when there is any.
     fn unread(&mut self, at: usize, parent: NodeId, form: &str, ends: impl FnMut(&Token) -> bool) {
+        if self.take_unread(parent, ends) {
+            self.report_unread(at, form);
+        }
+    }
+
+    /// The text goes into an `Unread` node. Text that ends at once gives none. Returns whether there is one.
+    /// The caller has taken any spaces, line breaks and comments before the text, so the node starts with code.
+    fn take_unread(&mut self, parent: NodeId, ends: impl FnMut(&Token) -> bool) -> bool {
         let start = self.next_token_index;
         self.take_text(ends);
-        if start < self.next_token_index {
-            self.report_unread(at, form);
+        let found = start < self.next_token_index;
+        if found {
             let node = self.tree.add(parent, NodeKind::Unread, start);
             self.end(node);
         }
+        found
     }
 
     /// The `Skipped` node starts at the text's first code. Text with no code in it gets no node.
@@ -1020,7 +1043,8 @@ fn not_a_declaration_reason() -> String {
 }
 
 fn starts_header_line(token: &Token) -> bool {
-    HEADER_WORDS.contains(&token.text.as_str())
+    let word = token.text.as_str();
+    HEADER_WORDS.contains(&word) || OTHER_HEADER_WORDS.contains(&word)
 }
 
 /// Whether `token` starts text that `fam` doesn't read yet: a `(` or an operator, which a `.` and a `[` count as, where a value starts or after one, and a `with`, a comparison operator or a `=>` after a value.
@@ -1097,6 +1121,42 @@ fn opens_body(mut may_open: bool) -> impl FnMut(&Token) -> bool {
     }
 }
 
+/// Like `opens_body`, for text that holds expressions: the `{` that opens the arms of a `match` doesn't count.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "`matches` is at most the number of tokens, and it goes down only from above 0"
+)]
+fn opens_body_past_arms() -> impl FnMut(&Token) -> bool {
+    let mut opens_body = opens_body(true);
+    // How many `match`es are still to open their arms.
+    let mut matches = 0_usize;
+    move |token| {
+        if token.text == "match" {
+            matches += 1;
+        }
+        let opens = opens_body(token);
+        if opens && matches > 0 {
+            matches -= 1;
+            return false;
+        }
+        opens
+    }
+}
+
+/// What ends a function's header lines: the `{` of its body. Their own blocks are taken whole.
+/// Outside those, a `{` that starts a line is always the body's, so a header line that breaks off doesn't take it.
+fn header_lines_end() -> impl FnMut(&Token) -> bool {
+    let mut opens_body = opens_body_past_arms();
+    let mut starts_line = false;
+    outside_braces(move |token| {
+        let ends = opens_body(token) || (starts_line && is_open_brace(token));
+        if token.kind != TokenKind::Space {
+            starts_line = token.kind == TokenKind::Newline;
+        }
+        ends
+    })
+}
+
 /// What ends the text of a parameter's type: the `,` or `)` after the parameter, the `{` of the body, or an `->` that isn't right after a `)`.
 /// One right after a `)` is a function type's own. Its own blocks are taken whole.
 fn type_end() -> impl FnMut(&Token) -> bool {
@@ -1134,26 +1194,10 @@ fn statement_end(open: usize) -> impl FnMut(&Token) -> bool {
 
 /// What ends the text of a condition: the `{` that opens its block, or what ends a statement. The arms of each `match` in it are taken whole, as its other blocks are.
 /// `open` is as for `text_end`.
-#[expect(
-    clippy::arithmetic_side_effects,
-    reason = "`matches` is at most the number of tokens, and it goes down only from above 0"
-)]
 fn condition_end(open: usize) -> impl FnMut(&Token) -> bool {
-    let mut opens_body = opens_body(true);
+    let mut opens_body = opens_body_past_arms();
     let mut ends = text_end(TokenKind::CloseBrace, goes_on_after, open);
-    // How many `match`es are still to open their arms.
-    let mut matches = 0_usize;
-    outside_braces(move |token| {
-        if token.text == "match" {
-            matches += 1;
-        }
-        let opens = opens_body(token);
-        if opens && matches > 0 {
-            matches -= 1;
-            return false;
-        }
-        opens || ends(token)
-    })
+    outside_braces(move |token| opens_body(token) || ends(token))
 }
 
 /// What ends text that may go on over several lines: a token of kind `closing`, or the end of a line.

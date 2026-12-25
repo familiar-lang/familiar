@@ -1040,6 +1040,97 @@ fn header_lines_with_no_body_are_two_problems() {
     );
 }
 
+#[test]
+fn only_a_whole_word_starts_another_declarations_header_lines() {
+    for (gap, position, expected) in [
+        ("\n", at(2, 1), "Expected `{`, found a name."),
+        (
+            " ",
+            at(1, 14),
+            "Expected `->` and a type, or `{`, found a name.",
+        ),
+    ] {
+        for word in ["audit", "where", "access", "caller", "gives"] {
+            let (_, problems) = outline(&format!("function f(){gap}{word} a\n{{}}\n"));
+            assert_eq!(found(&problems), [(Code::HeaderLine, position)], "{word}");
+            let reason = format!(
+                "A function has no `{word}` line. Its header lines are `uses`, `fails`, `requires` and `ensures`."
+            );
+            assert_eq!(problems[0].reason(), reason);
+        }
+        for word in [
+            "accessible",
+            "Access",
+            "limit",
+            "path",
+            "timeout",
+            "target",
+            "exits",
+        ] {
+            let skipped = format!("{word} a");
+            assert_function(
+                &format!("function f(){gap}{skipped}\n{{}}\n"),
+                &[
+                    (2, Parameters, "()"),
+                    (2, Skipped, &skipped),
+                    (2, Body, "{}"),
+                ],
+                &[(position, expected)],
+            );
+        }
+    }
+}
+
+/// Asserts that `header`, under the line `function f()`, is one `Unread` with one problem, at its first word, and that the `{` after it and `gap` is the body's.
+fn assert_header_lines(header: &str, gap: &str) {
+    let text = format!("function f()\n{header}{gap}{{\n    return\n}}");
+    let (nodes, problems) = outline(&text);
+    let expected = [
+        (1, Function, text.as_str()),
+        (2, Parameters, "()"),
+        (2, Unread, header),
+        (2, Body, "{\n    return\n}"),
+        (3, Return, "return"),
+    ];
+    assert_eq!(
+        nodes,
+        expected.map(|(depth, kind, text)| (depth, kind, text.to_owned()))
+    );
+    let positions: Vec<_> = problems.iter().map(Problem::position).collect();
+    assert_eq!(positions, [Some(at(2, 1))], "{text:?}");
+}
+
+#[test]
+fn a_brace_in_a_header_line_doesnt_open_the_body() {
+    for header in [
+        "requires match a { 1 => b, else => c }",
+        "where match a {\n    1 => b\n    else => c\n}",
+        "requires match a { 1 => b }\nensures match c { 1 => d }",
+        "requires match match a { 1 => 2 } { 2 => b }",
+        "requires match a { 1 => { if b { c } } }",
+        "requires a.all(b => { return b })",
+    ] {
+        for gap in ["\n", " "] {
+            assert_header_lines(header, gap);
+        }
+    }
+}
+
+#[test]
+fn a_header_line_that_breaks_off_doesnt_take_the_body() {
+    for header in [
+        "uses A,",
+        "requires a ==",
+        "requires g(",
+        "requires a =>",
+        "requires match a",
+    ] {
+        for gap in ["\n", "\n    ", " // why\n"] {
+            assert_header_lines(header, gap);
+        }
+    }
+}
+
 /// Asserts that `nodes` is every node in a `return` of `value`, that `problem` is the one problem, if any, and that the `return` on the line below is read.
 fn assert_returned(
     value: &str,
@@ -3235,6 +3326,17 @@ fn a_problem_in_the_first_lines_recovers_into_the_body() {
             &[parameters, (2, Skipped, "; x")],
             at(1, 14),
             "Expected `->` and a type, or `{`, found `;`.",
+        ),
+        // A parameter named `match` brings no arms.
+        (
+            "function f(a Int, match: Int) -> Int",
+            &[
+                (2, Parameters, "(a"),
+                (3, Parameter, "a"),
+                (2, Skipped, "Int, match: Int) -> Int"),
+            ],
+            at(1, 14),
+            "Expected `:` and the parameter's type, found a name.",
         ),
         // The `{` of a type doesn't open the body, and one after a type does.
         (

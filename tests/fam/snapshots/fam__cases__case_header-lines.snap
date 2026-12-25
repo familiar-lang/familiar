@@ -1,0 +1,45 @@
+---
+source: tests/fam/cases.rs
+expression: golden
+---
+FAM0017  header line                           case.fam:4:1
+         A function has no `access` line. Its header lines are `uses`, `fails`, `requires` and `ensures`.
+
+FAM0017  header line                           case.fam:10:1
+         A function has no `where` line. Its header lines are `uses`, `fails`, `requires` and `ensures`.
+
+FAM0011  unknown name                          case.fam:13:12
+         No parameter or local is named `cuont` here. `let` declares a local.
+
+FAM0005  syntax problem                        case.fam:17:1
+         `fam` doesn't read header lines yet.
+
+FAM0012  wrong type                            case.fam:19:22
+         `otherLine` takes `Int` here, and this is `String`.
+
+see      case.fam:3:10
+
+FAM0017  header line                           case.fam:23:1
+         A function has no `access` line. Its header lines are `uses`, `fails`, `requires` and `ensures`.
+
+FAM0005  syntax problem                        case.fam:30:1
+         `fam` doesn't read header lines yet.
+
+FAM0017  header line                           case.fam:38:27
+         A function has no `access` line. Its header lines are `uses`, `fails`, `requires` and `ensures`.
+
+FAM0017  header line                           case.fam:46:1
+         A function has no `access` line. Its header lines are `uses`, `fails`, `requires` and `ensures`.
+
+FAM0005  syntax problem                        case.fam:50:1
+         Expected `{`, found a declaration line.
+
+FAM0005  syntax problem                        case.fam:51:1
+         `fam` doesn't read header lines yet.
+
+FAM0012  wrong type                            case.fam:53:22
+         `otherLine` takes `Int` here, and this is `String`.
+
+see      case.fam:3:10
+
+12 problems

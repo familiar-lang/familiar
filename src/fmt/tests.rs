@@ -179,6 +179,7 @@ fn a_source_with_a_problem_from_parsing_has_no_format() {
             "function f()\n{\n    if a {} else {} else {}\n}\n",
             Code::Syntax,
         ),
+        ("function f()\naccess   public\n{}\n", Code::HeaderLine),
     ] {
         let parsed = parse(PATH, text);
         let codes: Vec<_> = parsed.problems.iter().map(Problem::code).collect();

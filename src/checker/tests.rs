@@ -284,7 +284,7 @@ fn a_call_that_isnt_checked_gives_no_type() {
     let private = format!("private {G}");
     // With no `->`, the question is whether the call gives a value at all.
     for arrow in [" -> Int", ""] {
-        for (parameters, clause) in [("g: () -> Int", ""), ("a: Int", "\nwhere a > 0")] {
+        for (parameters, clause) in [("g: () -> Int", ""), ("a: Int", "\nsay x")] {
             let text = format!("function f({parameters}){arrow}{clause}\n{BODY}");
             assert_eq!(codes(&[("x.fam", &text), ("y.fam", G)], true), [], "{text}");
         }
@@ -344,7 +344,7 @@ fn a_broken_first_line_may_declare_any_name() {
         ("(a: Int), b: Int) -> Int", "b", "", &[]),
         ("(var count: Int) -> Int", "count", "", &[]),
         ("(a: Int -> Int", "b", "", &[]),
-        ("(a: Int) -> Int\nwhere a > 0", "b", "", &[]),
+        ("(a: Int) -> Int\nsay x", "b", "", &[]),
         ("(a: Int) -> Int?", "b", "", &[Code::UnknownName]),
         ("(a: Int) -> Int\nuses Clock", "b", "", &[Code::UnknownName]),
         ("(a: Int) -> Int", "b", " x", &[Code::UnknownName]),
