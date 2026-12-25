@@ -18,7 +18,7 @@ Background for changing or debugging one of these. What every change must do is 
 - On each of `SOURCES`, the tests check all four properties, also with many other gaps between its tokens.
 - On each problem code's example and corrected example, the tests check all four properties when it has no problem from parsing. A corrected example never has one.
 - Any other source a test passes through `fam check` clean is only checked to be in the one format.
-- `properties` is built for the fuzz target too, so the product code's lints apply to it, not the allowances `clippy.toml` gives tests.
+- `properties` is built for the `format` fuzz target too, so the product code's lints apply to it, not the allowances `clippy.toml` gives tests.
 
 ## The JSON goldens and the schema
 
