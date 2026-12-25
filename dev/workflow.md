@@ -82,7 +82,7 @@ When a ruling changes what an issue asks for, or a name it uses, the main sessio
 
 After the last read, the main session checks the fix for a minor finding, and every other change also goes to the lead reviewer, such as an important fix, a fix for red CI or a rebase with conflicts. The lead reviewer ends each ruling and each check with a verdict, so its approval covers what lands. A new last read never replaces one that asked for changes. A finding still open after the lead reviewer's check parks the work for the maintainer.
 
-The PR's reviews table shows each reviewer's last verdict and the range it covers, with no lead row when there was no last read. A second early round's two fresh reviewers get a row each. A change that no reviewer read, such as a fix for a minor finding, is named under "Not verified".
+The PR's reviews table shows each reviewer's last verdict and the range it covers, with no lead row when there was no last read. A second early round's two fresh reviewers get a row each. A change that no reviewer read, such as a fix for a minor finding, is named under "Not verified". A PR that gets no review has no table. Under `## Reviews` it has a line that starts with `None:` and says why.
 
 ## The ledger
 
