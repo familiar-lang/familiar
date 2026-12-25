@@ -4,7 +4,9 @@
 # Dependabot pushes, so scripts/ship.sh refuses its PR, and Dependabot's text
 # isn't ours to edit. The new PR lands through ship.sh once CI passes, and
 # Dependabot's is closed with a link to it. An update that needs a code change,
-# or brings in a crate that owns a layer, is parked for the maintainer.
+# or brings in a crate that owns a layer, is parked for the maintainer. When
+# both cargo PRs are open, the root's goes first: it may move fuzz/Cargo.lock
+# too, as "What a change brings with it" in dev/testing.md says.
 version: 2
 updates:
   - package-ecosystem: cargo

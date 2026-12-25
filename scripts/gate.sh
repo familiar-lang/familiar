@@ -2,6 +2,7 @@
 # Verifies the tree: bash scripts/gate.sh
 #
 # Runs, in order: the format check of the package and of the fuzz crate,
+# the check that both lock files agree on the crates `fam` is built from,
 # clippy with warnings as errors, clippy again on the library built with
 # `--cfg fuzzing`, clippy for each supported target but the host, the tests,
 # a search for the em dash and for markers of unfinished work in every file git
@@ -18,6 +19,14 @@ cd "$(dirname "$0")/.."
 
 cargo fmt --all --check || fail "format"
 cargo fmt --manifest-path fuzz/Cargo.toml --check || fail "format"
+built_from() { cargo tree --locked "$@" -p fam -e no-dev --target all --prefix none --no-dedupe | sort -u; }
+# Not read inside the diff: a `cargo tree` that fails in `<(...)` stops nothing,
+# and two empty lists are equal.
+root=$(built_from) || fail "cargo tree fails on Cargo.lock"
+fuzz=$(built_from --manifest-path fuzz/Cargo.toml) ||
+    fail 'cargo tree fails on fuzz/Cargo.lock. "What a change brings with it" in dev/testing.md says how to mend it.'
+diff -U0 --label Cargo.lock --label fuzz/Cargo.lock <(echo "$root") <(echo "$fuzz") ||
+    fail 'the lock files differ on a crate `fam` is built from. "What a change brings with it" in dev/testing.md says how to mend it.'
 cargo clippy --locked --all-targets -- -D warnings || fail "clippy"
 # Flags after `--` reach only `fam`, so the dependencies aren't rebuilt for `cfg(fuzzing)`.
 cargo clippy --locked --lib -- --cfg fuzzing -D warnings || fail "clippy"
