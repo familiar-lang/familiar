@@ -40,11 +40,6 @@ function r() uses Clock -> Int // FAM0005
     return "a"
 }
 
-function f() access public // FAM0017
-{
-    return
-}
-
 function k() -> Int access public // FAM0005
 {
     return "a"

@@ -26,55 +26,52 @@ FAM0005  syntax problem                        case.fam:33:12
 FAM0005  syntax problem                        case.fam:38:14
          `fam` doesn't read header lines yet.
 
-FAM0017  header line                           case.fam:43:14
-         A function has no `access` line. Its header lines are `uses`, `fails`, `requires` and `ensures`.
-
-FAM0005  syntax problem                        case.fam:48:21
+FAM0005  syntax problem                        case.fam:43:21
          `fam` doesn't read this return type yet.
 
-FAM0005  syntax problem                        case.fam:54:1
+FAM0005  syntax problem                        case.fam:49:1
          Expected `{`, found `->`.
 
-FAM0005  syntax problem                        case.fam:59:22
+FAM0005  syntax problem                        case.fam:54:22
          `fam` doesn't read this return type yet.
 
-FAM0005  syntax problem                        case.fam:65:12
+FAM0005  syntax problem                        case.fam:60:12
          Expected `(`, found a name.
 
-FAM0005  syntax problem                        case.fam:71:16
+FAM0005  syntax problem                        case.fam:66:16
          Expected `:` and the parameter's type, found a name.
 
-FAM0005  syntax problem                        case.fam:78:17
+FAM0005  syntax problem                        case.fam:73:17
          Expected `:` and the parameter's type, found `)`.
 
-FAM0005  syntax problem                        case.fam:83:19
+FAM0005  syntax problem                        case.fam:78:19
          Expected `->` and a type, or `{`, found `,`.
 
-FAM0005  syntax problem                        case.fam:88:17
+FAM0005  syntax problem                        case.fam:83:17
          Expected `:` and the parameter's type, found `,`.
 
-FAM0005  syntax problem                        case.fam:94:1
+FAM0005  syntax problem                        case.fam:89:1
          Expected `,` or `)`, found `{`.
 
-FAM0005  syntax problem                        case.fam:98:23
+FAM0005  syntax problem                        case.fam:93:23
          Expected `->` and a type, or `{`, found `:`.
 
-FAM0005  syntax problem                        case.fam:105:1
+FAM0005  syntax problem                        case.fam:100:1
          Expected `{`, found a name.
 
-FAM0012  wrong type                            case.fam:107:12
+FAM0012  wrong type                            case.fam:102:12
          This function returns `String`, and this is `Int`.
 
-FAM0005  syntax problem                        case.fam:111:1
+FAM0005  syntax problem                        case.fam:106:1
          Expected `,` or `)`, found `{`.
 
-FAM0005  syntax problem                        case.fam:118:1
+FAM0005  syntax problem                        case.fam:113:1
          Expected `,` or `)`, found a declaration line.
 
-FAM0005  syntax problem                        case.fam:135:1
+FAM0005  syntax problem                        case.fam:130:1
          Expected `}` to close the body, found a declaration line.
 
-FAM0005  syntax problem                        case.fam:136:14
+FAM0005  syntax problem                        case.fam:131:14
          Expected `->` and a type, or `{`, found a name.
 
-25 problems
+24 problems

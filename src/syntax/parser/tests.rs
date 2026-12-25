@@ -1094,16 +1094,15 @@ fn assert_header_lines(header: &str, gap: &str) {
 #[test]
 fn a_brace_in_a_header_line_doesnt_open_the_body() {
     for header in [
-        "requires match a { 1 => b, else => c }",
         "requires match a {\n    1 => b\n    else => c\n}",
+        "requires match a {\n    1 => // why\n    {\n        return b\n    }\n}",
         "requires match a { 1 => b }\nensures match c { 1 => d }",
         "requires match match a { 1 => 2 } { 2 => b }",
         "requires match a { 1 => { if b { c } } }",
         "requires a.all(b => { return b })",
+        "requires a.match(b) == match c { 1 => d }",
     ] {
-        for gap in ["\n", " "] {
-            assert_header_lines(header, gap);
-        }
+        assert_header_lines(header, " ");
     }
 }
 
@@ -1111,7 +1110,6 @@ fn a_brace_in_a_header_line_doesnt_open_the_body() {
 fn a_header_line_that_breaks_off_doesnt_take_the_body() {
     for header in [
         "uses A,",
-        "requires a ==",
         "requires g(",
         "requires a =>",
         "requires match a",

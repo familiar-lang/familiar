@@ -1122,10 +1122,13 @@ fn expressions_end(mut ends: impl FnMut(&Token) -> bool) -> impl FnMut(&Token) -
     let mut opens_body = opens_body(true);
     // How many `match`es are still to open their arms.
     let mut matches = 0_usize;
+    // A `match` right after a `.` is a method's name and has no arms.
+    let mut after_dot = false;
     outside_braces(move |token| {
-        if token.text == "match" {
+        if token.text == "match" && !after_dot {
             matches += 1;
         }
+        after_dot = token.text == ".";
         let mut opens = opens_body(token);
         if opens && matches > 0 {
             matches -= 1;
