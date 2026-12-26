@@ -269,6 +269,7 @@ fn own(path: &str, text: &str) -> String {
 
 #[test]
 fn guarantee_8_a_name_windows_changes_opens_what_was_listed() {
+    // None is in the one format, so `fam fmt` writes each, and a write that goes to another file shows.
     let paths = [
         "sub/b.fam",
         "sub./b.fam",
@@ -279,14 +280,13 @@ fn guarantee_8_a_name_windows_changes_opens_what_was_listed() {
     ];
     attack(
         |project, _| {
-            let texts = paths.map(|path| (path, own(path, UNFORMATTED)));
-            let files = texts
-                .each_ref()
-                .map(|(path, text)| (*path, text.as_bytes()));
-            fill(&as_written(project), &files);
+            let root = as_written(project);
+            for path in paths {
+                fill(&root, &[(path, own(path, UNFORMATTED).as_bytes())]);
+            }
         },
         |command, run, project| {
-            let left = if command == ["fmt"] {
+            let text = if command == ["fmt"] {
                 assert_eq!(
                     (run.code, run.stdout.as_str(), run.stderr.as_str()),
                     (
@@ -305,7 +305,7 @@ fn guarantee_8_a_name_windows_changes_opens_what_was_listed() {
             for path in paths {
                 assert_eq!(
                     bytes(&root.join(path)),
-                    own(path, left).as_bytes(),
+                    own(path, text).as_bytes(),
                     "{path}"
                 );
             }
