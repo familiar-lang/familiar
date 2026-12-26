@@ -1,6 +1,6 @@
 use super::{Signature, check};
 use crate::problems::{Code, Problem, Report};
-use crate::syntax::{NodeKind, Step, TokenKind, parse};
+use crate::syntax::{NodeKind, Step, parse};
 
 const F: &str = "function f()\n{}\n";
 
@@ -477,11 +477,35 @@ function lowest(first: Int, second: Int) -> Int
     return second
 }
 "#;
+    const SEATS: &str = "function seats(isOpen: Bool, isLate: Bool, count: Int) -> Int
+{
+    if isOpen {
+        if isLate {
+            let size = 1
+            if count == size {
+                return 2
+            }
+
+            if count < size {
+                return count
+            } else {
+                return size
+            }
+        }
+
+        let size = 2
+        return size
+    }
+
+    return count
+}
+";
     let printed =
         |problems: [Vec<Problem>; 2]| Report::new(problems.into_iter().flatten().collect()).text();
     for source in [
         include_str!("../../tests/fam/cases/branches.fam"),
         TICKET_PRICE,
+        SEATS,
     ] {
         let clean = parse("x.fam", source);
         let found = checked(&[("x.fam", source)], true);
@@ -492,18 +516,12 @@ function lowest(first: Int, second: Int) -> Int
         );
         let mut start = 0;
         for step in clean.tree.walk() {
-            let Step::Token(kind, token) = step else {
+            let Step::Token(_, token) = step else {
                 continue;
             };
             let (above, rest) = source.split_at(start);
             let below = rest.strip_prefix(token).unwrap();
             start += token.len();
-            if matches!(
-                kind,
-                TokenKind::Space | TokenKind::Newline | TokenKind::Comment
-            ) {
-                continue;
-            }
             for text in [
                 format!("{above}{below}"),
                 format!("{above}{token} {token}{below}"),
