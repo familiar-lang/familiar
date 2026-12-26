@@ -12,7 +12,6 @@ use crate::tests::{PATH, at};
 /// The reason for a statement that isn't read.
 const NOT_READ: &str = "`fam` doesn't read this statement yet.";
 
-/// The reason for an expression that isn't read.
 const EXPRESSION_NOT_READ: &str = "`fam` doesn't read this expression yet.";
 
 /// Every problem in a source's text has a position.
@@ -21,6 +20,91 @@ fn found(problems: &[Problem]) -> Vec<(Code, Position)> {
         .iter()
         .map(|problem| (problem.code(), problem.position().unwrap()))
         .collect()
+}
+
+/// Every node below the root, in the order of the text, each as its depth, its kind and its text, and the problems by position.
+/// It also checks the tree with `Tree::check`, and that no node below the root is empty.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "the depth stays below the number of nodes"
+)]
+fn outline(text: &str) -> (Vec<(usize, NodeKind, String)>, Vec<Problem>) {
+    let Parse {
+        tree, mut problems, ..
+    } = parse(PATH, text);
+    tree.check(text);
+    problems.sort_by_key(Problem::position);
+    let mut nodes = Vec::new();
+    let mut stack = vec![(0, tree.root())];
+    while let Some((depth, id)) = stack.pop() {
+        if depth > 0 {
+            assert_ne!(tree.text_of(id), "", "{:?} in {text:?}", tree.kind(id));
+            nodes.push((depth, tree.kind(id), tree.text_of(id)));
+        }
+        let children = tree.children(id).iter().rev();
+        stack.extend(children.map(|&child| (depth + 1, child)));
+    }
+    (nodes, problems)
+}
+
+/// Asserts that `nodes` is every node that `outline` gives for `text`, and returns the problems that it gives.
+fn assert_nodes(text: &str, nodes: &[(usize, NodeKind, &str)]) -> Vec<Problem> {
+    let (found, problems) = outline(text);
+    let found: Vec<_> = found
+        .iter()
+        .map(|(depth, kind, text)| (*depth, *kind, text.as_str()))
+        .collect();
+    assert_eq!(found, nodes, "{text:?}");
+    problems
+}
+
+/// Asserts `nodes` as `assert_nodes` does, and that `problems` is every problem, in order of position, each a FAM0005 given as its position and its reason.
+fn assert_parses(text: &str, nodes: &[(usize, NodeKind, &str)], problems: &[(Position, &str)]) {
+    let found = assert_nodes(text, nodes);
+    let found: Vec<_> = found
+        .iter()
+        .map(|problem| {
+            (
+                problem.code(),
+                problem.position().unwrap(),
+                problem.reason(),
+            )
+        })
+        .collect();
+    let expected: Vec<_> = problems
+        .iter()
+        .map(|&(position, reason)| (Syntax, position, reason))
+        .collect();
+    assert_eq!(found, expected, "{text:?}");
+}
+
+/// Asserts that `text` is one function, down to its last line, and that `parts` is every node below it. `problems` is as for `assert_parses`.
+fn assert_function(text: &str, parts: &[(usize, NodeKind, &str)], problems: &[(Position, &str)]) {
+    let function = (1, Function, text.trim_end_matches(['\r', '\n']));
+    assert_parses(text, &[&[function], parts].concat(), problems);
+}
+
+/// Puts `body` under the line `function f()`, and asserts that `statements` is every node below the body. `problems` is as for `assert_parses`.
+fn assert_body(body: &str, statements: &[(usize, NodeKind, &str)], problems: &[(Position, &str)]) {
+    let parts = [(2, Parameters, "()"), (2, Body, body)];
+    assert_function(
+        &format!("function f()\n{body}\n"),
+        &[&parts, statements].concat(),
+        problems,
+    );
+}
+
+/// Asserts that `statement`, with `return "ok"` on the line below it, is one `Unread` that gives one problem, and that the `return` is read.
+fn assert_one_unread(statement: &str) {
+    assert_body(
+        &format!("{{\n    {statement}\n    return \"ok\"\n}}"),
+        &[
+            (3, Unread, statement),
+            (3, Return, "return \"ok\""),
+            (4, NodeKind::String, "\"ok\""),
+        ],
+        &[(at(3, 5), NOT_READ)],
+    );
 }
 
 #[test]
@@ -200,92 +284,6 @@ fn a_comment_never_silences_a_problem() {
         &[(1, Skipped, "say x")],
     );
     assert_eq!(found(&problems), [(NotADeclaration, at(3, 1))]);
-}
-
-/// Every node below the root, in the order of the text, each as its depth, its kind and its text, and the problems by position.
-/// It also checks the tree with `Tree::check`, and that no node below the root is empty.
-#[expect(
-    clippy::arithmetic_side_effects,
-    reason = "the depth stays below the number of nodes"
-)]
-fn outline(text: &str) -> (Vec<(usize, NodeKind, String)>, Vec<Problem>) {
-    let Parse {
-        tree, mut problems, ..
-    } = parse(PATH, text);
-    tree.check(text);
-    problems.sort_by_key(Problem::position);
-    let mut nodes = Vec::new();
-    let mut stack = vec![(0, tree.root())];
-    while let Some((depth, id)) = stack.pop() {
-        if depth > 0 {
-            assert_ne!(tree.text_of(id), "", "{:?} in {text:?}", tree.kind(id));
-            nodes.push((depth, tree.kind(id), tree.text_of(id)));
-        }
-        let children = tree.children(id).iter().rev();
-        stack.extend(children.map(|&child| (depth + 1, child)));
-    }
-    (nodes, problems)
-}
-
-/// Asserts that `nodes` is every node below the root of `text`, in the order of the text, each as its depth, its kind and its text.
-/// Returns every problem, in order of position.
-fn assert_nodes(text: &str, nodes: &[(usize, NodeKind, &str)]) -> Vec<Problem> {
-    let (found, problems) = outline(text);
-    let found: Vec<_> = found
-        .iter()
-        .map(|(depth, kind, text)| (*depth, *kind, text.as_str()))
-        .collect();
-    assert_eq!(found, nodes, "{text:?}");
-    problems
-}
-
-/// Asserts `nodes` as `assert_nodes` does, and that `problems` is every problem, in order of position, each a FAM0005 given as its position and its reason.
-fn assert_parses(text: &str, nodes: &[(usize, NodeKind, &str)], problems: &[(Position, &str)]) {
-    let found = assert_nodes(text, nodes);
-    let found: Vec<_> = found
-        .iter()
-        .map(|problem| {
-            (
-                problem.code(),
-                problem.position().unwrap(),
-                problem.reason(),
-            )
-        })
-        .collect();
-    let expected: Vec<_> = problems
-        .iter()
-        .map(|&(position, reason)| (Syntax, position, reason))
-        .collect();
-    assert_eq!(found, expected, "{text:?}");
-}
-
-/// Asserts that `text` is one function, down to its last line, and that `parts` is every node below it. `problems` is as for `assert_parses`.
-fn assert_function(text: &str, parts: &[(usize, NodeKind, &str)], problems: &[(Position, &str)]) {
-    let function = (1, Function, text.trim_end_matches(['\r', '\n']));
-    assert_parses(text, &[&[function], parts].concat(), problems);
-}
-
-/// Puts `body` under the line `function f()`, and asserts that `statements` is every node below the body. `problems` is as for `assert_parses`.
-fn assert_body(body: &str, statements: &[(usize, NodeKind, &str)], problems: &[(Position, &str)]) {
-    let parts = [(2, Parameters, "()"), (2, Body, body)];
-    assert_function(
-        &format!("function f()\n{body}\n"),
-        &[&parts, statements].concat(),
-        problems,
-    );
-}
-
-/// Asserts that `statement`, with `return "ok"` on the line below it, is one `Unread` that gives one problem, and that the `return` is read.
-fn assert_one_unread(statement: &str) {
-    assert_body(
-        &format!("{{\n    {statement}\n    return \"ok\"\n}}"),
-        &[
-            (3, Unread, statement),
-            (3, Return, "return \"ok\""),
-            (4, NodeKind::String, "\"ok\""),
-        ],
-        &[(at(3, 5), NOT_READ)],
-    );
 }
 
 #[test]
@@ -3066,16 +3064,15 @@ fn other_declaration_kinds_are_unread() {
             );
         }
     }
-    assert_parses(
-        "main x\n",
-        &[(1, Declaration, "main x")],
-        &[(at(1, 1), "`fam` doesn't read `main` declarations yet.")],
-    );
-    assert_parses(
-        "mcp x\n",
-        &[(1, Declaration, "mcp x")],
-        &[(at(1, 1), "`fam` doesn't read `mcp` declarations yet.")],
-    );
+    for word in ["main", "mcp"] {
+        let text = format!("{word} x");
+        let reason = format!("`fam` doesn't read `{word}` declarations yet.");
+        assert_parses(
+            &format!("{text}\n"),
+            &[(1, Declaration, &text)],
+            &[(at(1, 1), &reason)],
+        );
+    }
 }
 
 #[test]
@@ -3086,18 +3083,15 @@ fn a_declaration_with_export_is_unread() {
         ("private export function f() -> String", 9),
         ("export type A = Int", 1),
     ] {
-        let text = format!("{first_line}\n{{\n    return \"a\"\n}}");
-        assert_parses(
-            &format!("{text}\n"),
-            &[(1, Declaration, &text)],
-            &[(at(1, column), "`fam` doesn't read `export` yet.")],
-        );
+        for block in ["{\n    return \"a\"\n}", "{\n}"] {
+            let text = format!("{first_line}\n{block}");
+            assert_parses(
+                &format!("{text}\n"),
+                &[(1, Declaration, &text)],
+                &[(at(1, column), "`fam` doesn't read `export` yet.")],
+            );
+        }
     }
-    assert_parses(
-        "export function f()\n{\n}\n",
-        &[(1, Declaration, "export function f()\n{\n}")],
-        &[(at(1, 1), "`fam` doesn't read `export` yet.")],
-    );
 }
 
 #[test]
