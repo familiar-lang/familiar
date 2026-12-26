@@ -22,7 +22,7 @@ Background for changing or debugging one of these. What every change must do is 
 
 ## The schema
 
-- `--json` is rendered from the same fields as the text for people, and has a schema file in the repo: `schemas/check.schema.json` for `check`. `schemars` generates it from the report types, so their doc comments are its descriptions. A unit test compares the file with the generated schema. Another validates real output against the file with `jsonschema`.
+`--json` has a schema file in the repo: `schemas/check.schema.json` for `check`. `schemars` generates it from the report types, so their doc comments are its descriptions. A unit test compares the file with the generated schema. Another validates real output against the file with `jsonschema`.
 
 ## Mutants
 
