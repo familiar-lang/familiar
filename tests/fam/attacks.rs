@@ -558,6 +558,12 @@ fn source_that_never_closes_what_it_opens_is_checked_in_time() {
         "if b {\n".repeat(20_000),
         "\n".repeat(160_000)
     );
+    // A walk through all the calls inside each call is slow here.
+    let inside = format!(
+        "function m()\n{{\n    return g({}1{}",
+        "g(".repeat(30_000),
+        ")".repeat(30_000)
+    );
     attack(
         |project, _| {
             fill(
@@ -566,14 +572,14 @@ fn source_that_never_closes_what_it_opens_is_checked_in_time() {
                     ("blocks.fam", blocks.as_bytes()),
                     ("calls.fam", calls.as_bytes()),
                     ("comparisons.fam", comparisons.as_bytes()),
+                    ("inside.fam", inside.as_bytes()),
                 ],
             );
         },
         |command, run, _| {
             assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
-            let codes = [("FAM0005", 1), ("FAM0005", 2), ("FAM0005", 2)];
-            let paths = ["blocks.fam", "calls.fam", "comparisons.fam"];
-            assert_reports(&run.stdout, &codes, &paths);
+            let paths = ["blocks.fam", "calls.fam", "comparisons.fam", "inside.fam"];
+            assert_reports(&run.stdout, &[("FAM0005", 7)], &paths);
         },
     );
 }

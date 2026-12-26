@@ -107,7 +107,7 @@ function reservedArgument(in: Int) -> Int // FAM0010
     return add(in) // FAM0014
 }
 
-// A call that isn't read to its end is one problem. The arguments above it are still checked, and so is a whole call in it.
+// A call that isn't read to its end is one problem. The arguments above it are still checked, and so is a whole call in it, but not one in the last argument before a `)` that is missing.
 
 function notRead(count: Int) -> Int
 {
@@ -235,3 +235,13 @@ function noArgument() -> Int
 
 function noQuote() -> Int
 { return add(1, "a) } // FAM0005
+
+// A `)` that is missing may go anywhere in the last argument before it, so no call and no comparison there is checked. A parameter or a local still is.
+
+function noParenthesisAroundCalls() -> Int
+{
+    return add(1, add(1 == "a", nmae, add(1) == add(1)) // FAM0011
+} // FAM0005
+
+function noParenthesisAroundACallOnOneLine() -> Int
+{ return add(add(1) } // FAM0005

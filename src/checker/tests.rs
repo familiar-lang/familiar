@@ -1,6 +1,6 @@
 use super::{Signature, check};
-use crate::problems::{Code, Problem};
-use crate::syntax::{NodeKind, parse};
+use crate::problems::{Code, Problem, Report};
+use crate::syntax::{NodeKind, Step, TokenKind, parse};
 
 const F: &str = "function f()\n{}\n";
 
@@ -438,6 +438,92 @@ fn a_function_gives_the_same_problems_whatever_is_checked_before_it() {
                 })
                 .collect();
             assert_eq!(found, expected, "{first}{second}");
+        }
+    }
+}
+
+#[test]
+fn a_lost_or_doubled_token_gives_no_problem_from_checking() {
+    const TICKET_PRICE: &str = r#"// What a ticket costs, in crowns.
+function ticketPrice(row: String, age: Int) -> Int
+{
+    let isFront = rowNumber(row) == 1
+    if isFront {
+        if age < 18 {
+            return 40
+        } else {
+            return lowest(lowest(120, 90), age)
+        }
+    } else {
+        return 60
+    }
+}
+
+function rowNumber(row: String) -> Int
+{
+    if row == "A" {
+        return 1
+    }
+
+    return 2
+}
+
+function lowest(first: Int, second: Int) -> Int
+{
+    if first < second {
+        return first
+    }
+
+    return second
+}
+"#;
+    let printed =
+        |problems: [Vec<Problem>; 2]| Report::new(problems.into_iter().flatten().collect()).text();
+    for source in [
+        include_str!("../../tests/fam/cases/branches.fam"),
+        TICKET_PRICE,
+    ] {
+        let clean = parse("x.fam", source);
+        let found = checked(&[("x.fam", source)], true);
+        assert!(
+            clean.problems.is_empty() && found.is_empty(),
+            "{}{source}",
+            printed([clean.problems, found])
+        );
+        let mut start = 0;
+        for step in clean.tree.walk() {
+            let Step::Token(kind, token) = step else {
+                continue;
+            };
+            let (above, rest) = source.split_at(start);
+            let below = rest.strip_prefix(token).unwrap();
+            start += token.len();
+            if matches!(
+                kind,
+                TokenKind::Space | TokenKind::Newline | TokenKind::Comment
+            ) {
+                continue;
+            }
+            for text in [
+                format!("{above}{below}"),
+                format!("{above}{token} {token}{below}"),
+            ] {
+                // The comma that a lost last argument leaves behind passes nothing, so the call is one argument short, with the comma and without it.
+                let expected: &[Code] = if text.contains(", )") {
+                    &[Code::ArgumentCount]
+                } else {
+                    &[]
+                };
+                let problems = parse("x.fam", &text).problems;
+                let found = checked(&[("x.fam", &text)], true);
+                let codes: Vec<_> = found.iter().map(Problem::code).collect();
+                // A text that still parses may give any problem.
+                assert!(
+                    problems.is_empty() || codes == expected,
+                    "{}{text}",
+                    printed([problems, found])
+                );
+            }
         }
     }
 }
