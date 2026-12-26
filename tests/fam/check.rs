@@ -75,22 +75,19 @@ fn a_bad_project_file_doesnt_hide_an_unknown_name_and_a_source_that_isnt_read_do
     }
 }
 
-/// In the order `fam check` printed them.
-fn locations(stdout: &str) -> Vec<&str> {
-    stdout
-        .lines()
-        .filter(|line| line.starts_with("FAM"))
-        .filter_map(|line| line.rsplit("  ").next())
-        .collect()
-}
-
 #[test]
 fn check_reports_problems_from_every_file_in_path_order() {
     let dir = project(&[("b.fam", b"\xff"), ("a/x.fam", b"\xff")]);
-    let run = fam(dir.path(), &["check"]);
+    let run = fam(dir.path(), &["check", "--json"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    assert_eq!(locations(&run.stdout), ["a/x.fam:1", "b.fam:1"]);
-    assert!(run.stdout.ends_with("\n2 problems\n"), "{}", run.stdout);
+    let report: serde_json::Value = serde_json::from_str(&run.stdout).unwrap();
+    assert_eq!(
+        problems(&report),
+        [
+            ("FAM0001", "a/x.fam", Some(1)),
+            ("FAM0001", "b.fam", Some(1)),
+        ]
+    );
 }
 
 #[test]
@@ -98,7 +95,12 @@ fn check_escapes_del_and_c1_in_a_printed_path() {
     let dir = project(&[("\u{7f}\u{9b}.fam", b"\xff")]);
     let run = fam(dir.path(), &["check"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    assert_eq!(locations(&run.stdout), [r"\u{7f}\u{9b}.fam:1"]);
+    assert_eq!(codes(&run.stdout), ["FAM0001"]);
+    let first_line = run.stdout.lines().next().unwrap();
+    assert!(
+        first_line.ends_with(r"  \u{7f}\u{9b}.fam:1"),
+        "{first_line}"
+    );
 }
 
 #[cfg(unix)]
@@ -107,7 +109,12 @@ fn check_escapes_esc_lf_and_cr_in_a_printed_path() {
     let dir = project(&[("a\u{1b}\n\r.fam", b"\xff")]);
     let run = fam(dir.path(), &["check"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    assert_eq!(locations(&run.stdout), [r"a\u{1b}\u{a}\u{d}.fam:1"]);
+    assert_eq!(codes(&run.stdout), ["FAM0001"]);
+    let first_line = run.stdout.lines().next().unwrap();
+    assert!(
+        first_line.ends_with(r"  a\u{1b}\u{a}\u{d}.fam:1"),
+        "{first_line}"
+    );
 }
 
 #[cfg(unix)]
@@ -231,11 +238,13 @@ fn a_crlf_checkout_is_one_problem_per_file_and_fmt_fixes_it() {
     let crlf = FORMATTED_CAFE.replace('\n', "\r\n");
     let goodbye = crlf.replace("hello()", "goodbye()");
     let dir = project(&[("a.fam", crlf.as_bytes()), ("b.fam", goodbye.as_bytes())]);
-    let run = fam(dir.path(), &["check"]);
+    let run = fam(dir.path(), &["check", "--json"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    assert_eq!(codes(&run.stdout), ["FAM0006", "FAM0006"]);
-    assert_eq!(locations(&run.stdout), ["a.fam:1", "b.fam:1"]);
-    assert!(run.stdout.ends_with("\n2 problems\n"), "{}", run.stdout);
+    let report: serde_json::Value = serde_json::from_str(&run.stdout).unwrap();
+    assert_eq!(
+        problems(&report),
+        [("FAM0006", "a.fam", Some(1)), ("FAM0006", "b.fam", Some(1))]
+    );
 
     assert_eq!(fam(dir.path(), &["fmt"]).code, 0);
     let run = fam(dir.path(), &["check"]);
@@ -251,10 +260,13 @@ fn a_source_with_a_syntax_problem_gets_no_format_problem() {
         .replace("hello()", "hello(")
         .replace('\n', "\r\n");
     let dir = project(&[("a.fam", broken.as_bytes()), ("b.fam", b"say hello\r\n")]);
-    let run = fam(dir.path(), &["check"]);
+    let run = fam(dir.path(), &["check", "--json"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    assert_eq!(codes(&run.stdout), ["FAM0005", "FAM0004"]);
-    assert_eq!(locations(&run.stdout), ["a.fam:2", "b.fam:1"]);
+    let report: serde_json::Value = serde_json::from_str(&run.stdout).unwrap();
+    assert_eq!(
+        problems(&report),
+        [("FAM0005", "a.fam", Some(2)), ("FAM0004", "b.fam", Some(1))]
+    );
 }
 
 /// Makes `notes` in the project folder `root`, runs `fam` in both, and checks that both give the same. For a run that writes nothing.

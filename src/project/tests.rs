@@ -8,14 +8,13 @@ use super::{
 };
 use crate::problems::{Code, Position};
 use crate::tests::files::{
-    FILE_LIMIT, bytes, can_open_for_writing, link_file, link_folder, project, set_read_only,
+    FILE_LIMIT, bytes, link_file, link_folder, make_read_only, project, set_read_only,
 };
-use crate::tests::language_line;
+use crate::tests::{at, language_line};
 
-/// A project, with each file in `files` holding the language line.
+/// A project, with each file in `files` empty.
 fn layout(folders: &[&str], files: &[&str]) -> TempDir {
-    let line = format!("{}\n", language_line());
-    let files: Vec<(&str, &[u8])> = files.iter().map(|file| (*file, line.as_bytes())).collect();
+    let files: Vec<(&str, &[u8])> = files.iter().map(|file| (*file, &b""[..])).collect();
     let dir = project(&files);
     for folder in folders {
         std::fs::create_dir_all(dir.path().join(folder)).unwrap();
@@ -33,10 +32,6 @@ fn found(bytes: impl AsRef<[u8]>) -> Vec<(Code, Option<Position>)> {
     found
 }
 
-fn at(line: usize, column: usize) -> Position {
-    Position::new(line, column)
-}
-
 fn cant(verb: &str, path: &str) -> String {
     format!("fam: can't {verb} `{path}`. Check that you can read it, then run `fam` again.")
 }
@@ -47,21 +42,21 @@ fn read_error(root: &Path) -> Option<String> {
 
 #[test]
 fn find_returns_the_nearest_folder_holding_fam_project() {
-    let dir = layout(&["inner/deep"], &["fam.project", "inner/fam.project"]);
+    let dir = layout(&["inner/deep"], &["inner/fam.project"]);
     let found = find(&dir.path().join("inner/deep")).unwrap();
     assert_eq!(found, Some(dir.path().join("inner")));
 }
 
 #[test]
 fn a_folder_named_fam_project_doesnt_make_a_project() {
-    let dir = layout(&["a/fam.project"], &["fam.project"]);
+    let dir = layout(&["a/fam.project"], &[]);
     let found = find(&dir.path().join("a")).unwrap();
     assert_eq!(found, Some(dir.path().to_path_buf()));
 }
 
 #[test]
 fn fam_project_matches_its_name_exactly() {
-    let dir = layout(&["a"], &["fam.project", "a/Fam.Project"]);
+    let dir = layout(&["a"], &["a/Fam.Project"]);
     let a = dir.path().join("a");
     assert_eq!(find(&a).unwrap(), Some(dir.path().to_path_buf()));
     assert_eq!(read_error(&a), Some(cant("read", "fam.project")));
@@ -75,7 +70,7 @@ fn a_name_that_starts_with_fam_project_makes_no_nested_project() {
 
 #[test]
 fn a_dangling_link_named_fam_project_makes_a_project() {
-    let dir = layout(&["a"], &["fam.project"]);
+    let dir = layout(&["a"], &[]);
     let a = dir.path().join("a");
     if !link_file(&a.join("missing"), &a.join("fam.project")) {
         return;
@@ -101,7 +96,7 @@ fn can_list(path: &Path) -> bool {
 #[cfg(unix)]
 #[test]
 fn find_fails_when_the_start_folder_cant_be_listed() {
-    let dir = layout(&["start"], &["fam.project"]);
+    let dir = layout(&["start"], &[]);
     let start = dir.path().join("start");
     set_mode(&start, 0o000);
     let listed = can_list(&start);
@@ -118,7 +113,7 @@ fn find_fails_when_the_start_folder_cant_be_listed() {
 #[cfg(unix)]
 #[test]
 fn an_ancestor_that_cant_be_listed_holds_no_project() {
-    let dir = layout(&["closed/start"], &["fam.project"]);
+    let dir = layout(&["closed/start"], &[]);
     let closed = dir.path().join("closed");
     set_mode(&closed, 0o300);
     let listed = can_list(&closed);
@@ -265,13 +260,10 @@ fn walked(root: &Path) -> Vec<String> {
         .collect()
 }
 
-/// Holds `out.fam` and `out/inner.fam`, each a source that isn't UTF-8.
+/// Holds a `fam.project`, and `out.fam` and `out/inner.fam`, each a source that isn't UTF-8.
+/// Link to one of the two sources or to `out`, never to this folder itself. The walk skips a folder with a `fam.project`, so a followed link to it would show nothing.
 fn outside_project() -> TempDir {
-    let dir = tempfile::tempdir().unwrap();
-    std::fs::create_dir(dir.path().join("out")).unwrap();
-    std::fs::write(dir.path().join("out.fam"), b"\xff").unwrap();
-    std::fs::write(dir.path().join("out/inner.fam"), b"\xff").unwrap();
-    dir
+    project(&[("out.fam", b"\xff"), ("out/inner.fam", b"\xff")])
 }
 
 #[test]
@@ -1250,17 +1242,9 @@ fn a_read_only_file_isnt_written() {
     let dir = project(&[("x.fam", OLD)]);
     let file = dir.path().join("x.fam");
     let source = read_source_at(dir.path(), "x.fam");
-    #[cfg(unix)]
-    set_mode(&file, 0o444);
-    #[cfg(windows)]
-    set_read_only(&file, true);
-    let writable = can_open_for_writing(&file);
+    make_read_only(&file);
     let error = write_error(dir.path(), &source, NEW);
     set_read_only(&file, false);
-    assert!(
-        !writable,
-        "the tests that take away write access can't run as root"
-    );
     assert_eq!(error, Some(cant_write("x.fam")));
     assert_eq!(bytes(&file), OLD);
     assert_eq!(sorted_names(dir.path()), ["fam.project", "x.fam"]);

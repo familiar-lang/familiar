@@ -94,7 +94,10 @@ fn positions_count_lines_and_utf8_columns_from_1() {
 
 #[test]
 fn a_location_escapes_control_characters_in_its_path() {
-    assert_eq!(Location::file("a\u{1b}b").to_string(), r"a\u{1b}b");
+    assert_eq!(
+        Location::file("a\u{1b}b\n\r\u{7f}\u{9b}é").to_string(),
+        r"a\u{1b}b\u{a}\u{d}\u{7f}\u{9b}é"
+    );
 }
 
 /// At line 1 column 1 when `positioned`, or about the whole file.
@@ -166,14 +169,14 @@ fn an_empty_formatted_line_prints_nothing() {
 #[test]
 fn a_name_fills_the_reason_in_text_and_stays_apart_in_json() {
     let reason = "`{0}` is {taken}, so nothing else is `{0}`.";
-    let problem = Problem::new(Code::NameClash, Location::line("b.fam", 2), reason)
+    let problem = Problem::new(Code::NameClash, Location::line("b\u{9b}.fam", 2), reason)
         .naming("f\u{1b}")
         .seeing(Location::line("a\u{7f}.fam", 3));
     let report = Report::new(vec![problem]);
     assert_eq!(
         report.text(),
         format!(
-            "FAM0008  name clash{}b.fam:2\n         `f\\u{{1b}}` is {{taken}}, so nothing else is `f\\u{{1b}}`.\n\nsee      a\\u{{7f}}.fam:3\n\n1 problem\n",
+            "FAM0008  name clash{}b\\u{{9b}}.fam:2\n         `f\\u{{1b}}` is {{taken}}, so nothing else is `f\\u{{1b}}`.\n\nsee      a\\u{{7f}}.fam:3\n\n1 problem\n",
             " ".repeat(28)
         )
     );
@@ -220,10 +223,21 @@ fn a_brace_is_a_brace_in_a_problem_with_no_names() {
 fn summary_counts_problems() {
     assert_eq!(Report::new(Vec::new()).text(), "no problems\n");
     let two = Report::new(vec![
-        problem(Code::LanguageLine, "a", true),
-        problem(Code::LanguageLine, "b", true),
+        problem(Code::LanguageLine, "b.fam", true),
+        problem(Code::LanguageLine, "a/x.fam", true),
     ]);
-    assert!(two.text().ends_with("\n\n2 problems\n"), "{}", two.text());
+    assert_eq!(
+        two.text(),
+        "\
+FAM0002  language line                         a/x.fam:1
+         the reason
+
+FAM0002  language line                         b.fam:1
+         the reason
+
+2 problems
+"
+    );
 }
 
 #[test]

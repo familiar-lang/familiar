@@ -90,10 +90,19 @@ pub(crate) fn set_read_only(path: &Path, read_only: bool) {
     std::fs::set_permissions(path, permissions).unwrap();
 }
 
+/// Checks that write access is really gone.
+pub(crate) fn make_read_only(path: &Path) {
+    set_read_only(path, true);
+    assert!(
+        !can_open_for_writing(path),
+        "the tests that take away write access can't run as root"
+    );
+}
+
 #[expect(
     clippy::disallowed_methods,
     reason = "the test checks that the file really can't be opened for writing"
 )]
-pub(crate) fn can_open_for_writing(path: &Path) -> bool {
+fn can_open_for_writing(path: &Path) -> bool {
     std::fs::File::options().write(true).open(path).is_ok()
 }
