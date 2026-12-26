@@ -241,21 +241,6 @@ FAM0002  language line                         b.fam:1
 }
 
 #[test]
-fn json_escapes_esc_del_and_c1_in_a_path() {
-    let report = Report::new(vec![problem(
-        Code::NotUtf8,
-        "a\u{1b}\u{7f}\u{9b}é.fam",
-        true,
-    )]);
-    let json = report.json();
-    assert!(
-        json.contains(r#""path":"a\u001b\u007f\u009bé.fam""#),
-        "{json}"
-    );
-    assert!(!json.contains(['\u{1b}', '\u{7f}', '\u{9b}']), "{json}");
-}
-
-#[test]
 fn json_escapes_all_of_del_and_c1_and_nothing_past_them() {
     let path = "\t\u{1b}~\u{7f}\u{80}\u{9f}\u{a0}é";
     let json = Report::new(vec![problem(Code::NotUtf8, path, true)]).json();
