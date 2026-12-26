@@ -1,5 +1,3 @@
-use std::slice;
-
 use super::{Signature, check};
 use crate::problems::{Code, Problem, Report};
 use crate::syntax::{NodeKind, Step, TokenKind, parse};
@@ -486,7 +484,7 @@ function lowest(first: Int, second: Int) -> Int
         TICKET_PRICE,
     ] {
         let clean = parse("x.fam", source);
-        let found = check(slice::from_ref(&clean), true);
+        let found = checked(&[("x.fam", source)], true);
         assert!(
             clean.problems.is_empty() && found.is_empty(),
             "{}{source}",
@@ -516,14 +514,14 @@ function lowest(first: Int, second: Int) -> Int
                 } else {
                     &[]
                 };
-                let parse = parse("x.fam", &text);
-                let found = check(slice::from_ref(&parse), true);
+                let problems = parse("x.fam", &text).problems;
+                let found = checked(&[("x.fam", &text)], true);
                 let codes: Vec<_> = found.iter().map(Problem::code).collect();
                 // A text that still parses may give any problem.
                 assert!(
-                    parse.problems.is_empty() || codes == expected,
+                    problems.is_empty() || codes == expected,
                     "{}{text}",
-                    printed([parse.problems, found])
+                    printed([problems, found])
                 );
             }
         }

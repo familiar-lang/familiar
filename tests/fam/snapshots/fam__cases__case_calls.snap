@@ -266,7 +266,7 @@ FAM0005  syntax problem                        case.fam:234:1
 FAM0005  syntax problem                        case.fam:237:17
          Expected the string's closing quote, found the end of the line.
 
-FAM0011  unknown name                          case.fam:243:28
+FAM0011  unknown name                          case.fam:243:33
          No parameter or local is named `nmae` here. `let` declares a local.
 
 FAM0005  syntax problem                        case.fam:244:1
