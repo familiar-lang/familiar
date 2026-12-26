@@ -4,9 +4,10 @@ use crate::syntax::NodeKind::{
     self, Block, Body, Bool, Call, Comparison, Declaration, Else, Function, If, Incomplete, Int,
     Let, Name, Parameter, Parameters, Reassignment, Return, ReturnType, Skipped, Unread,
 };
-use crate::syntax::tests::{PATH, RESERVED};
+use crate::syntax::tests::RESERVED;
 use crate::syntax::{Parse, parse};
 use crate::tests::files::FORMATTED;
+use crate::tests::{PATH, at};
 
 /// The reason for a statement that isn't read.
 const NOT_READ: &str = "`fam` doesn't read this statement yet.";
@@ -31,10 +32,6 @@ fn found(problems: &[Problem]) -> Vec<(Code, Position)> {
         .iter()
         .map(|problem| (problem.code(), problem.position().unwrap()))
         .collect()
-}
-
-fn at(line: usize, column: usize) -> Position {
-    Position::new(line, column)
 }
 
 fn not_declarations(problems: &[Problem]) -> Vec<Position> {

@@ -10,7 +10,7 @@ use crate::problems::{Code, Position};
 use crate::tests::files::{
     FILE_LIMIT, bytes, can_open_for_writing, link_file, link_folder, project, set_read_only,
 };
-use crate::tests::language_line;
+use crate::tests::{at, language_line};
 
 /// A project, with each file in `files` holding the language line.
 fn layout(folders: &[&str], files: &[&str]) -> TempDir {
@@ -31,10 +31,6 @@ fn found(bytes: impl AsRef<[u8]>) -> Vec<(Code, Option<Position>)> {
         .collect();
     found.sort();
     found
-}
-
-fn at(line: usize, column: usize) -> Position {
-    Position::new(line, column)
 }
 
 fn cant(verb: &str, path: &str) -> String {

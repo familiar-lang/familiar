@@ -5,11 +5,10 @@ use super::properties::{
     GAPS, SOURCES, assert_program_and_format, check, is_space_or_newline, program, regapped,
     respaced, tokens,
 };
-use crate::problems::{Code, Position, Problem};
+use crate::problems::{Code, Problem};
 use crate::syntax::{NodeKind, Step, TokenKind, parse};
 use crate::tests::files::{FILE_LIMIT, FORMATTED};
-
-const PATH: &str = "test.fam";
+use crate::tests::{PATH, at};
 
 /// `None` when `text` has a problem from parsing.
 fn formatted(text: &str) -> Option<String> {
@@ -238,7 +237,7 @@ fn a_format_problem_sits_at_the_first_line_fmt_would_change() {
             (
                 Code::Format,
                 PATH,
-                Some(Position::new(line, 1)),
+                Some(at(line, 1)),
                 Some(shown),
                 "Run `fam fmt`, which writes every file in the one format.",
             ),
