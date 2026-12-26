@@ -304,6 +304,9 @@ FAM0011  unknown name                          case.fam:397:12
 FAM0005  syntax problem                        case.fam:402:25
          Expected the end of the line, found `{`.
 
+FAM0011  unknown name                          case.fam:403:12
+         No parameter or local is named `cuont` here. `let` declares a local.
+
 FAM0005  syntax problem                        case.fam:408:23
          `fam` doesn't read this expression yet.
 
@@ -346,4 +349,4 @@ FAM0005  syntax problem                        case.fam:459:23
 FAM0011  unknown name                          case.fam:460:12
          No parameter or local is named `totl` here. `let` declares a local.
 
-102 problems
+103 problems

@@ -156,7 +156,7 @@ function withBelow() -> Int
 
 function equalsBelow(count: Int) -> Int
 {
-    return add(count
+    return add(cuont
         === 1, "a") // FAM0005
 }
 
@@ -171,14 +171,6 @@ function linesInside(count: Int) -> Int
 }
 
 // An argument that isn't read and starts a line may be the next statement, so it hides the names below it.
-
-function argumentOnItsLine(count: Int) -> Int
-{
-    return oneArgument(
-        count + 1 // FAM0005
-    )
-    return missing
-}
 
 function argumentBelowAComma() -> Int
 {

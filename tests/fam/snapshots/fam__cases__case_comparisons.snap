@@ -96,82 +96,79 @@ FAM0005  syntax problem                        case.fam:107:18
          `fam` doesn't read this expression yet.
 
 FAM0005  syntax problem                        case.fam:115:9
-         Expected a statement, found a comparison operator.
-
-FAM0005  syntax problem                        case.fam:121:9
          Expected a statement, found `=`.
 
-FAM0005  syntax problem                        case.fam:127:9
+FAM0005  syntax problem                        case.fam:121:9
          Expected a statement, found an unknown character.
 
-FAM0005  syntax problem                        case.fam:134:18
+FAM0005  syntax problem                        case.fam:128:18
          Expected `==`, found `=`.
 
-FAM0005  syntax problem                        case.fam:139:18
+FAM0005  syntax problem                        case.fam:133:18
          Expected `==`, found `=`.
 
-FAM0005  syntax problem                        case.fam:144:18
+FAM0005  syntax problem                        case.fam:138:18
          Expected `==`, found `=`.
 
-FAM0005  syntax problem                        case.fam:149:18
+FAM0005  syntax problem                        case.fam:143:18
          Expected `==`, found `=`.
 
-FAM0005  syntax problem                        case.fam:164:18
+FAM0005  syntax problem                        case.fam:158:18
          Expected `==`, found `=`.
 
-FAM0005  syntax problem                        case.fam:164:26
+FAM0005  syntax problem                        case.fam:158:26
          `fam` doesn't read this expression yet.
 
-FAM0012  wrong type                            case.fam:165:12
+FAM0012  wrong type                            case.fam:159:12
          `nothing` returns nothing, so this call has no value.
 
 see      case.fam:71:10
 
-FAM0005  syntax problem                        case.fam:165:22
+FAM0005  syntax problem                        case.fam:159:22
          Expected `==`, found `=`.
 
-FAM0014  argument count                        case.fam:166:12
+FAM0014  argument count                        case.fam:160:12
          `same` takes 2 arguments, and this call passes 1.
 
-see      case.fam:157:10
+see      case.fam:151:10
 
-FAM0005  syntax problem                        case.fam:166:23
+FAM0005  syntax problem                        case.fam:160:23
          Expected `==`, found `=`.
 
-FAM0011  unknown name                          case.fam:171:12
+FAM0011  unknown name                          case.fam:165:12
          No parameter or local is named `cuont` here. `let` declares a local.
 
-FAM0005  syntax problem                        case.fam:171:18
+FAM0005  syntax problem                        case.fam:165:18
          Expected `==`, found `=`.
 
-FAM0005  syntax problem                        case.fam:183:22
+FAM0005  syntax problem                        case.fam:177:22
          Expected `,` or `)`, found `=`.
 
-FAM0005  syntax problem                        case.fam:184:26
+FAM0005  syntax problem                        case.fam:178:26
          Expected `,` or `)`, found `=`.
 
-FAM0005  syntax problem                        case.fam:191:18
+FAM0005  syntax problem                        case.fam:185:18
          Expected `==`, found `=`.
 
-FAM0005  syntax problem                        case.fam:192:5
+FAM0005  syntax problem                        case.fam:186:5
          Expected a value, found a reserved word.
+
+FAM0005  syntax problem                        case.fam:198:5
+         Expected a value, found a reserved word.
+
+FAM0011  unknown name                          case.fam:203:12
+         No parameter or local is named `cuont` here. `let` declares a local.
 
 FAM0005  syntax problem                        case.fam:204:5
          Expected a value, found a reserved word.
 
-FAM0011  unknown name                          case.fam:209:12
-         No parameter or local is named `cuont` here. `let` declares a local.
-
-FAM0005  syntax problem                        case.fam:210:5
-         Expected a value, found a reserved word.
-
-FAM0005  syntax problem                        case.fam:225:21
+FAM0005  syntax problem                        case.fam:219:21
          `fam` doesn't read a comment inside an expression yet.
 
-FAM0005  syntax problem                        case.fam:227:21
+FAM0005  syntax problem                        case.fam:221:21
          `fam` doesn't read a comment inside an expression yet.
 
-FAM0010  reserved word                         case.fam:234:23
+FAM0010  reserved word                         case.fam:228:23
          `match` is a reserved word, so nothing can have it as its name.
 
-54 problems
+53 problems

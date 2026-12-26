@@ -68,9 +68,10 @@ fn codes_print_as_fam_and_four_digits() {
 fn every_code_has_a_distinct_lowercase_title() {
     let titles: Vec<_> = Code::iter().map(Code::title).collect();
     for (i, title) in titles.iter().enumerate() {
+        let mut words = title.strip_suffix(" UTF-8").unwrap_or(title).split(' ');
         assert!(
-            title.starts_with(|c: char| c.is_ascii_lowercase()),
-            "{title:?} doesn't start with a lowercase letter"
+            words.all(|word| !word.is_empty() && word.bytes().all(|b| b.is_ascii_lowercase())),
+            "{title:?} has a word that isn't lowercase letters alone"
         );
         assert!(!titles[..i].contains(title), "{title:?} is used twice");
     }

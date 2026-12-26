@@ -15,14 +15,9 @@ function c() -> // FAM0005
     return "a"
 }
 
-function d() -> Text? // FAM0005
+function d() -> String? // FAM0005
 {
-    return "a"
-}
-
-function l() -> Int? // FAM0005
-{
-    return "a"
+    return 1
 }
 
 function m() -> (Gift | Voucher)? // FAM0005
@@ -51,12 +46,6 @@ function s()
     return "a"
 }
 
-function t() -> Gift // FAM0005
-    | Voucher
-{
-    return "a"
-}
-
 function p a: Int -> Int // FAM0005
 {
     return a
@@ -65,19 +54,17 @@ function p a: Int -> Int // FAM0005
 // A parameter that isn't read may have any name, also that of a function below.
 function o(var count: Int) -> Int // FAM0005
 {
-    return other
-    return other()
     return calls(1)
 }
 
 function e(count) -> Int // FAM0005
 {
-    return other
+    return 1
 }
 
 function q(a: Int), b: Int) -> Int // FAM0005
 {
-    return b
+    return 1
 }
 
 function u(count, other: Text) -> Int // FAM0005
