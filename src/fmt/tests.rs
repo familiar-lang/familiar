@@ -357,29 +357,10 @@ fn in_sources(is_wanted: impl Fn(Step) -> bool) -> bool {
 #[test]
 fn every_kind_of_node_is_in_a_source_or_only_in_broken_text() {
     for kind in NodeKind::iter() {
-        let only_broken = match kind {
-            NodeKind::Declaration | NodeKind::Incomplete | NodeKind::Unread | NodeKind::Skipped => {
-                true
-            }
-            NodeKind::File
-            | NodeKind::Function
-            | NodeKind::Parameters
-            | NodeKind::Parameter
-            | NodeKind::ReturnType
-            | NodeKind::Body
-            | NodeKind::Return
-            | NodeKind::Let
-            | NodeKind::Reassignment
-            | NodeKind::If
-            | NodeKind::Block
-            | NodeKind::Else
-            | NodeKind::Name
-            | NodeKind::Int
-            | NodeKind::Bool
-            | NodeKind::String
-            | NodeKind::Call
-            | NodeKind::Comparison => false,
-        };
+        let only_broken = matches!(
+            kind,
+            NodeKind::Declaration | NodeKind::Incomplete | NodeKind::Unread | NodeKind::Skipped
+        );
         let found = in_sources(|step| step == Step::Enter(kind));
         assert_ne!(found, only_broken, "{kind:?}");
     }
@@ -388,32 +369,16 @@ fn every_kind_of_node_is_in_a_source_or_only_in_broken_text() {
 #[test]
 fn every_kind_of_token_is_in_a_source_or_only_in_broken_text() {
     for kind in TokenKind::iter() {
-        let only_broken = match kind {
+        let only_broken = matches!(
+            kind,
             TokenKind::UnclosedString
-            | TokenKind::FatArrow
-            | TokenKind::Semicolon
-            | TokenKind::SingleQuoted
-            | TokenKind::BlockComment
-            | TokenKind::TripleEquals
-            | TokenKind::Unknown => true,
-            TokenKind::Space
-            | TokenKind::Newline
-            | TokenKind::Comment
-            | TokenKind::Name
-            | TokenKind::Reserved
-            | TokenKind::Int
-            | TokenKind::String
-            | TokenKind::OpenParen
-            | TokenKind::CloseParen
-            | TokenKind::OpenBrace
-            | TokenKind::CloseBrace
-            | TokenKind::Arrow
-            | TokenKind::Colon
-            | TokenKind::Comma
-            | TokenKind::Equals
-            | TokenKind::Comparison
-            | TokenKind::ByteOrderMark => false,
-        };
+                | TokenKind::FatArrow
+                | TokenKind::Semicolon
+                | TokenKind::SingleQuoted
+                | TokenKind::BlockComment
+                | TokenKind::TripleEquals
+                | TokenKind::Unknown
+        );
         let found = in_sources(|step| matches!(step, Step::Token(found, _) if found == kind));
         assert_ne!(found, only_broken, "{kind:?}");
     }
