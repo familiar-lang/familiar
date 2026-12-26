@@ -38,7 +38,7 @@ struct Parser<'a> {
     lines: &'a LineStarts,
     tree: Tree,
     problems: Vec<Problem>,
-    /// The token there is a space only at the start of a line. At the end of the file, it is the number of tokens.
+    /// At the end of the file, the number of tokens. The token at it is a space only at the start of a line.
     next_token_index: usize,
     /// The index after the last token of code that `advance` took.
     code_end: usize,
@@ -259,7 +259,7 @@ impl Parser<'_> {
         self.end(node);
     }
 
-    /// Takes the name a declaration, a parameter or a local gives. With `may_be_below`, what follows the name may stand on a line below, and all before it is taken too.
+    /// Takes the name a declaration, a parameter or a local gives. With `may_be_below`, also takes all that stands before the next code, on this line or below it.
     /// A reserved word is taken and returned, and is a problem when one of `followed_by` comes next. When something else does, the caller finds that and reports it.
     fn name(
         &mut self,
@@ -668,7 +668,7 @@ impl Parser<'_> {
     }
 
     /// Ends the comparison whose second value was just read. In a call, takes all that stands before the next code.
-    /// When the value ended no comparison, takes an operator after it, up to the next code. Returns whether a second value has to follow.
+    /// When the value ended no comparison, takes a comparison operator after it, up to the next code. Returns whether a second value has to follow.
     fn comparison(&mut self, parent: NodeId, open: &mut Vec<NodeId>) -> bool {
         let ended = open.pop_if(|id| self.tree.kind(*id) == NodeKind::Comparison);
         if let Some(comparison) = ended {
@@ -817,7 +817,7 @@ impl Parser<'_> {
     }
 
     /// The text goes into an `Unread` node and is reported at the token at `at`. Text that ends at once gives nothing.
-    /// The caller has gone to the text's first code, so the node starts there.
+    /// The next token is the text's first code.
     fn unread(&mut self, at: usize, parent: NodeId, form: &str, ends: impl FnMut(&Token) -> bool) {
         let start = self.next_token_index;
         self.take_text(ends);
@@ -910,7 +910,7 @@ impl Parser<'_> {
         found
     }
 
-    /// Takes the next token, which the caller has seen, and the spaces after it when it is code. Code that reads a function takes tokens only here.
+    /// Takes the next token, which the caller has seen, and after a token of code the spaces too. The readers of a function take tokens only here.
     /// After a line break in a function it asks about the next line. A declaration line there ends the text to read at its first word.
     #[expect(
         clippy::arithmetic_side_effects,
@@ -923,14 +923,11 @@ impl Parser<'_> {
         if code {
             self.code_end = self.next_token_index;
             self.take(TokenKind::Space);
-        }
-        if line_break
+        } else if line_break
             && self.place == Place::Function
             && matches!(self.line().kind, LineKind::Code(Start::DeclarationLine))
         {
-            self.next_token_index = self.find(self.next_token_index, |token| {
-                token.kind != TokenKind::Space
-            });
+            self.take(TokenKind::Space);
             self.place = Place::CutOff;
         }
     }
@@ -943,7 +940,7 @@ impl Parser<'_> {
         found
     }
 
-    /// Asks `ends` about each next token once, in order, so `ends` may count.
+    /// Asks `ends` once about each token but the spaces after code, in order, so `ends` may count.
     fn take_until(&mut self, mut ends: impl FnMut(&Token) -> bool) {
         while self.next_token().is_some_and(|token| !ends(token)) {
             self.advance();
@@ -958,7 +955,7 @@ impl Parser<'_> {
         }
     }
 
-    /// Reports that the line's end was expected, unless the next token `ends` the line or there is none.
+    /// The end of the text to read is an end too.
     fn require_end(&mut self, ends: impl FnOnce(&Token) -> bool) -> Result<(), Unexpected> {
         if self.next_token().is_none_or(ends) {
             Ok(())
