@@ -259,7 +259,7 @@ impl Parser<'_> {
         self.end(node);
     }
 
-    /// Takes the name a declaration, a parameter or a local gives. With `may_be_below`, also takes all that stands before the next code, on this line or below it.
+    /// Takes the name a declaration, a parameter or a local gives. `may_be_below` says that what follows the name may stand on a line below it. Then all that stands before that is taken too.
     /// A reserved word is taken and returned, and is a problem when one of `followed_by` comes next. When something else does, the caller finds that and reports it.
     fn name(
         &mut self,
@@ -668,7 +668,7 @@ impl Parser<'_> {
     }
 
     /// Ends the comparison whose second value was just read. In a call, takes all that stands before the next code.
-    /// When the value ended no comparison, takes a comparison operator after it, up to the next code. Returns whether a second value has to follow.
+    /// When the value ended no comparison, takes a comparison operator after it, or outside a call a `=`, up to the next code. Returns whether a second value has to follow.
     fn comparison(&mut self, parent: NodeId, open: &mut Vec<NodeId>) -> bool {
         let ended = open.pop_if(|id| self.tree.kind(*id) == NodeKind::Comparison);
         if let Some(comparison) = ended {
@@ -940,7 +940,7 @@ impl Parser<'_> {
         found
     }
 
-    /// Asks `ends` once about each token but the spaces after code, in order, so `ends` may count.
+    /// Asks `ends` once about each token but the spaces that `advance` takes with another, in order, so `ends` may count.
     fn take_until(&mut self, mut ends: impl FnMut(&Token) -> bool) {
         while self.next_token().is_some_and(|token| !ends(token)) {
             self.advance();
