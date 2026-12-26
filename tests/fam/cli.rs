@@ -381,6 +381,10 @@ fn a_wrong_word_before_help_is_still_the_error() {
             vec!["fmt", "--frobnicate", "--help"],
             "unknown option `--frobnicate` for `fmt`",
         ),
+        (
+            vec!["fmt", "--version", "--help"],
+            "unknown option `--version` for `fmt`",
+        ),
     ] {
         let run = fam(dir.path(), &args);
         assert_eq!((run.code, run.stdout.as_str()), (2, ""), "{args:?}");

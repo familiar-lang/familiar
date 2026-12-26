@@ -257,12 +257,12 @@ fn json_escapes_esc_del_and_c1_in_a_path() {
 
 #[test]
 fn json_escapes_all_of_del_and_c1_and_nothing_past_them() {
-    let path = "\t~\u{7f}\u{80}\u{9f}\u{a0}é";
+    let path = "\t\u{1b}~\u{7f}\u{80}\u{9f}\u{a0}é";
     let json = Report::new(vec![problem(Code::NotUtf8, path, true)]).json();
-    let expected = format!(r#""path":"\t~\u007f\u0080\u009f{}é""#, '\u{a0}');
+    let expected = format!(r#""path":"\t\u001b~\u007f\u0080\u009f{}é""#, '\u{a0}');
     assert!(json.contains(&expected), "{json}");
     assert!(
-        !json.contains(['\t', '\u{7f}', '\u{80}', '\u{9f}']),
+        !json.contains(['\t', '\u{1b}', '\u{7f}', '\u{80}', '\u{9f}']),
         "{json}"
     );
 }

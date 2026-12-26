@@ -132,12 +132,14 @@ fn check_stops_at_the_first_tool_error_and_prints_no_report() {
 #[test]
 fn check_json_on_a_clean_project_is_exactly_one_line() {
     let dir = project(&[]);
-    let run = fam(dir.path(), &["check", "--json"]);
-    assert_eq!((run.code, run.stderr.as_str()), (0, ""));
-    assert_eq!(
-        run.stdout,
-        "{\"formatVersion\":1,\"positionEncoding\":\"utf-8\",\"problems\":[]}\n"
-    );
+    for args in [vec!["check", "--json"], vec!["check", "--json", "--json"]] {
+        let run = fam(dir.path(), &args);
+        assert_eq!((run.code, run.stderr.as_str()), (0, ""), "{args:?}");
+        assert_eq!(
+            run.stdout, "{\"formatVersion\":1,\"positionEncoding\":\"utf-8\",\"problems\":[]}\n",
+            "{args:?}"
+        );
+    }
 }
 
 #[test]

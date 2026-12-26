@@ -315,27 +315,35 @@ fn guarantee_8_a_name_windows_changes_opens_what_was_listed() {
 
 #[test]
 fn guarantee_8_a_link_beside_a_name_windows_changes_is_never_followed() {
+    let paths = ["sub /b.fam", "sub./b.fam"];
     attack(
         |project, outside| {
-            fill(project, &[]);
             std::fs::write(outside.join("c.fam"), b"\xff").unwrap();
             link_folder(outside, &project.join("sub"));
-            let folder = as_written(project).join("sub.");
-            std::fs::create_dir(&folder).unwrap();
-            std::fs::write(folder.join("b.fam"), UNFORMATTED).unwrap();
+            let root = as_written(project);
+            for path in paths {
+                fill(&root, &[(path, own(path, UNFORMATTED).as_bytes())]);
+            }
         },
         |command, run, project| {
-            let source = as_written(project).join("sub./b.fam");
-            if command == ["fmt"] {
+            let text = if command == ["fmt"] {
                 assert_eq!(
                     (run.code, run.stdout.as_str(), run.stderr.as_str()),
-                    (0, "wrote sub./b.fam\n", "")
+                    (0, "wrote sub /b.fam\nwrote sub./b.fam\n", "")
                 );
-                assert_eq!(bytes(&source), FORMATTED.as_bytes());
+                FORMATTED
             } else {
                 assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
-                assert_reports(&run.stdout, &[("FAM0006", 1)], &["sub./b.fam"]);
-                assert_eq!(bytes(&source), UNFORMATTED.as_bytes());
+                assert_reports(&run.stdout, &[("FAM0006", 2)], &paths);
+                UNFORMATTED
+            };
+            let root = as_written(project);
+            for path in paths {
+                assert_eq!(
+                    bytes(&root.join(path)),
+                    own(path, text).as_bytes(),
+                    "{path}"
+                );
             }
         },
     );
