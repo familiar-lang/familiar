@@ -304,7 +304,7 @@ fn a_call_that_isnt_checked_gives_no_type() {
     const G: &str = "function g() -> String\n{\n    return \"a\"\n}\n";
     const BODY: &str = "{\n    return g()\n}\n";
     let private = format!("private {G}");
-    let broken = format!("function f(a: Int) -> Int\nsay x\n{BODY}");
+    let broken = format!("function f() -> Int\nsay x\n{BODY}");
     assert_eq!(codes(&[("x.fam", &broken), ("y.fam", G)], true), []);
     // With no `->`, the question is whether the call gives a value at all.
     for arrow in [" -> Int", ""] {
@@ -322,7 +322,7 @@ fn a_call_that_isnt_checked_gives_no_type() {
 fn a_reason_holds_no_name_that_the_code_wrote() {
     const EMPTY: &str = "function empty()\n{}\n";
     const ADD: &str = "function add(count: Bool) -> Int\n{\n    return 1\n}\n";
-    let names = [
+    let written = [
         "caller", "empty", "add", "count", "missing", "Int", "size", "total",
     ];
     for body in [
@@ -338,11 +338,8 @@ fn a_reason_holds_no_name_that_the_code_wrote() {
         let problems = checked(&[("x.fam", &text), ("y.fam", EMPTY), ("z.fam", ADD)], true);
         let reasons: Vec<_> = problems.iter().map(Problem::reason).collect();
         assert!(
-            matches!(reasons[..], [reason] if reason.contains("`{0}`")),
-            "{body}: {reasons:?}"
-        );
-        assert!(
-            !names.iter().any(|name| reasons[0].contains(name)),
+            matches!(reasons[..], [reason] if reason.contains("`{0}`")
+                && !written.iter().any(|name| reason.contains(name))),
             "{body}: {reasons:?}"
         );
     }
