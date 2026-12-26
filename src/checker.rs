@@ -287,7 +287,7 @@ struct Block<'a> {
     start: usize,
     /// The name of each `let` in it.
     declared: Vec<&'a str>,
-    /// Whether any name may be declared above in this function: by text that wasn't read, in the first lines or a statement, or in a block that may end further down.
+    /// Whether any name may be declared above in this function: in text that wasn't read, or in a block that may have ended too early.
     may_declare_any: bool,
     /// Whether every path from its start to here has ended, or may have, in text that wasn't read.
     ends: bool,
@@ -432,9 +432,7 @@ impl<'a> Body<'a> {
         let ended = replace(&mut self.block, around);
         self.block.ifs_blocks_end &= ended.ends;
         // When the function may end further down, so may `ended`, and its names with it.
-        if self.function.may_end_below {
-            self.block.may_declare_any = true;
-        }
+        self.block.may_declare_any |= self.function.may_end_below;
         for name in ended.declared {
             if let Some(locals) = self.names.get_mut(name) {
                 locals.pop();
