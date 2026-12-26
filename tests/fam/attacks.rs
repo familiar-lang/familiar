@@ -33,6 +33,23 @@ fn attack(build: impl Fn(&Path, &Path), expect: impl Fn(&[&str], &Run, &Path)) {
     }
 }
 
+/// Attacks a project of `sources`, each a path and its text.
+/// Asserts that each command reports `codes` and `texts`, as for `assert_reports`, and exits 1, or 0 when `codes` is empty.
+fn attack_sources(sources: &[(&str, &str)], codes: &[(&str, usize)], texts: &[&str]) {
+    let files: Vec<_> = sources
+        .iter()
+        .map(|(path, text)| (*path, text.as_bytes()))
+        .collect();
+    attack(
+        |project, _| fill(project, &files),
+        |command, run, _| {
+            let code = i32::from(!codes.is_empty());
+            assert_eq!((run.code, run.stderr.as_str()), (code, ""), "{command:?}");
+            assert_reports(&run.stdout, codes, texts);
+        },
+    );
+}
+
 /// Every entry in the folder that holds `project`, but `project` and what it holds, with its kind and a file's bytes, in path order.
 /// Follows no link.
 #[expect(
@@ -410,20 +427,10 @@ fn a_function_with_many_parameters_is_checked_in_time() {
         "var: Int, ".repeat(many),
         "    return in\n".repeat(many)
     );
-    attack(
-        |project, _| {
-            fill(
-                project,
-                &[
-                    ("parameters.fam", source.as_bytes()),
-                    ("reserved.fam", reserved.as_bytes()),
-                ],
-            );
-        },
-        |command, run, _| {
-            assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
-            assert_reports(&run.stdout, &[("FAM0010", many + 1)], &[]);
-        },
+    attack_sources(
+        &[("parameters.fam", &source), ("reserved.fam", &reserved)],
+        &[("FAM0010", many + 1)],
+        &[],
     );
 }
 
@@ -436,13 +443,7 @@ fn a_call_with_many_arguments_is_checked_in_time() {
         names.join(": Int, "),
         names.join(", ")
     );
-    attack(
-        |project, _| fill(project, &[("arguments.fam", source.as_bytes())]),
-        |command, run, _| {
-            assert_eq!((run.code, run.stderr.as_str()), (0, ""), "{command:?}");
-            assert_reports(&run.stdout, &[], &[]);
-        },
-    );
+    attack_sources(&[("arguments.fam", &source)], &[], &[]);
 }
 
 #[test]
@@ -482,20 +483,10 @@ fn many_calls_to_a_function_under_a_long_comment_are_checked_in_time() {
         "type A = Int\n\nfunction g() -> Int\n{{\n{}}}\n",
         "    return f()\n".repeat(many)
     );
-    attack(
-        |project, _| {
-            fill(
-                project,
-                &[
-                    ("a/function.fam", function.as_bytes()),
-                    ("b/calls.fam", calls.as_bytes()),
-                ],
-            );
-        },
-        |command, run, _| {
-            assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
-            assert_reports(&run.stdout, &[("FAM0005", 1)], &["b/calls.fam"]);
-        },
+    attack_sources(
+        &[("a/function.fam", &function), ("b/calls.fam", &calls)],
+        &[("FAM0005", 1)],
+        &["b/calls.fam"],
     );
 }
 
@@ -564,23 +555,15 @@ fn source_that_never_closes_what_it_opens_is_checked_in_time() {
         "g(".repeat(30_000),
         ")".repeat(30_000)
     );
-    attack(
-        |project, _| {
-            fill(
-                project,
-                &[
-                    ("blocks.fam", blocks.as_bytes()),
-                    ("calls.fam", calls.as_bytes()),
-                    ("comparisons.fam", comparisons.as_bytes()),
-                    ("inside.fam", inside.as_bytes()),
-                ],
-            );
-        },
-        |command, run, _| {
-            assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
-            let paths = ["blocks.fam", "calls.fam", "comparisons.fam", "inside.fam"];
-            assert_reports(&run.stdout, &[("FAM0005", 7)], &paths);
-        },
+    attack_sources(
+        &[
+            ("blocks.fam", &blocks),
+            ("calls.fam", &calls),
+            ("comparisons.fam", &comparisons),
+            ("inside.fam", &inside),
+        ],
+        &[("FAM0005", 7)],
+        &["blocks.fam", "calls.fam", "comparisons.fam", "inside.fam"],
     );
 }
 
@@ -592,12 +575,10 @@ fn many_comparisons_with_no_operator_are_checked_in_time() {
         "function f(a: Int, b: Int) -> Bool\n{{\n{}}}\n",
         "    return a = b\n".repeat(many)
     );
-    attack(
-        |project, _| fill(project, &[("equals.fam", source.as_bytes())]),
-        |command, run, _| {
-            assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
-            assert_reports(&run.stdout, &[("FAM0005", many)], &["equals.fam"]);
-        },
+    attack_sources(
+        &[("equals.fam", &source)],
+        &[("FAM0005", many)],
+        &["equals.fam"],
     );
 }
 
@@ -616,20 +597,10 @@ fn many_uses_of_a_name_above_many_lets_are_checked_in_time() {
         "    x = 1\n".repeat(100_000),
         "    if b {\n        let x = 1\n    }\n".repeat(60_000)
     );
-    attack(
-        |project, _| {
-            fill(
-                project,
-                &[
-                    ("blocks.fam", blocks.as_bytes()),
-                    ("lets.fam", source.as_bytes()),
-                ],
-            );
-        },
-        |command, run, _| {
-            assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
-            assert_reports(&run.stdout, &[("FAM0005", 1)], &["lets.fam"]);
-        },
+    attack_sources(
+        &[("blocks.fam", &blocks), ("lets.fam", &source)],
+        &[("FAM0005", 1)],
+        &["lets.fam"],
     );
 }
 
@@ -641,12 +612,10 @@ fn many_lets_of_a_reserved_word_are_checked_in_time() {
         "function f()\n{{\n{}}}\n",
         "    let match = 1\n".repeat(many)
     );
-    attack(
-        |project, _| fill(project, &[("words.fam", source.as_bytes())]),
-        |command, run, _| {
-            assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
-            assert_reports(&run.stdout, &[("FAM0010", many)], &["words.fam"]);
-        },
+    attack_sources(
+        &[("words.fam", &source)],
+        &[("FAM0010", many)],
+        &["words.fam"],
     );
 }
 
@@ -657,13 +626,7 @@ fn many_blocks_below_their_ifs_are_checked_in_time() {
         "type A = Int\n\nfunction f(b: Bool)\n{{\n{}}}\n",
         "    if b\n\n    // c\n    {\n    }\n\n".repeat(30_000)
     );
-    attack(
-        |project, _| fill(project, &[("below.fam", source.as_bytes())]),
-        |command, run, _| {
-            assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
-            assert_reports(&run.stdout, &[("FAM0005", 1)], &["below.fam"]);
-        },
-    );
+    attack_sources(&[("below.fam", &source)], &[("FAM0005", 1)], &["below.fam"]);
 }
 
 #[test]
@@ -676,13 +639,7 @@ fn many_blocks_below_many_names_are_checked_in_time() {
         names.concat(),
         "    if b {}\n".repeat(many)
     );
-    attack(
-        |project, _| fill(project, &[("names.fam", source.as_bytes())]),
-        |command, run, _| {
-            assert_eq!((run.code, run.stderr.as_str()), (0, ""), "{command:?}");
-            assert_reports(&run.stdout, &[], &[]);
-        },
-    );
+    attack_sources(&[("names.fam", &source)], &[], &[]);
 }
 
 #[test]
@@ -704,23 +661,15 @@ fn text_that_goes_on_over_many_lines_is_checked_in_time() {
         "function k() -> String\n{{\n{}}}\n",
         "    return \"a\"\n".repeat(100_000)
     );
-    attack(
-        |project, _| {
-            fill(
-                project,
-                &[
-                    ("chain.fam", chain.as_bytes()),
-                    ("else.fam", goes_on.as_bytes()),
-                    ("no-else.fam", no_else.as_bytes()),
-                    ("returns.fam", returns.as_bytes()),
-                ],
-            );
-        },
-        |command, run, _| {
-            assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
-            let codes = [("FAM0005", 1), ("FAM0005", 1), ("FAM0005", unread)];
-            assert_reports(&run.stdout, &codes, &[]);
-        },
+    attack_sources(
+        &[
+            ("chain.fam", &chain),
+            ("else.fam", &goes_on),
+            ("no-else.fam", &no_else),
+            ("returns.fam", &returns),
+        ],
+        &[("FAM0005", unread + 2)],
+        &[],
     );
 }
 
