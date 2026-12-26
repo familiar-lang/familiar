@@ -12,6 +12,9 @@ use crate::tests::{PATH, at};
 /// The reason for a statement that isn't read.
 const NOT_READ: &str = "`fam` doesn't read this statement yet.";
 
+/// The reason for an expression that isn't read.
+const EXPRESSION_NOT_READ: &str = "`fam` doesn't read this expression yet.";
+
 /// Every problem in a source's text has a position.
 fn found(problems: &[Problem]) -> Vec<(Code, Position)> {
     problems
@@ -1122,7 +1125,6 @@ fn a_return_holds_one_value() {
 
 #[test]
 fn an_expression_fam_doesnt_read_is_unread() {
-    let reason = "`fam` doesn't read this expression yet.";
     for form in [
         "+ a",
         "? a",
@@ -1136,7 +1138,11 @@ fn an_expression_fam_doesnt_read_is_unread() {
         "\"\"\"a\"\"\"",
         "\"\"\"a",
     ] {
-        assert_returned(form, &[(4, Unread, form)], Some((at(3, 12), reason)));
+        assert_returned(
+            form,
+            &[(4, Unread, form)],
+            Some((at(3, 12), EXPRESSION_NOT_READ)),
+        );
     }
     for (kind, value, rest) in [
         (Name, "a", " + 1"),
@@ -1158,7 +1164,7 @@ fn an_expression_fam_doesnt_read_is_unread() {
         assert_returned(
             &expression,
             &[(4, Unread, &expression), (5, kind, value)],
-            Some((at(3, 12 + value.len() + spaces), reason)),
+            Some((at(3, 12 + value.len() + spaces), EXPRESSION_NOT_READ)),
         );
     }
 }
@@ -1244,7 +1250,7 @@ fn a_reserved_word_is_no_locals_name_when_its_let_breaks_off() {
                 at(3, 14),
                 "Expected `=` and a value, found the end of the line.",
             ),
-            (at(4, 12), "`fam` doesn't read this expression yet."),
+            (at(4, 12), EXPRESSION_NOT_READ),
         ],
     );
 }
@@ -1288,7 +1294,7 @@ fn unread_text_ends_where_a_statement_does() {
     assert_body(
         "{ return -1 }",
         &[(3, Return, "return -1"), (4, Unread, "-1")],
-        &[(at(2, 10), "`fam` doesn't read this expression yet.")],
+        &[(at(2, 10), EXPRESSION_NOT_READ)],
     );
 }
 
@@ -1363,7 +1369,7 @@ fn text_that_isnt_read_goes_on_over_a_line_that_starts_with_an_else() {
                 (3, Return, "return -a\n    else {}"),
                 (4, Unread, "-a\n    else {}"),
             ][..],
-            &[(at(3, 12), "`fam` doesn't read this expression yet.")][..],
+            &[(at(3, 12), EXPRESSION_NOT_READ)][..],
         ),
         (
             "; x\n    else {}",
@@ -1438,12 +1444,11 @@ fn assert_goes_on(rest: &str, position: Position, reason: &str) {
 
 #[test]
 fn a_value_goes_on_over_a_line_that_starts_with_an_operator() {
-    let unread = "`fam` doesn't read this expression yet.";
     let unknown = "Expected a statement, found an unknown character.";
     let comparison = "Expected a statement, found a comparison operator.";
     for (reason, lines) in [
         (
-            unread,
+            EXPRESSION_NOT_READ,
             &[".b", "?.b", ".b\n        // why\n\n        .c\n        .d"][..],
         ),
         (
@@ -1471,8 +1476,12 @@ fn a_value_goes_on_over_a_line_that_starts_with_an_operator() {
             assert_goes_on(&format!("\n        {line}"), at(4, 9), reason);
         }
     }
-    assert_goes_on(" // why\n\n        // more\n        .b", at(6, 9), unread);
-    assert_goes_on(" +\n        b", at(3, 16), unread);
+    assert_goes_on(
+        " // why\n\n        // more\n        .b",
+        at(6, 9),
+        EXPRESSION_NOT_READ,
+    );
+    assert_goes_on(" +\n        b", at(3, 16), EXPRESSION_NOT_READ);
     for (below, found) in [("(1)", "`(`"), ("\"b\"", "a string")] {
         assert_body(
             &format!("{{\n    return \"a\"\n    {below}\n}}"),
@@ -1591,13 +1600,12 @@ fn an_unclosed_string_in_brackets_ends_its_statement() {
 
 #[test]
 fn what_a_return_holds_goes_on_over_lines() {
-    let reason = "`fam` doesn't read this expression yet.";
     let call = "-g(\n        a\n    )";
     let nodes = [(4, Unread, call)];
-    assert_returned(call, &nodes, Some((at(3, 12), reason)));
+    assert_returned(call, &nodes, Some((at(3, 12), EXPRESSION_NOT_READ)));
     let parentheses = "(\n        a\n    )";
     let nodes = [(4, Unread, parentheses)];
-    assert_returned(parentheses, &nodes, Some((at(3, 12), reason)));
+    assert_returned(parentheses, &nodes, Some((at(3, 12), EXPRESSION_NOT_READ)));
 }
 
 #[test]
@@ -1815,7 +1823,7 @@ fn an_unclosed_string_ends_the_calls_around_it() {
                 (4, Incomplete, "g(-\"a) }"),
                 (5, Unread, "-\"a) }"),
             ],
-            (at(2, 12), "`fam` doesn't read this expression yet."),
+            (at(2, 12), EXPRESSION_NOT_READ),
         ),
     ] {
         assert_body(body, nodes, &[problem]);
@@ -1824,7 +1832,6 @@ fn an_unclosed_string_ends_the_calls_around_it() {
 
 #[test]
 fn what_a_call_doesnt_read_ends_where_the_statement_does() {
-    let unread = "`fam` doesn't read this expression yet.";
     for (call, text, position) in [
         ("g(-1)", "-1)", at(3, 14)),
         ("g(-1) x", "-1) x", at(3, 14)),
@@ -1840,7 +1847,7 @@ fn what_a_call_doesnt_read_ends_where_the_statement_does() {
         ("g( // x\n        -1)", "-1)", at(4, 9)),
     ] {
         let nodes = [(4, Incomplete, call), (5, Unread, text)];
-        assert_returned(call, &nodes, Some((position, unread)));
+        assert_returned(call, &nodes, Some((position, EXPRESSION_NOT_READ)));
     }
     let call = "g(\n        h(a, k(\n            -1\n        )\n    ), b)";
     let inner = "h(a, k(\n            -1\n        )\n    ), b)";
@@ -1854,7 +1861,7 @@ fn what_a_call_doesnt_read_ends_where_the_statement_does() {
             (6, Incomplete, innermost),
             (7, Unread, "-1\n        )\n    ), b)"),
         ],
-        Some((at(5, 13), unread)),
+        Some((at(5, 13), EXPRESSION_NOT_READ)),
     );
     for (skipped, found) in [(", b)", "`,`"), ("{ b: 1 })", "`{`")] {
         let call = format!("g({skipped}");
@@ -1868,24 +1875,23 @@ fn what_a_call_doesnt_read_ends_where_the_statement_does() {
 
 #[test]
 fn a_value_goes_into_the_unread_text_that_goes_on_from_it() {
-    let unread = "`fam` doesn't read this expression yet.";
     let expected = |found| format!("Expected `,` or `)`, found {found}.");
     let name = expected("a name");
     let unknown = expected("an unknown character");
     let equals = expected("`=`");
     for (rest, position, reason) in [
-        (" + 1", at(3, 16), unread),
+        (" + 1", at(3, 16), EXPRESSION_NOT_READ),
         (" b", at(3, 16), &name),
         (" # b", at(3, 16), &unknown),
-        ("\n        + 1", at(4, 9), unread),
-        ("\n        .b", at(4, 9), unread),
-        ("\n        (1)", at(4, 9), unread),
-        ("\n        with (b: 1)", at(4, 9), unread),
+        ("\n        + 1", at(4, 9), EXPRESSION_NOT_READ),
+        ("\n        .b", at(4, 9), EXPRESSION_NOT_READ),
+        ("\n        (1)", at(4, 9), EXPRESSION_NOT_READ),
+        ("\n        with (b: 1)", at(4, 9), EXPRESSION_NOT_READ),
         ("\n        # b", at(4, 9), &unknown),
         ("\n        = b", at(4, 9), &equals),
         ("\n        { b }", at(4, 9), &expected("`{`")),
-        (" => b", at(3, 16), unread),
-        ("\n        => b", at(4, 9), unread),
+        (" => b", at(3, 16), EXPRESSION_NOT_READ),
+        ("\n        => b", at(4, 9), EXPRESSION_NOT_READ),
     ] {
         let call = format!("g(1{rest})");
         assert_returned(
@@ -1904,13 +1910,17 @@ fn a_value_goes_into_the_unread_text_that_goes_on_from_it() {
         (6, Call, "h(1)"),
         (7, Int, "1"),
     ];
-    assert_returned("g(h(1).b)", &nodes, Some((at(3, 18), unread)));
+    assert_returned("g(h(1).b)", &nodes, Some((at(3, 18), EXPRESSION_NOT_READ)));
     let nodes = [
         (4, Incomplete, "g(a\n        (1))"),
         (5, Unread, "a\n        (1))"),
         (6, Name, "a"),
     ];
-    assert_returned("g(a\n        (1))", &nodes, Some((at(4, 9), unread)));
+    assert_returned(
+        "g(a\n        (1))",
+        &nodes,
+        Some((at(4, 9), EXPRESSION_NOT_READ)),
+    );
     // A name after an operator isn't the name of an argument.
     let nodes = [
         (4, Incomplete, "g(a == b: 1)"),
@@ -1968,7 +1978,6 @@ fn a_comparison_holds_two_values() {
 
 #[test]
 fn a_comparison_that_breaks_off_is_incomplete() {
-    let unread = "`fam` doesn't read this expression yet.";
     assert_body(
         "{\n    return a ==\n}",
         &[
@@ -1985,7 +1994,7 @@ fn a_comparison_that_breaks_off_is_incomplete() {
             (5, Name, "a"),
             (5, Unread, "-1"),
         ],
-        Some((at(3, 17), unread)),
+        Some((at(3, 17), EXPRESSION_NOT_READ)),
     );
     assert_returned(
         "g(a == -1)",
@@ -1995,13 +2004,12 @@ fn a_comparison_that_breaks_off_is_incomplete() {
             (6, Name, "a"),
             (6, Unread, "-1)"),
         ],
-        Some((at(3, 19), unread)),
+        Some((at(3, 19), EXPRESSION_NOT_READ)),
     );
 }
 
 #[test]
 fn a_second_comparison_is_unread_with_the_first_in_it() {
-    let unread = "`fam` doesn't read this expression yet.";
     assert_returned(
         "a < b < c",
         &[
@@ -2010,7 +2018,7 @@ fn a_second_comparison_is_unread_with_the_first_in_it() {
             (6, Name, "a"),
             (6, Name, "b"),
         ],
-        Some((at(3, 18), unread)),
+        Some((at(3, 18), EXPRESSION_NOT_READ)),
     );
     let call = "g(a < b\n        < c)";
     assert_returned(
@@ -2022,14 +2030,13 @@ fn a_second_comparison_is_unread_with_the_first_in_it() {
             (7, Name, "a"),
             (7, Name, "b"),
         ],
-        Some((at(4, 9), unread)),
+        Some((at(4, 9), EXPRESSION_NOT_READ)),
     );
 }
 
 #[test]
 fn a_value_may_start_below_its_equals() {
     let comment = "`fam` doesn't read a comment inside an expression yet.";
-    let unread = "`fam` doesn't read this expression yet.";
     let word = "Expected a value, found a reserved word.";
     for (kind, start) in [(Let, "let a ="), (Reassignment, "a =")] {
         let after = at(3, 6 + start.len());
@@ -2039,7 +2046,12 @@ fn a_value_may_start_below_its_equals() {
             ("\n    ", Skipped, "return a", Some((at(4, 5), word))),
             ("\n    ", Skipped, "let b = 2", Some((at(4, 5), word))),
             (" // why\n        ", Int, "1", Some((after, comment))),
-            (" // why\n        ", Unread, "-1", Some((at(4, 9), unread))),
+            (
+                " // why\n        ",
+                Unread,
+                "-1",
+                Some((at(4, 9), EXPRESSION_NOT_READ)),
+            ),
         ] {
             let statement = format!("{start}{gap}{value}");
             assert_body(
@@ -2229,7 +2241,6 @@ fn assert_condition(
 
 #[test]
 fn an_unread_condition_ends_before_its_block() {
-    let unread = "`fam` doesn't read this expression yet.";
     for condition in [
         "(a)",
         "(a",
@@ -2241,15 +2252,20 @@ fn an_unread_condition_ends_before_its_block() {
         "match a(match b { 1 => 2 }) { 2 => b }",
         "match a\n    { 1 => b }",
     ] {
-        assert_condition(condition, &[(4, Unread, condition)], at(3, 8), unread);
+        assert_condition(
+            condition,
+            &[(4, Unread, condition)],
+            at(3, 8),
+            EXPRESSION_NOT_READ,
+        );
     }
     for (rest, position, reason) in [
-        (" && b", at(3, 10), unread),
-        (" &&\n        b", at(3, 10), unread),
+        (" && b", at(3, 10), EXPRESSION_NOT_READ),
+        (" &&\n        b", at(3, 10), EXPRESSION_NOT_READ),
         (":\n        b", at(3, 9), "Expected `{`, found `:`."),
-        (" && match b { 1 => c }", at(3, 10), unread),
+        (" && match b { 1 => c }", at(3, 10), EXPRESSION_NOT_READ),
         (" and b", at(3, 10), "Expected `{`, found a name."),
-        ("\n        .b()", at(4, 9), unread),
+        ("\n        .b()", at(4, 9), EXPRESSION_NOT_READ),
         (
             "\n        && b\n        && c",
             at(3, 9),
@@ -2275,7 +2291,7 @@ fn an_unread_condition_ends_before_its_block() {
                 (5, Unread, "-b"),
             ],
             at(3, 13),
-            unread,
+            EXPRESSION_NOT_READ,
         ),
         (
             "g(\n        -b\n    ) == 2",
@@ -2284,7 +2300,7 @@ fn an_unread_condition_ends_before_its_block() {
                 (5, Unread, "-b\n    ) == 2"),
             ],
             at(4, 9),
-            unread,
+            EXPRESSION_NOT_READ,
         ),
         (
             "; b",
@@ -2418,7 +2434,6 @@ fn an_else_and_its_block_may_start_below_the_brace_before_them() {
 
 #[test]
 fn a_missing_brace_after_a_condition_with_its_own_problem_isnt_a_second_one() {
-    let unread = "`fam` doesn't read this expression yet.";
     for (statement, nodes, position, reason) in [
         (
             "if",
@@ -2426,12 +2441,12 @@ fn a_missing_brace_after_a_condition_with_its_own_problem_isnt_a_second_one() {
             at(3, 7),
             "Expected a value, found the end of the line.",
         ),
-        ("if !a", &[(4, Unread, "!a")], at(3, 8), unread),
+        ("if !a", &[(4, Unread, "!a")], at(3, 8), EXPRESSION_NOT_READ),
         (
             "if a && b",
             &[(4, Unread, "a && b"), (5, Name, "a")],
             at(3, 10),
-            unread,
+            EXPRESSION_NOT_READ,
         ),
         (
             "if \"a",
@@ -2875,7 +2890,7 @@ fn an_unread_statement_doesnt_hide_a_missing_closing_brace() {
                 at(2, 1),
                 "Expected `}` to close the body, found the end of the file.",
             ),
-            (at(3, 12), "`fam` doesn't read this expression yet."),
+            (at(3, 12), EXPRESSION_NOT_READ),
         ],
     );
 }
@@ -2893,7 +2908,7 @@ fn an_unclosed_string_may_hold_the_closing_brace() {
     assert_body(
         "{ return -\"a }",
         &[(3, Return, "return -\"a }"), (4, Unread, "-\"a }")],
-        &[(at(2, 10), "`fam` doesn't read this expression yet.")],
+        &[(at(2, 10), EXPRESSION_NOT_READ)],
     );
     assert_body(
         "{\n    var x = 1\n    return \"a }",
