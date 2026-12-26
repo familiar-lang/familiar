@@ -446,6 +446,35 @@ fn a_call_with_many_arguments_is_checked_in_time() {
 }
 
 #[test]
+fn many_calls_to_a_function_under_a_long_comment_are_checked_in_time() {
+    let many = 40_000;
+    // A search through the comment at each call is slow here. Each call has to know whether `f` is `private`, since `f` is in another folder and the `type` isn't read.
+    let function = format!(
+        "{}function f() -> Int\n{{\n    return 1\n}}\n",
+        "// Gives one\n".repeat(many)
+    );
+    let calls = format!(
+        "type A = Int\n\nfunction g() -> Int\n{{\n{}}}\n",
+        "    return f()\n".repeat(many)
+    );
+    attack(
+        |project, _| {
+            fill(
+                project,
+                &[
+                    ("a/function.fam", function.as_bytes()),
+                    ("b/calls.fam", calls.as_bytes()),
+                ],
+            );
+        },
+        |command, run, _| {
+            assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
+            assert_reports(&run.stdout, &[("FAM0005", 1)], &["b/calls.fam"]);
+        },
+    );
+}
+
+#[test]
 fn deep_source_never_overflows_the_stack_or_grows_without_bound() {
     let deep = 100_000;
     // Four more spaces stand before each block than before the one around it, so the whole formatted text would be 40 GB.
