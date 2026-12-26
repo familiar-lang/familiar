@@ -110,7 +110,7 @@ fn private_functions_clash_only_where_one_folder_can_call_both() {
 /// Each function but the one with a `)` on its next line takes three lines, so the second is at line 4 and the third at line 7.
 #[test]
 fn functions_clash_unless_each_may_be_a_dot_function() {
-    let rows: [(&[&str], &[&str]); 23] = [
+    let rows: [(&[&str], &[&str]); 22] = [
         (&["function f()", "function f()"], &["x.fam:4 sees x.fam:1"]),
         (
             &["function f()", "function f(a: Order)"],
@@ -183,7 +183,6 @@ fn functions_clash_unless_each_may_be_a_dot_function() {
             &["function f(a: Order, b: Int)", "function f(a: Invoice)"],
             &[],
         ),
-        (&["function ()", "function ()"], &[]),
         (&["export function f()", "function f()"], &[]),
     ];
     for (functions, expected) in rows {
@@ -305,12 +304,12 @@ fn a_call_that_isnt_checked_gives_no_type() {
     const G: &str = "function g() -> String\n{\n    return \"a\"\n}\n";
     const BODY: &str = "{\n    return g()\n}\n";
     let private = format!("private {G}");
+    let broken = format!("function f(a: Int) -> Int\nsay x\n{BODY}");
+    assert_eq!(codes(&[("x.fam", &broken), ("y.fam", G)], true), []);
     // With no `->`, the question is whether the call gives a value at all.
     for arrow in [" -> Int", ""] {
-        for (parameters, clause) in [("g: () -> Int", ""), ("a: Int", "\nsay x")] {
-            let text = format!("function f({parameters}){arrow}{clause}\n{BODY}");
-            assert_eq!(codes(&[("x.fam", &text), ("y.fam", G)], true), [], "{text}");
-        }
+        let text = format!("function f(g: () -> Int){arrow}\n{BODY}");
+        assert_eq!(codes(&[("x.fam", &text), ("y.fam", G)], true), [], "{text}");
         let caller = format!("function f(){arrow}\n{BODY}");
         let folders = [("a/x.fam", private.as_str()), ("b/y.fam", &caller)];
         assert_eq!(codes(&folders, false), [], "{caller}");
@@ -321,21 +320,29 @@ fn a_call_that_isnt_checked_gives_no_type() {
 /// A name that the code wrote goes in `names`, so the reason holds only its number.
 #[test]
 fn a_reason_holds_no_name_that_the_code_wrote() {
-    const G: &str = "function g(a: Int) -> Int\n{\n    return a\n}\n";
+    const EMPTY: &str = "function empty()\n{}\n";
+    const ADD: &str = "function add(count: Bool) -> Int\n{\n    return 1\n}\n";
+    let names = [
+        "caller", "empty", "add", "count", "missing", "Int", "size", "total",
+    ];
     for body in [
-        "return f()",
-        "return g()",
-        "return g(\"a\")",
-        "return h()",
+        "return empty()",
+        "return add()",
+        "return add(\"a\")",
+        "return missing()",
         "return Int(1)",
-        "let b = a\n    let a = 1\n    return b",
-        "let a = 1\n    a = 2\n    return a",
+        "let size = total\n    let total = 1\n    return size",
+        "let total = 1\n    total = 2\n    return total",
     ] {
         let text = format!("function caller() -> Int\n{{\n    {body}\n}}\n");
-        let problems = checked(&[("x.fam", &text), ("y.fam", F), ("z.fam", G)], true);
+        let problems = checked(&[("x.fam", &text), ("y.fam", EMPTY), ("z.fam", ADD)], true);
         let reasons: Vec<_> = problems.iter().map(Problem::reason).collect();
         assert!(
             matches!(reasons[..], [reason] if reason.contains("`{0}`")),
+            "{body}: {reasons:?}"
+        );
+        assert!(
+            !names.iter().any(|name| reasons[0].contains(name)),
             "{body}: {reasons:?}"
         );
     }

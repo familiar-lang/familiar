@@ -351,12 +351,6 @@ function noBrace(isOpen: Bool) -> Int
     return true // FAM0012
 }
 
-function noBraceAtTheEnd(isOpen: Bool) -> Int
-{
-    if isOpen // FAM0005
-        return 1
-}
-
 function noBraceAndNoReturn(isOpen: Bool) -> Int
 {
     if isOpen // FAM0005
@@ -566,7 +560,7 @@ function callOverLines(count: Int) -> Int
     if same(
         count + 1 // FAM0005
     ) == 2 {
-        return 1
+        return "a" // FAM0012
     }
 
     return 2

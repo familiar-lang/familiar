@@ -11,7 +11,7 @@ FAM0005  syntax problem                        case.fam:8:12
 FAM0005  syntax problem                        case.fam:13:17
          Expected a type name after `->`, found a comment.
 
-FAM0005  syntax problem                        case.fam:18:21
+FAM0005  syntax problem                        case.fam:18:23
          `fam` doesn't read this return type yet.
 
 FAM0005  syntax problem                        case.fam:23:20
@@ -32,7 +32,7 @@ FAM0005  syntax problem                        case.fam:43:21
 FAM0005  syntax problem                        case.fam:49:1
          Expected `{`, found `->`.
 
-FAM0005  syntax problem                        case.fam:54:22
+FAM0005  syntax problem                        case.fam:54:24
          `fam` doesn't read this return type yet.
 
 FAM0005  syntax problem                        case.fam:60:12
@@ -41,37 +41,37 @@ FAM0005  syntax problem                        case.fam:60:12
 FAM0005  syntax problem                        case.fam:66:16
          Expected `:` and the parameter's type, found a name.
 
-FAM0005  syntax problem                        case.fam:73:17
+FAM0005  syntax problem                        case.fam:71:17
          Expected `:` and the parameter's type, found `)`.
 
-FAM0005  syntax problem                        case.fam:78:19
+FAM0005  syntax problem                        case.fam:76:19
          Expected `->` and a type, or `{`, found `,`.
 
-FAM0005  syntax problem                        case.fam:83:17
+FAM0005  syntax problem                        case.fam:81:17
          Expected `:` and the parameter's type, found `,`.
 
-FAM0005  syntax problem                        case.fam:89:1
+FAM0005  syntax problem                        case.fam:87:1
          Expected `,` or `)`, found `{`.
 
-FAM0005  syntax problem                        case.fam:93:23
+FAM0005  syntax problem                        case.fam:91:23
          Expected `->` and a type, or `{`, found `:`.
 
-FAM0005  syntax problem                        case.fam:100:1
+FAM0005  syntax problem                        case.fam:98:1
          Expected `{`, found a name.
 
-FAM0012  wrong type                            case.fam:102:12
+FAM0012  wrong type                            case.fam:100:12
          This function returns `String`, and this is `Int`.
 
-FAM0005  syntax problem                        case.fam:106:1
+FAM0005  syntax problem                        case.fam:104:1
          Expected `,` or `)`, found `{`.
 
-FAM0005  syntax problem                        case.fam:113:1
+FAM0005  syntax problem                        case.fam:111:1
          Expected `,` or `)`, found a declaration line.
 
-FAM0005  syntax problem                        case.fam:130:1
+FAM0005  syntax problem                        case.fam:128:1
          Expected `}` to close the body, found a declaration line.
 
-FAM0005  syntax problem                        case.fam:131:14
+FAM0005  syntax problem                        case.fam:129:14
          Expected `->` and a type, or `{`, found a name.
 
 24 problems

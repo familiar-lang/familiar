@@ -239,16 +239,16 @@ function noParenthesis(count: Int) -> Int
 function matchOverLines(count: Int) -> Int
 {
     let size = match count { // FAM0005
-        1 => return 1
-        else => return 2
+        1 => 1
+        else => 2
     }
 }
 
 function matchOfAReservedName(match: Int) -> Int // FAM0010
 {
     let size = match match { // FAM0005
-        1 => return 1
-        else => return 2
+        1 => 1
+        else => 2
     }
 }
 
@@ -400,7 +400,7 @@ function belowOneLine(count: Int) -> Int
 function braceAfterTheValue(count: Int) -> Int
 {
     let person = Person { count } // FAM0005
-    return count
+    return cuont // FAM0011
 }
 
 function noReturnBelowOneLine(count: Int) -> Int
