@@ -801,6 +801,14 @@ impl Parser<'_> {
             is_unread || next.is_some_and(goes_on_from_value)
         };
         let unread = goes_on.then(|| self.tree.wrap_last(call, NodeKind::Unread));
+        // The missing `)` may go anywhere in the last argument, so no call and no comparison there can be judged. An argument in an `Unread` node stays as it is, since nothing in one is judged.
+        let mut nodes = Vec::from_iter(self.tree.children(call).last().copied());
+        while let Some(node) = nodes.pop() {
+            if matches!(self.tree.kind(node), NodeKind::Call | NodeKind::Comparison) {
+                self.tree.set_kind(node, NodeKind::Incomplete);
+                nodes.extend(self.tree.children(node));
+            }
+        }
         BreaksOff { unread }
     }
 
