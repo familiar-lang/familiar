@@ -1,21 +1,10 @@
-use std::path::Path;
-
 use crate::common::{UNFORMATTED, codes, fam, problems};
 use crate::files::{
-    FILE_LIMIT, FORMATTED, bytes, can_open_for_writing, link_file, project, set_read_only,
+    FILE_LIMIT, FORMATTED, bytes, link_file, make_read_only, project, set_read_only,
 };
 
 const BROKEN: &str =
     "// Says hello.\nfunction hello( -> String\n{\n    return \"Hello, world!\"\n}\n";
-
-/// Checks that write access is really gone.
-fn make_read_only(path: &Path) {
-    set_read_only(path, true);
-    assert!(
-        !can_open_for_writing(path),
-        "the tests that take away write access can't run as root"
-    );
-}
 
 #[test]
 fn fmt_writes_a_source_that_starts_with_a_byte_order_mark() {
@@ -247,7 +236,7 @@ fn large() -> String {
 /// The limit is one 1024-byte block, with the signal for passing it ignored, so a write past the limit fails and `fam` goes on.
 /// It gives how the run ended and its stderr, and checks that stdout is empty, since the one write fails.
 #[cfg(unix)]
-fn fmt_under_a_size_limit(dir: &Path) -> (std::process::ExitStatus, String) {
+fn fmt_under_a_size_limit(dir: &std::path::Path) -> (std::process::ExitStatus, String) {
     let script = r#"trap "" XFSZ; ulimit -f 1; exec "$0" fmt"#;
     let output = std::process::Command::new("bash")
         .args(["-c", script, env!("CARGO_BIN_EXE_fam")])

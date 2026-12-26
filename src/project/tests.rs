@@ -8,7 +8,7 @@ use super::{
 };
 use crate::problems::{Code, Position};
 use crate::tests::files::{
-    FILE_LIMIT, bytes, can_open_for_writing, link_file, link_folder, project, set_read_only,
+    FILE_LIMIT, bytes, link_file, link_folder, make_read_only, project, set_read_only,
 };
 use crate::tests::{at, language_line};
 
@@ -1246,17 +1246,9 @@ fn a_read_only_file_isnt_written() {
     let dir = project(&[("x.fam", OLD)]);
     let file = dir.path().join("x.fam");
     let source = read_source_at(dir.path(), "x.fam");
-    #[cfg(unix)]
-    set_mode(&file, 0o444);
-    #[cfg(windows)]
-    set_read_only(&file, true);
-    let writable = can_open_for_writing(&file);
+    make_read_only(&file);
     let error = write_error(dir.path(), &source, NEW);
     set_read_only(&file, false);
-    assert!(
-        !writable,
-        "the tests that take away write access can't run as root"
-    );
     assert_eq!(error, Some(cant_write("x.fam")));
     assert_eq!(bytes(&file), OLD);
     assert_eq!(sorted_names(dir.path()), ["fam.project", "x.fam"]);
