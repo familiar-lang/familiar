@@ -15,6 +15,10 @@ const POSITION_ENCODING: &str = "utf-8";
 /// The width of the margin left of a problem's reason and its rows.
 const MARGIN: usize = 9;
 
+const MOST_NAME_CHARACTERS: usize = 160;
+
+const KEPT_NAME_CHARACTERS: usize = MOST_NAME_CHARACTERS - "...".len();
+
 pub(crate) const BYTE_ORDER_MARK: &str = "\u{feff}";
 
 /// The offset where a file's text starts, after a leading byte order mark, and the text from there.
@@ -212,7 +216,7 @@ pub(crate) struct Problem {
     location: Location,
     /// Why this is a problem, in `fam`'s own words. In a problem with `names`, each `{0}` stands for the first of them, each `{1}` for the second, and so on. `fam` never writes one of these that stands for itself. Any other brace is a brace, and so is every brace in a problem without `names`.
     reason: String,
-    /// The names in the code that `{0}`, `{1}` and so on in the reason stand for, in that order. They are project text and may hold control characters. A problem with none leaves this out.
+    /// The names in the code that `{0}`, `{1}` and so on in the reason stand for, in that order. They are project text and may hold control characters. A problem with none leaves this out. A name of more than 160 characters stands as its first 157 and `...`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     // `default` keeps the schema from requiring the field, here and on the two below, and writes no default.
     #[cfg_attr(test, schemars(default, length(min = 1), extend("sourceText" = true)))]
@@ -247,7 +251,7 @@ impl Problem {
     /// Any other reserved word, header word, operator, built-in type or built-in function is `fam`'s own word, and stays in the reason.
     pub(crate) fn naming(self, name: &str) -> Self {
         Self {
-            names: vec![name.to_owned()],
+            names: vec![cut(name)],
             ..self
         }
     }
@@ -378,6 +382,15 @@ fn block(code: &str, title: &str, location: &Location, reason: &str) -> String {
 /// Goes under a problem's reason, and ends in a blank line as the reason does.
 fn row(name: &str, value: &str) -> String {
     format!("{name:<MARGIN$}{value}\n\n")
+}
+
+/// Reads at most one character past the limit, so a problem costs the same however long its name is.
+fn cut(name: &str) -> String {
+    if name.chars().nth(MOST_NAME_CHARACTERS).is_none() {
+        return name.to_owned();
+    }
+    let kept: String = name.chars().take(KEPT_NAME_CHARACTERS).collect();
+    format!("{kept}...")
 }
 
 /// Each word in backticks, with `last` before the last one, as in "`a`, `b` or `c`".
