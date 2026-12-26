@@ -13,7 +13,7 @@ pub(crate) const DECLARATION_KEYWORDS: [&str; 9] = [
     "type", "data", "enum", "const", "external", "provide", "function", "api", "test",
 ];
 
-/// Each comes with a later roadmap step. A project can't use one yet, so no reason offers it.
+/// A project can't use one yet, so no reason offers it.
 const LATER_DECLARATION_KEYWORDS: [&str; 2] = ["main", "mcp"];
 
 /// Unicode counts them as letters, but a reader can't see them.

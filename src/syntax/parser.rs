@@ -169,15 +169,14 @@ impl Parser<'_> {
             self.advance();
             self.take(TokenKind::Space);
         }
-        let word = self.next_word();
-        if word == Some("function") {
-            self.function(start);
-            return None;
-        }
         // The line starts a declaration, so its word is the keyword or `export`.
-        let form = match word {
-            Some(keyword) if keyword != "export" => format!("`{keyword}` declarations"),
-            _ => "`export`".to_owned(),
+        let form = match self.next_word() {
+            Some("function") => {
+                self.function(start);
+                return None;
+            }
+            Some("export") | None => "`export`".to_owned(),
+            Some(keyword) => format!("`{keyword}` declarations"),
         };
         self.report_unread(self.next_token_index, &form);
         Some(
