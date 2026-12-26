@@ -40,11 +40,10 @@ fn check_in_a_deleted_folder_is_a_tool_error() {
         .current_dir(&gone)
         .output()
         .unwrap();
-    let stdout = String::from_utf8(output.stdout).unwrap();
-    let stderr = String::from_utf8(output.stderr).unwrap();
-    assert_eq!((output.status.code(), stdout.as_str()), (Some(2), ""));
+    let run = crate::common::Run::new(output.status, output.stdout, output.stderr);
+    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
     assert_eq!(
-        stderr,
+        run.stderr,
         "fam: can't read the current folder. Check that it still exists, then run `fam` again.\n"
     );
 }
