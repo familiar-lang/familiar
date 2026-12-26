@@ -236,7 +236,7 @@ function noArgument() -> Int
 function noQuote() -> Int
 { return add(1, "a) } // FAM0005
 
-// A `)` that is missing may go anywhere in the last argument before it, so only the names there are checked.
+// A `)` that is missing may go anywhere in the last argument before it, so no call and no comparison there is checked. A parameter or a local still is.
 
 function noParenthesisAroundCalls() -> Int
 {
