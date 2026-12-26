@@ -12,20 +12,6 @@ use crate::tests::{PATH, at};
 /// The reason for a statement that isn't read.
 const NOT_READ: &str = "`fam` doesn't read this statement yet.";
 
-/// The root's children, each as its kind and its text, and the problems.
-/// It also checks the tree with `Tree::check`.
-fn parsed(text: &str) -> (Vec<(NodeKind, String)>, Vec<Problem>) {
-    let parse = parse(PATH, text);
-    let tree = parse.tree;
-    tree.check(text);
-    let children = tree
-        .children(tree.root())
-        .iter()
-        .map(|&id| (tree.kind(id), tree.text_of(id)))
-        .collect();
-    (children, parse.problems)
-}
-
 /// Every problem in a source's text has a position.
 fn found(problems: &[Problem]) -> Vec<(Code, Position)> {
     problems
@@ -34,211 +20,183 @@ fn found(problems: &[Problem]) -> Vec<(Code, Position)> {
         .collect()
 }
 
-fn not_declarations(problems: &[Problem]) -> Vec<Position> {
-    found(problems)
-        .into_iter()
-        .filter_map(|(code, position)| (code == NotADeclaration).then_some(position))
-        .collect()
-}
-
 #[test]
 fn a_top_level_line_that_isnt_a_declaration_is_one_problem() {
-    let (children, problems) = parsed(&format!("say hello\n\n{FORMATTED}"));
+    let problems = assert_nodes(
+        "say hello\n\n// Says f.\nfunction f()\n{\n}\n",
+        &[
+            (1, Skipped, "say hello"),
+            (1, Function, "// Says f.\nfunction f()\n{\n}"),
+            (2, Parameters, "()"),
+            (2, Body, "{\n}"),
+        ],
+    );
     assert_eq!(found(&problems), [(NotADeclaration, at(1, 1))]);
     assert_eq!(problems[0].path(), PATH);
-    assert_eq!(children.len(), 2, "{children:?}");
-    assert_eq!(children[0], (Skipped, "say hello".to_owned()));
-    assert_ne!(children[1].0, Skipped);
-    assert_eq!(children[1].1, FORMATTED.trim_end());
 }
 
 #[test]
 fn lines_in_a_run_are_one_problem() {
-    let (children, problems) = parsed("// above\nsay a\n\nsay b\n// x\nsay c\n// below\n");
-    assert_eq!(found(&problems), [(NotADeclaration, at(2, 1))]);
-    assert_eq!(
-        children,
-        [(Skipped, "say a\n\nsay b\n// x\nsay c".to_owned())]
+    let problems = assert_nodes(
+        "// above\nsay a\n\nsay b\n// x\nsay c\n// below\n",
+        &[(1, Skipped, "say a\n\nsay b\n// x\nsay c")],
     );
+    assert_eq!(found(&problems), [(NotADeclaration, at(2, 1))]);
 }
 
 #[test]
 fn a_problem_sits_at_the_first_token_after_spaces_and_tabs() {
-    let (children, problems) = parsed(" \tsay hello\n");
+    let problems = assert_nodes(" \tsay hello\n", &[(1, Skipped, " \tsay hello")]);
     assert_eq!(found(&problems), [(NotADeclaration, at(1, 3))]);
-    assert_eq!(children, [(Skipped, " \tsay hello".to_owned())]);
-}
-
-#[test]
-fn function_lines_start_declarations() {
-    for text in [
-        "function f() -> String\n{\n}\n",
-        "private function f() -> String\n{\n}\n",
-    ] {
-        let (children, problems) = parsed(text);
-        assert_eq!(not_declarations(&problems), [], "{text:?}");
-        assert_eq!(children.len(), 1, "{text:?}");
-        assert_ne!(children[0].0, Skipped, "{text:?}");
-        assert_eq!(format!("{}\n", children[0].1), text);
-    }
-}
-
-#[test]
-fn a_keyword_alone_or_after_export_starts_a_declaration() {
-    for text in [
-        "function (\n{\n}\n",
-        "export function f() -> String\n{\n}\n",
-    ] {
-        let (children, problems) = parsed(text);
-        assert_eq!(not_declarations(&problems), [], "{text:?}");
-        assert_eq!(children.len(), 1, "{text:?}");
-        assert_ne!(children[0].0, Skipped, "{text:?}");
-    }
 }
 
 #[test]
 fn a_byte_order_mark_doesnt_hide_the_first_declaration() {
-    for (text, declaration) in [
-        (
-            "\u{feff}function hello() -> String\n{\n}\n",
-            "function hello() -> String\n{\n}",
-        ),
-        (
-            "\u{feff}// c\nfunction f() -> String\n{\n}\n",
-            "// c\nfunction f() -> String\n{\n}",
-        ),
-    ] {
-        let (children, problems) = parsed(text);
-        assert_eq!(not_declarations(&problems), [], "{text:?}");
-        assert_eq!(children.len(), 1, "{text:?}");
-        assert_ne!(children[0].0, Skipped, "{text:?}");
-        assert_eq!(children[0].1, declaration);
+    for declaration in ["function f()\n{\n}", "// c\nfunction f()\n{\n}"] {
+        assert_parses(
+            &format!("\u{feff}{declaration}\n"),
+            &[
+                (1, Function, declaration),
+                (2, Parameters, "()"),
+                (2, Body, "{\n}"),
+            ],
+            &[],
+        );
     }
 }
 
 #[test]
 fn an_empty_file_and_a_file_of_comments_are_clean() {
     for text in ["", "\n", " \t\n\n", "// a\n\n  // b\n", "\u{feff}// c"] {
-        let (children, problems) = parsed(text);
-        assert_eq!(found(&problems), Vec::new(), "{text:?}");
-        assert!(children.is_empty(), "{text:?}: {children:?}");
+        assert_parses(text, &[], &[]);
     }
 }
 
 #[test]
 fn a_node_ends_at_its_last_line_with_code() {
-    let (children, problems) =
-        parsed("function a() -> String\n{\n}\n// after a\n\nfunction b() -> String\n{\n}\n");
-    assert_eq!(not_declarations(&problems), []);
-    assert_eq!(children.len(), 2, "{children:?}");
-    assert_ne!(children[0].0, Skipped);
-    assert_eq!(children[0].1, "function a() -> String\n{\n}");
-    assert_ne!(children[1].0, Skipped);
-    assert_eq!(children[1].1, "function b() -> String\n{\n}");
+    assert_parses(
+        "function a()\n{\n}\n// after a\n\nfunction b()\n{\n}\n",
+        &[
+            (1, Function, "function a()\n{\n}"),
+            (2, Parameters, "()"),
+            (2, Body, "{\n}"),
+            (1, Function, "function b()\n{\n}"),
+            (2, Parameters, "()"),
+            (2, Body, "{\n}"),
+        ],
+        &[],
+    );
 }
 
 #[test]
 fn a_comment_at_the_end_of_a_nodes_last_line_belongs_to_it() {
-    let (children, _) = parsed("say hello   // a note\n// below\n");
-    assert_eq!(children, [(Skipped, "say hello   // a note".to_owned())]);
-}
-
-#[test]
-fn a_declaration_holds_the_blank_lines_in_its_body() {
-    let function = "function hello() -> String\n{\n    return \"a\"\n\n    return \"b\"\n}";
-    let (children, problems) = parsed(&format!("{function}\n"));
-    assert_eq!(not_declarations(&problems), []);
-    assert_eq!(children.len(), 1, "{children:?}");
-    assert_ne!(children[0].0, Skipped);
-    assert_eq!(children[0].1, function);
+    assert_nodes(
+        "say hello   // a note\n// below\n",
+        &[(1, Skipped, "say hello   // a note")],
+    );
 }
 
 #[test]
 fn comments_directly_above_a_declaration_belong_to_it() {
-    let (children, _) = parsed(&format!("say hello\n{FORMATTED}"));
-    assert_eq!(children.len(), 2, "{children:?}");
-    assert_eq!(children[0], (Skipped, "say hello".to_owned()));
-    assert_ne!(children[1].0, Skipped);
-    assert_eq!(children[1].1, FORMATTED.trim_end());
-
-    let (children, _) = parsed(&format!("// Not its own.\n\n{FORMATTED}"));
-    assert_eq!(children.len(), 1, "{children:?}");
-    assert_ne!(children[0].0, Skipped);
-    assert_eq!(children[0].1, FORMATTED.trim_end());
-
-    let (children, _) = parsed("// one\n// two\nfunction f() -> String\n{\n}\n");
-    assert_eq!(children.len(), 1, "{children:?}");
-    assert_ne!(children[0].0, Skipped);
-    assert!(
-        children[0].1.starts_with("// one\n// two\n"),
-        "{children:?}"
+    assert_nodes(
+        "say hello\n// Says f.\nfunction f()\n{\n}\n",
+        &[
+            (1, Skipped, "say hello"),
+            (1, Function, "// Says f.\nfunction f()\n{\n}"),
+            (2, Parameters, "()"),
+            (2, Body, "{\n}"),
+        ],
     );
-
-    let (children, _) = parsed("// above\nsay hello\nfunction f() -> String\n{\n}\n");
-    assert_eq!(children.len(), 2, "{children:?}");
-    assert_eq!(children[0], (Skipped, "say hello".to_owned()));
-    assert_ne!(children[1].0, Skipped);
-    assert!(children[1].1.starts_with("function"), "{children:?}");
+    assert_parses(
+        "// Not its own.\n\n// Says f.\nfunction f()\n{\n}\n",
+        &[
+            (1, Function, "// Says f.\nfunction f()\n{\n}"),
+            (2, Parameters, "()"),
+            (2, Body, "{\n}"),
+        ],
+        &[],
+    );
+    assert_function(
+        "// one\n// two\nfunction f()\n{\n}\n",
+        &[(2, Parameters, "()"), (2, Body, "{\n}")],
+        &[],
+    );
+    assert_nodes(
+        "// above\nsay hello\nfunction f()\n{\n}\n",
+        &[
+            (1, Skipped, "say hello"),
+            (1, Function, "function f()\n{\n}"),
+            (2, Parameters, "()"),
+            (2, Body, "{\n}"),
+        ],
+    );
 }
 
 #[test]
 fn a_comment_inside_a_run_stays_in_the_run() {
-    let (children, _) = parsed("say a\n// x\nsay b\nfunction f() -> String\n{\n}\n");
-    assert_eq!(children.len(), 2, "{children:?}");
-    assert_eq!(children[0], (Skipped, "say a\n// x\nsay b".to_owned()));
-    assert_ne!(children[1].0, Skipped);
-    assert_eq!(children[1].1, "function f() -> String\n{\n}");
+    assert_nodes(
+        "say a\n// x\nsay b\nfunction f()\n{\n}\n",
+        &[
+            (1, Skipped, "say a\n// x\nsay b"),
+            (1, Function, "function f()\n{\n}"),
+            (2, Parameters, "()"),
+            (2, Body, "{\n}"),
+        ],
+    );
 }
 
 #[test]
 fn a_last_line_without_a_line_break_is_read() {
-    let (children, problems) = parsed("say hello");
+    let problems = assert_nodes("say hello", &[(1, Skipped, "say hello")]);
     assert_eq!(found(&problems), [(NotADeclaration, at(1, 1))]);
-    assert_eq!(children, [(Skipped, "say hello".to_owned())]);
-
-    let text = "function f() -> String\n{\n}";
-    let (children, problems) = parsed(text);
-    assert_eq!(not_declarations(&problems), []);
-    assert_eq!(children.len(), 1, "{children:?}");
-    assert_ne!(children[0].0, Skipped);
-    assert_eq!(children[0].1, text);
+    assert_function(
+        "function f()\n{\n}",
+        &[(2, Parameters, "()"), (2, Body, "{\n}")],
+        &[],
+    );
 }
 
 #[test]
 fn a_keyword_alone_ends_a_run() {
-    let (children, problems) = parsed("say hello\nfunction (\n{\n}\n");
-    assert_eq!(not_declarations(&problems), [at(1, 1)]);
-    assert_eq!(children.len(), 2, "{children:?}");
-    assert_eq!(children[0], (Skipped, "say hello".to_owned()));
-    assert_ne!(children[1].0, Skipped);
+    let problems = assert_nodes(
+        "say hello\nfunction (\n{\n}\n",
+        &[
+            (1, Skipped, "say hello"),
+            (1, Function, "function (\n{\n}"),
+            (2, Skipped, "(\n{\n}"),
+        ],
+    );
+    assert_eq!(
+        found(&problems),
+        [(NotADeclaration, at(1, 1)), (Syntax, at(2, 10))]
+    );
 }
 
 #[test]
 fn other_first_tokens_are_not_declarations() {
-    for text in ["/* x */\n", "\u{feff}say hello\n"] {
-        let (children, problems) = parsed(text);
+    for (text, skipped) in [
+        ("/* x */\n", "/* x */"),
+        ("\u{feff}say hello\n", "say hello"),
+    ] {
+        let problems = assert_nodes(text, &[(1, Skipped, skipped)]);
         assert_eq!(found(&problems), [(NotADeclaration, at(1, 1))], "{text:?}");
-        assert_eq!(children.len(), 1, "{text:?}");
-        assert_eq!(children[0].0, Skipped, "{text:?}");
     }
 }
 
 #[test]
 fn a_declaration_line_inside_a_block_comment_starts_no_line() {
-    let text = "/* old\nfunction hello() -> String\n*/\n";
-    let (children, problems) = parsed(text);
+    let comment = "/* old\nfunction hello() -> String\n*/";
+    let problems = assert_nodes(&format!("{comment}\n"), &[(1, Skipped, comment)]);
     assert_eq!(found(&problems), [(NotADeclaration, at(1, 1))]);
-    assert_eq!(
-        children,
-        [(Skipped, "/* old\nfunction hello() -> String\n*/".to_owned())]
-    );
 }
 
 #[test]
 fn a_comment_never_silences_a_problem() {
-    let (_, problems) = parsed("// fam:ignore FAM0004\n// noqa\nsay x\n");
-    let found = found(&problems);
-    assert!(found.contains(&(NotADeclaration, at(3, 1))), "{found:?}");
+    let problems = assert_nodes(
+        "// fam:ignore FAM0004\n// noqa\nsay x\n",
+        &[(1, Skipped, "say x")],
+    );
+    assert_eq!(found(&problems), [(NotADeclaration, at(3, 1))]);
 }
 
 /// Every node below the root, in the order of the text, each as its depth, its kind and its text, and the problems by position.
@@ -429,6 +387,16 @@ fn statements_end_at_a_line_break_a_brace_or_a_comment() {
         "{\n    return\n    \"a\"\n}",
         &[(3, Return, "return"), (3, Skipped, "\"a\"")],
         &[(at(4, 5), "Expected a statement, found a string.")],
+    );
+    assert_body(
+        "{\n    return \"a\"\n\n    return \"b\"\n}",
+        &[
+            (3, Return, "return \"a\""),
+            (4, NodeKind::String, "\"a\""),
+            (3, Return, "return \"b\""),
+            (4, NodeKind::String, "\"b\""),
+        ],
+        &[],
     );
 }
 
@@ -2576,6 +2544,11 @@ fn a_function_needs_a_name_on_its_line() {
         &[(at(1, 10), "Expected the function's name, found `(`.")],
     );
     assert_function(
+        "function (\n{\n}\n",
+        &[(2, Skipped, "(\n{\n}")],
+        &[(at(1, 10), "Expected the function's name, found `(`.")],
+    );
+    assert_function(
         "function\nhello()\n",
         &[(2, Skipped, "hello()")],
         &[(
@@ -3095,6 +3068,11 @@ fn a_declaration_with_export_is_unread() {
             &[(at(1, column), "`fam` doesn't read `export` yet.")],
         );
     }
+    assert_parses(
+        "export function f()\n{\n}\n",
+        &[(1, Declaration, "export function f()\n{\n}")],
+        &[(at(1, 1), "`fam` doesn't read `export` yet.")],
+    );
 }
 
 #[test]
