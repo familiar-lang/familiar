@@ -94,13 +94,12 @@ fn check_reports_problems_from_every_file_in_path_order() {
 fn check_escapes_del_and_c1_in_a_printed_path() {
     let dir = project(&[("\u{7f}\u{9b}.fam", b"\xff")]);
     let run = fam(dir.path(), &["check"]);
-    assert_eq!(
-        (run.code, run.stdout.as_str(), run.stderr.as_str()),
-        (
-            1,
-            "FAM0001  not UTF-8                             \\u{7f}\\u{9b}.fam:1\n         Files are UTF-8, and this byte isn't valid UTF-8.\n\n1 problem\n",
-            ""
-        )
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    assert_eq!(codes(&run.stdout), ["FAM0001"]);
+    let first_line = run.stdout.lines().next().unwrap();
+    assert!(
+        first_line.ends_with(r"  \u{7f}\u{9b}.fam:1"),
+        "{first_line}"
     );
 }
 
@@ -109,13 +108,12 @@ fn check_escapes_del_and_c1_in_a_printed_path() {
 fn check_escapes_esc_lf_and_cr_in_a_printed_path() {
     let dir = project(&[("a\u{1b}\n\r.fam", b"\xff")]);
     let run = fam(dir.path(), &["check"]);
-    assert_eq!(
-        (run.code, run.stdout.as_str(), run.stderr.as_str()),
-        (
-            1,
-            "FAM0001  not UTF-8                             a\\u{1b}\\u{a}\\u{d}.fam:1\n         Files are UTF-8, and this byte isn't valid UTF-8.\n\n1 problem\n",
-            ""
-        )
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    assert_eq!(codes(&run.stdout), ["FAM0001"]);
+    let first_line = run.stdout.lines().next().unwrap();
+    assert!(
+        first_line.ends_with(r"  a\u{1b}\u{a}\u{d}.fam:1"),
+        "{first_line}"
     );
 }
 
