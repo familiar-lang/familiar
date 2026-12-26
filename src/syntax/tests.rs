@@ -84,6 +84,8 @@ fn declaration_start_reads_a_keyword_then_a_word_or_string() {
         ("export function (", Start::Keyword),
         ("function(x)", Start::Keyword),
         ("function 1", Start::Keyword),
+        ("main()", Start::None),
+        ("mcp", Start::None),
         ("/* x */ function f", Start::None),
         ("private x", Start::None),
         ("export x", Start::None),

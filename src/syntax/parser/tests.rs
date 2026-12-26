@@ -3070,7 +3070,7 @@ fn a_keyword_alone_after_a_function_starts_a_declaration() {
 #[test]
 fn other_declaration_kinds_are_unread() {
     for keyword in [
-        "type", "data", "enum", "const", "external", "provide", "api", "test", "main", "mcp",
+        "type", "data", "enum", "const", "external", "provide", "api", "test",
     ] {
         let reason = format!("`fam` doesn't read `{keyword}` declarations yet.");
         for (prefix, rest) in [
@@ -3486,6 +3486,8 @@ fn assert_cut_off(
         ("", "provide b", 1, Some("`provide` declarations")),
         ("", "api b", 1, Some("`api` declarations")),
         ("", "test \"b\"", 1, Some("`test` declarations")),
+        ("", "main b", 1, Some("`main` declarations")),
+        ("", "mcp b", 1, Some("`mcp` declarations")),
         ("", "export function g() {}", 1, Some("`export`")),
         ("", "  export private type B", 3, Some("`export`")),
     ] {
@@ -3760,12 +3762,23 @@ const NOT_CODE: [&str; 4] = [
 ];
 
 /// The fenced blocks of `dev/design.md`, each as the line of its first fence and its text.
-/// It panics rather than leave a block out or join it to the next.
+/// It panics on a fence that has lost its partner, rather than leave a block out or join it to the next.
 fn design_blocks() -> Vec<(usize, String)> {
     let mut blocks = Vec::new();
     let mut open: Option<(usize, String)> = None;
+    let mut above = "";
     for (number, line) in (1..).zip(include_str!("../../../dev/design.md").lines()) {
-        if line != "```" {
+        if line == "```" {
+            assert_eq!(
+                above.is_empty(),
+                open.is_none(),
+                "an empty line stands above each first fence and above no last one, so a fence above dev/design.md:{number} is lost"
+            );
+            match open.take() {
+                Some(block) => blocks.push(block),
+                None => open = Some((number, String::new())),
+            }
+        } else {
             assert!(
                 !line.contains("```") && !line.contains("~~~"),
                 "a fence is \"```\" alone on its line, and dev/design.md:{number} is {line:?}"
@@ -3774,16 +3787,8 @@ fn design_blocks() -> Vec<(usize, String)> {
                 code.push_str(line);
                 code.push('\n');
             }
-        } else if let Some((fence, code)) = open.take() {
-            // In the design an empty line stands above each first fence, and above no last one.
-            assert!(
-                code.lines().last() != Some(""),
-                "the fence at dev/design.md:{fence} is never closed, or its block ends with an empty line"
-            );
-            blocks.push((fence, code));
-        } else {
-            open = Some((number, String::new()));
         }
+        above = line;
     }
     let unclosed = open.map(|(fence, _)| fence);
     assert_eq!(unclosed, None, "the fence at this line is never closed");
@@ -3822,7 +3827,7 @@ fn no_sample_of_the_design_is_called_wrong() {
     }
     assert!(
         wrong.is_empty(),
-        "Make the parser read the form, or say that `fam` doesn't read it yet. Only the maintainer changes a sample. A new block that isn't Familiar code goes in `NOT_CODE`.\n{}",
+        "Make the parser read the form, or say that `fam` doesn't read it yet. Only the maintainer changes a sample. A new block that isn't Familiar code goes in `NOT_CODE`, and one that is a part of a function starts with a reserved word.\n{}",
         wrong.join("\n")
     );
 }
