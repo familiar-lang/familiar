@@ -389,9 +389,12 @@ fn statements_end_at_a_line_break_a_brace_or_a_comment() {
         &[(3, Return, "return"), (3, Skipped, "\"a\"")],
         &[(at(4, 5), "Expected a statement, found a string.")],
     );
-    assert_body(
-        "{\n    return \"a\"\n\n    return \"b\"\n}",
+    assert_function(
+        "function f() -> String\n{\n    return \"a\"\n\n    return \"b\"\n}\n",
         &[
+            (2, Parameters, "()"),
+            (2, ReturnType, "-> String"),
+            (2, Body, "{\n    return \"a\"\n\n    return \"b\"\n}"),
             (3, Return, "return \"a\""),
             (4, NodeKind::String, "\"a\""),
             (3, Return, "return \"b\""),
@@ -3466,7 +3469,7 @@ fn assert_cut_off(
             Some("`main` declarations"),
         ),
         ("", "export function g() {}", 1, Some("`export`")),
-        ("", "  export private main b", 3, Some("`export`")),
+        ("", "  export private main \"b\"", 3, Some("`export`")),
     ] {
         let text = format!("{function}{above}{declaration}\n");
         let position = at(text.lines().count(), column);
