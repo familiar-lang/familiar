@@ -321,6 +321,7 @@ fn a_call_that_isnt_checked_gives_no_type() {
 #[test]
 fn a_reason_holds_no_name_that_the_code_wrote() {
     const EMPTY: &str = "function emptyShelf()\n{}\n";
+    // Not an `Int`, since the reason for a wrong argument holds the parameter's type, and `Int` is a name here.
     const ADD: &str = "function addBook(bookTitle: Bool) -> Int\n{\n    return 1\n}\n";
     let written = [
         "countBooks",
