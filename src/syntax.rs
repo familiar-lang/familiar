@@ -13,6 +13,9 @@ pub(crate) const DECLARATION_KEYWORDS: [&str; 9] = [
     "type", "data", "enum", "const", "external", "provide", "function", "api", "test",
 ];
 
+/// Each comes with a later roadmap step. A project can't use one yet, so no reason offers it.
+const LATER_DECLARATION_KEYWORDS: [&str; 2] = ["main", "mcp"];
+
 /// Unicode counts them as letters, but a reader can't see them.
 const HANGUL_FILLERS: [char; 4] = ['\u{115f}', '\u{1160}', '\u{3164}', '\u{ffa0}'];
 
@@ -37,6 +40,7 @@ pub(crate) fn declaration_start(line: &str) -> Start {
     }
     let Some(after) = DECLARATION_KEYWORDS
         .iter()
+        .chain(&LATER_DECLARATION_KEYWORDS)
         .find_map(|keyword| after_word(rest, keyword))
     else {
         return Start::None;

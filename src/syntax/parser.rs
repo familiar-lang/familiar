@@ -174,16 +174,12 @@ impl Parser<'_> {
             self.function(start);
             return None;
         }
-        let keyword = DECLARATION_KEYWORDS
-            .iter()
-            .find(|&&keyword| word == Some(keyword));
-        // The line starts a declaration, so a word here that isn't a keyword is `export`.
-        match keyword {
-            Some(keyword) => {
-                self.report_unread(self.next_token_index, &format!("`{keyword}` declarations"));
-            }
-            None => self.report_unread(self.next_token_index, "`export`"),
-        }
+        // The line starts a declaration, so its word is the keyword or `export`.
+        let form = match word {
+            Some(keyword) if keyword != "export" => format!("`{keyword}` declarations"),
+            _ => "`export`".to_owned(),
+        };
+        self.report_unread(self.next_token_index, &form);
         Some(
             self.tree
                 .add(self.tree.root(), NodeKind::Declaration, start),

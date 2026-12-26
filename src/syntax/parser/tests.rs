@@ -5,7 +5,7 @@ use crate::syntax::NodeKind::{
     Let, Name, Parameter, Parameters, Reassignment, Return, ReturnType, Skipped, Unread,
 };
 use crate::syntax::tests::{PATH, RESERVED};
-use crate::syntax::{Parse, parse};
+use crate::syntax::{Parse, after_word, parse};
 use crate::tests::files::FORMATTED;
 
 /// The reason for a statement that isn't read.
@@ -218,7 +218,7 @@ fn a_keyword_alone_ends_a_run() {
 
 #[test]
 fn other_first_tokens_are_not_declarations() {
-    for text in ["/* x */\n", "main x\n", "mcp x\n", "\u{feff}say hello\n"] {
+    for text in ["/* x */\n", "\u{feff}say hello\n"] {
         let (children, problems) = parsed(text);
         assert_eq!(found(&problems), [(NotADeclaration, at(1, 1))], "{text:?}");
         assert_eq!(children.len(), 1, "{text:?}");
@@ -3070,7 +3070,7 @@ fn a_keyword_alone_after_a_function_starts_a_declaration() {
 #[test]
 fn other_declaration_kinds_are_unread() {
     for keyword in [
-        "type", "data", "enum", "const", "external", "provide", "api", "test",
+        "type", "data", "enum", "const", "external", "provide", "api", "test", "main", "mcp",
     ] {
         let reason = format!("`fam` doesn't read `{keyword}` declarations yet.");
         for (prefix, rest) in [
@@ -3748,5 +3748,88 @@ fn a_function_cut_off_keeps_the_comment_on_its_last_line() {
             (2, Body, "{}"),
         ],
         &[(at(3, 1), "Expected `{`, found a declaration line.")],
+    );
+}
+
+/// The blocks of `dev/design.md` that aren't Familiar code, each by its first line: an HTTP response, a service's settings, a message at the start of a run and a problem.
+const NOT_CODE: [&str; 4] = [
+    "HTTP/1.1 403 Forbidden",
+    "LoadCredential=OddsApi.key:/etc/odds/api-key",
+    "fam run: fetch-odds won't start",
+    "FAM0031  unhandled failure                     people.fam:27",
+];
+
+/// The fenced blocks of `dev/design.md`, each as the line of its first fence and its text.
+/// It panics on a fence that is never closed and on any other form of fence, so no block is left out or joined to the next.
+fn design_blocks() -> Vec<(usize, String)> {
+    let mut blocks = Vec::new();
+    let mut open: Option<(usize, String)> = None;
+    for (number, line) in (1..).zip(include_str!("../../../dev/design.md").lines()) {
+        if line == "```" {
+            match open.take() {
+                Some((fence, code)) => {
+                    // In the design an empty line stands above each first fence, and above no last one.
+                    assert!(
+                        code.lines().last() != Some(""),
+                        "the fence at dev/design.md:{fence} is never closed, or its block ends with an empty line"
+                    );
+                    blocks.push((fence, code));
+                }
+                None => open = Some((number, String::new())),
+            }
+            continue;
+        }
+        assert!(
+            !line.contains("```") && !line.contains("~~~"),
+            "a fence is \"```\" alone on its line, and dev/design.md:{number} is {line:?}"
+        );
+        if let Some((_, code)) = &mut open {
+            code.push_str(line);
+            code.push('\n');
+        }
+    }
+    let unclosed = open.map(|(fence, _)| fence);
+    assert_eq!(unclosed, None, "the fence at this line is never closed");
+    blocks
+}
+
+#[test]
+fn no_sample_of_the_design_is_called_wrong() {
+    let mut blocks = design_blocks();
+    for name in NOT_CODE {
+        let named = blocks.extract_if(.., |(_, code)| code.lines().next() == Some(name));
+        assert_eq!(
+            named.count(),
+            1,
+            "blocks that start with {name:?}, from `NOT_CODE`"
+        );
+    }
+    let mut wrong = Vec::new();
+    for (fence, code) in blocks {
+        // No declaration starts with a reserved word, so such a block is a part of a function.
+        let is_part = RESERVED
+            .iter()
+            .any(|word| after_word(&code, word).is_some());
+        // Each line of the code keeps its number in the design.
+        let above = "\n".repeat(fence);
+        let text = if is_part {
+            format!("function f(){above}{{ {code}}}")
+        } else {
+            format!("{above}{code}")
+        };
+        let parse = parse("dev/design.md", &text);
+        parse.tree.check(&text);
+        for problem in parse.problems {
+            let words = problem.words();
+            if !words.starts_with("`fam` doesn't read ") {
+                let place = problem.location();
+                wrong.push(format!("{place}, in the block at line {fence}: {words}"));
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "Make the parser read the form, or say that `fam` doesn't read it yet. Only the maintainer changes a sample. A new block that isn't Familiar code goes in `NOT_CODE`.\n{}",
+        wrong.join("\n")
     );
 }

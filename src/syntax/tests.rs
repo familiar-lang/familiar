@@ -56,7 +56,8 @@ fn the_sample_holds_every_kind_of_token() {
 #[test]
 fn declaration_start_reads_a_keyword_then_a_word_or_string() {
     for keyword in [
-        "type", "data", "enum", "const", "external", "provide", "function", "api", "test",
+        "type", "data", "enum", "const", "external", "provide", "function", "api", "test", "main",
+        "mcp",
     ] {
         assert_eq!(
             declaration_start(&format!("{keyword} x")),
