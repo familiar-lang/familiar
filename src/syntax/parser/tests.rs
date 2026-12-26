@@ -3468,8 +3468,9 @@ fn assert_cut_off(
             1,
             Some("`main` declarations"),
         ),
+        ("", "main \"b\"", 1, Some("`main` declarations")),
         ("", "export function g() {}", 1, Some("`export`")),
-        ("", "  export private main \"b\"", 3, Some("`export`")),
+        ("", "  export private main b", 3, Some("`export`")),
     ] {
         let text = format!("{function}{above}{declaration}\n");
         let position = at(text.lines().count(), column);
