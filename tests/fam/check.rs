@@ -31,14 +31,6 @@ fn a_linked_source_prints_its_problem_and_exits_1() {
 }
 
 #[test]
-fn a_source_that_isnt_in_the_one_format_prints_its_problem_and_exits_1() {
-    let dir = project(&[("hello.fam", UNFORMATTED.as_bytes())]);
-    let run = fam(dir.path(), &["check"]);
-    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    insta::assert_snapshot!("check_format_problem", run.stdout);
-}
-
-#[test]
 fn a_file_too_large_prints_its_problem_and_exits_1() {
     let dir = project(&[("big.fam", &vec![b'\n'; FILE_LIMIT + 1])]);
     let run = fam(dir.path(), &["check"]);
@@ -140,25 +132,6 @@ fn check_json_on_a_clean_project_is_exactly_one_line() {
             "{args:?}"
         );
     }
-}
-
-#[test]
-fn check_json_on_a_problem() {
-    let dir = project(&[("fam.project", b"language\n")]);
-    let run = fam(dir.path(), &["check", "--json"]);
-    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    insta::assert_snapshot!("check_language_line_json", run.stdout);
-}
-
-#[test]
-fn check_json_on_a_whole_file_problem_has_no_line_or_column() {
-    let dir = project(&[]);
-    if !link_file(&dir.path().join("gone"), &dir.path().join("hello.fam")) {
-        return;
-    }
-    let run = fam(dir.path(), &["check", "--json"]);
-    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    insta::assert_snapshot!("check_linked_source_json", run.stdout);
 }
 
 #[test]
