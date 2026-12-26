@@ -259,7 +259,7 @@ impl Parser<'_> {
         self.end(node);
     }
 
-    /// Takes the name a declaration, a parameter or a local gives. `may_be_below` says that what follows the name may stand on a line below it. Then all that stands before that is taken too.
+    /// Takes the name a declaration, a parameter or a local gives. With `may_be_below`, what follows the name may stand on a line below, and the line breaks and comments before it are taken too.
     /// A reserved word is taken and returned, and is a problem when one of `followed_by` comes next. When something else does, the caller finds that and reports it.
     fn name(
         &mut self,
