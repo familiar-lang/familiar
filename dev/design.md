@@ -2867,6 +2867,7 @@ Agents and CI run `fam` on repositories they didn't write, so it treats every pr
 - It reads git history in process, read-only, ignoring the repository's config, and never runs `git`.
 - No command but `run` opens an outgoing connection, except, in Data, an explicit package fetch, with Deeper verification, the command that records model answers, and later, with no step, the one that reads an MCP server's `tools/list`. Only `run` and the recording command start a real provider (see Native providers).
 - When it prints project text, such as a source line, a description, a test name, a `Log` line or a value in a diff, it escapes every character that source can't hold (see Source text in Layout), other than tab, each as `\u{...}`, and `--json` keeps project text in fields marked as source text.
+- In a problem's reason, a name of more than 160 characters stands as its first 157 and `...`, in the printed text and in `--json`, so that what `fam` prints grows in step with the source.
 
 ### Checking
 

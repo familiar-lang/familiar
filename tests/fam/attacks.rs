@@ -446,6 +446,31 @@ fn a_call_with_many_arguments_is_checked_in_time() {
 }
 
 #[test]
+fn many_wrong_arguments_to_a_function_with_a_long_name_are_checked_in_time() {
+    let many = 40_000;
+    // The whole name in the problem of each argument is slow here, and takes more memory than the jail has.
+    let name = "f".repeat(many);
+    let parameters: Vec<_> = (0..many).map(|n| format!("p{n}: Int")).collect();
+    let source = format!(
+        "function {name}({}) -> Int\n{{\n    return {name}({})\n}}\n",
+        parameters.join(", "),
+        vec!["true"; many].join(", ")
+    );
+    attack(
+        |project, _| fill(project, &[("arguments.fam", source.as_bytes())]),
+        |command, run, _| {
+            let (code, wrong) = if command == ["fmt"] {
+                (0, 0)
+            } else {
+                (1, many)
+            };
+            assert_eq!((run.code, run.stderr.as_str()), (code, ""), "{command:?}");
+            assert_reports(&run.stdout, &[("FAM0012", wrong)], &[]);
+        },
+    );
+}
+
+#[test]
 fn many_calls_to_a_function_under_a_long_comment_are_checked_in_time() {
     let many = 40_000;
     // A search through the comment at each call is slow here. Each call has to know whether `f` is `private`, since `f` is in another folder and the `type` isn't read.

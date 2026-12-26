@@ -82,7 +82,7 @@
           "$ref": "#/$defs/Location"
         },
         "names": {
-          "description": "The names in the code that `{0}`, `{1}` and so on in the reason stand for, in that order. They are project text and may hold control characters. A problem with none leaves this out.",
+          "description": "The names in the code that `{0}`, `{1}` and so on in the reason stand for, in that order. They are project text and may hold control characters. A problem with none leaves this out. A name of more than 160 characters stands as its first 157 and `...`.",
           "type": "array",
           "items": {
             "type": "string"

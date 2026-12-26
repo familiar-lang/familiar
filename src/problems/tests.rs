@@ -188,6 +188,25 @@ fn a_name_fills_the_reason_in_text_and_stays_apart_in_json() {
 }
 
 #[test]
+fn a_name_of_more_than_160_characters_is_cut_in_text_and_in_json() {
+    // Each of these letters is one character, four bytes and two UTF-16 units.
+    let start = "\u{20000}".repeat(156);
+    for (end, shown) in [("abc", "abc"), ("wxyz", "...")] {
+        let problem = Problem::new(Code::NameClash, Location::line("a.fam", 1), "It is `{0}`.")
+            .naming(&format!("\u{9b}{start}{end}"));
+        let report = Report::new(vec![problem]);
+        let text = report.text();
+        let quoted = format!("`\\u{{9b}}{start}{shown}`");
+        assert!(text.contains(&quoted), "{text}");
+        let json: Value = serde_json::from_str(&report.json()).unwrap();
+        assert_eq!(
+            json["problems"][0]["names"],
+            json!([format!("\u{9b}{start}{shown}")])
+        );
+    }
+}
+
+#[test]
 fn a_brace_is_a_brace_in_a_problem_with_no_names() {
     let reason = r#"Python's `"{0}".format(x)` isn't a form here."#;
     let problem = Problem::new(Code::Syntax, Location::line("a.fam", 1), reason);
