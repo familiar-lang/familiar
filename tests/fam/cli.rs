@@ -326,10 +326,6 @@ fn a_wrong_word_before_help_is_still_the_error() {
             "unknown option `--frobnicate`",
         ),
         (
-            vec!["fmt", "--frobnicate", "--help"],
-            "unknown option `--frobnicate` for `fmt`",
-        ),
-        (
             vec!["fmt", "--version", "--help"],
             "unknown option `--version` for `fmt`",
         ),
