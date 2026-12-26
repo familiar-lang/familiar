@@ -1,6 +1,6 @@
 use super::{Signature, check};
 use crate::problems::{Code, Problem, Report};
-use crate::syntax::{NodeKind, Step, TokenKind, parse};
+use crate::syntax::{NodeKind, Step, parse};
 
 const F: &str = "function f()\n{}\n";
 
@@ -516,18 +516,12 @@ function lowest(first: Int, second: Int) -> Int
         );
         let mut start = 0;
         for step in clean.tree.walk() {
-            let Step::Token(kind, token) = step else {
+            let Step::Token(_, token) = step else {
                 continue;
             };
             let (above, rest) = source.split_at(start);
             let below = rest.strip_prefix(token).unwrap();
             start += token.len();
-            if matches!(
-                kind,
-                TokenKind::Space | TokenKind::Newline | TokenKind::Comment
-            ) {
-                continue;
-            }
             for text in [
                 format!("{above}{below}"),
                 format!("{above}{token} {token}{below}"),
