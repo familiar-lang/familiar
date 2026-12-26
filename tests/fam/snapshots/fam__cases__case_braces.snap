@@ -38,4 +38,33 @@ FAM0004  not a declaration                     case.fam:66:5
 FAM0005  syntax problem                        case.fam:67:5
          `fam` doesn't read `const` declarations yet.
 
-12 problems
+FAM0015  used before its let                   case.fam:76:21
+         `size` is used before its `let`.
+
+see      case.fam:83:13
+
+FAM0005  syntax problem                        case.fam:78:27
+         Expected `{`, found a comment.
+
+FAM0014  argument count                        case.fam:83:20
+         `noReturn` takes 0 arguments, and this call passes 1.
+
+see      case.fam:3:10
+
+FAM0016  reassigned                            case.fam:84:9
+         `count` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there.
+
+see      case.fam:73:57
+
+FAM0012  wrong type                            case.fam:85:16
+         This function returns `Int`, and this is `Bool`.
+
+FAM0004  not a declaration                     case.fam:88:5
+         A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
+
+FAM0015  used before its let                   case.fam:97:17
+         `size` is used before its `let`.
+
+see      case.fam:98:9
+
+19 problems

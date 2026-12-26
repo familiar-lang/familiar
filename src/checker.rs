@@ -226,12 +226,12 @@ fn check_names(function: &Function) -> impl Iterator<Item = Problem> {
 }
 
 fn check_body(function: &Function, functions: &Functions, all_known: bool) -> Vec<Problem> {
-    let (parse, signature) = (function.parse, &function.signature);
+    let parse = function.parse;
     let tree = &parse.tree;
     let Some(node) = tree.child(function.id, NodeKind::Body) else {
         return Vec::new();
     };
-    let mut body = Body::new(parse, signature, functions, all_known);
+    let mut body = Body::new(function, functions, all_known);
     for visit in tree.visits(node) {
         match visit {
             Visit::Enter(id) => body.enter(id),
@@ -244,7 +244,7 @@ fn check_body(function: &Function, functions: &Functions, all_known: bool) -> Ve
         let unknown = body.kept_uses.into_values().flatten();
         problems.extend(unknown.map(|name| unknown_name(parse, name, &BUILT_IN_FAILURES, reason)));
     }
-    if let Returns::Type(wanted) = signature.returns
+    if let Returns::Type(wanted) = function.signature.returns
         && !body.block.ends
         && !function.may_end_below
         && let Some(brace) = tree.closing(node, TokenKind::CloseBrace)
@@ -287,7 +287,7 @@ struct Block<'a> {
     start: usize,
     /// The name of each `let` in it.
     declared: Vec<&'a str>,
-    /// Whether text of this function that wasn't read, the first lines or a statement above, may declare any name.
+    /// Whether any name may be declared above in this function: by text that wasn't read, in the first lines or a statement, or in a block that may end further down.
     may_declare_any: bool,
     /// Whether every path from its start to here has ended, or may have, in text that wasn't read.
     ends: bool,
@@ -309,8 +309,8 @@ impl Block<'_> {
 
 /// Judges each node once: a new value's name as the walk enters the node, and anything else as the walk leaves it.
 struct Body<'a> {
+    function: &'a Function<'a>,
     parse: &'a Parse,
-    signature: &'a Signature<'a>,
     functions: &'a Functions<'a>,
     /// Whether every declaration of the project is known.
     all_known: bool,
@@ -328,15 +328,10 @@ struct Body<'a> {
 }
 
 impl<'a> Body<'a> {
-    fn new(
-        parse: &'a Parse,
-        signature: &'a Signature<'a>,
-        functions: &'a Functions<'a>,
-        all_known: bool,
-    ) -> Self {
+    fn new(function: &'a Function<'a>, functions: &'a Functions<'a>, all_known: bool) -> Self {
         let mut names: BTreeMap<_, Vec<_>> = BTreeMap::new();
         // Of two parameters with one name, the later one holds.
-        for parameter in &signature.parameters {
+        for parameter in &function.signature.parameters {
             if let Some(name) = parameter.name {
                 let local = Local {
                     declared: name,
@@ -347,14 +342,14 @@ impl<'a> Body<'a> {
             }
         }
         Self {
-            parse,
-            signature,
+            function,
+            parse: function.parse,
             functions,
             all_known,
             names,
             problems: Vec::new(),
             kept_uses: BTreeMap::new(),
-            block: Block::new(0, signature.broken),
+            block: Block::new(0, function.signature.broken),
             around: Vec::new(),
             unread: None,
         }
@@ -436,6 +431,10 @@ impl<'a> Body<'a> {
             .expect("the walk leaves only a block that it entered");
         let ended = replace(&mut self.block, around);
         self.block.ifs_blocks_end &= ended.ends;
+        // When the function may end further down, so may `ended`, and its names with it.
+        if self.function.may_end_below {
+            self.block.may_declare_any = true;
+        }
         for name in ended.declared {
             if let Some(locals) = self.names.get_mut(name) {
                 locals.pop();
@@ -536,7 +535,7 @@ impl<'a> Body<'a> {
         let text = name.text.as_str();
         // It may mean a parameter: one that wasn't read, or one of a type `fam` doesn't know, which may be a function. A local is never one.
         let may_be_a_function = |local: &Local| local.is_parameter && local.kind.is_none();
-        if self.signature.broken || self.local(name).is_some_and(may_be_a_function) {
+        if self.function.signature.broken || self.local(name).is_some_and(may_be_a_function) {
             return Called::Hidden;
         }
         match self.functions.get(text) {
@@ -637,7 +636,7 @@ impl<'a> Body<'a> {
         let tree = &self.parse.tree;
         let value = tree.children(id).first().copied();
         let found = value.and_then(|value| self.type_of(value));
-        let reason = match (self.signature.returns, value, found) {
+        let reason = match (self.function.signature.returns, value, found) {
             (Returns::Type(wanted), None, _) => format!(
                 "This function returns `{}`, and this `return` has no value.",
                 wanted.name()

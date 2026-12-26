@@ -477,11 +477,35 @@ function lowest(first: Int, second: Int) -> Int
     return second
 }
 "#;
+    const SEATS: &str = "function seats(isOpen: Bool, isLate: Bool, count: Int) -> Int
+{
+    if isOpen {
+        if isLate {
+            let size = 1
+            if count == size {
+                return 2
+            }
+
+            if count < size {
+                return size
+            }
+
+            return count
+        }
+
+        let size = 2
+        return size
+    }
+
+    return count
+}
+";
     let printed =
         |problems: [Vec<Problem>; 2]| Report::new(problems.into_iter().flatten().collect()).text();
     for source in [
         include_str!("../../tests/fam/cases/branches.fam"),
         TICKET_PRICE,
+        SEATS,
     ] {
         let clean = parse("x.fam", source);
         let found = checked(&[("x.fam", source)], true);

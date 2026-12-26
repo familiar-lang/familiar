@@ -67,3 +67,34 @@ function keywordInTheRest(isOpen: Bool, count: Int) -> Int
     const size = 2 // FAM0005
     return size
 }
+
+// In such a function, a name used before its `let` is reported only above the first block that ends, since that block may have ended too early, with its names in use below it. Any other mistake is reported as in a whole function.
+
+function noBraceInTwoBlocks(isOpen: Bool, isLate: Bool, count: Int) -> Int
+{
+    if isOpen {
+        let price = size // FAM0015
+        if isLate {
+            if count == 1 // FAM0005
+                return 1
+            }
+        }
+
+        let size = noReturn(count) // FAM0014
+        count = size // FAM0016
+        return true // FAM0012
+    }
+
+    return count // FAM0004
+}
+
+function wholeBelow(isOpen: Bool, count: Int) -> Int
+{
+    if isOpen {
+        return count
+    }
+
+    let price = size // FAM0015
+    let size = 2
+    return price
+}
