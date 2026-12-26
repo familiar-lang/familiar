@@ -56,15 +56,15 @@ FAM0016  reassigned                            case.fam:84:9
 
 see      case.fam:73:57
 
-FAM0012  wrong type                            case.fam:85:16
+FAM0012  wrong type                            case.fam:87:16
          This function returns `Int`, and this is `Bool`.
 
-FAM0004  not a declaration                     case.fam:88:5
+FAM0004  not a declaration                     case.fam:90:5
          A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
 
-FAM0015  used before its let                   case.fam:97:17
+FAM0015  used before its let                   case.fam:99:17
          `size` is used before its `let`.
 
-see      case.fam:98:9
+see      case.fam:100:9
 
 19 problems
