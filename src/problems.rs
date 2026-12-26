@@ -15,9 +15,9 @@ const POSITION_ENCODING: &str = "utf-8";
 /// The width of the margin left of a problem's reason and its rows.
 const MARGIN: usize = 9;
 
-const MOST_NAME_CHARACTERS: usize = 160;
+const NAME_LIMIT: usize = 160;
 
-const KEPT_NAME_CHARACTERS: usize = MOST_NAME_CHARACTERS - "...".len();
+const NAME_KEPT: usize = NAME_LIMIT - "...".len();
 
 pub(crate) const BYTE_ORDER_MARK: &str = "\u{feff}";
 
@@ -386,10 +386,10 @@ fn row(name: &str, value: &str) -> String {
 
 /// Reads at most one character past the limit, so a problem costs the same however long its name is.
 fn cut(name: &str) -> String {
-    if name.chars().nth(MOST_NAME_CHARACTERS).is_none() {
+    if name.chars().nth(NAME_LIMIT).is_none() {
         return name.to_owned();
     }
-    let kept: String = name.chars().take(KEPT_NAME_CHARACTERS).collect();
+    let kept: String = name.chars().take(NAME_KEPT).collect();
     format!("{kept}...")
 }
 

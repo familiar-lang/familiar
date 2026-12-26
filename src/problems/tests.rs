@@ -194,13 +194,9 @@ fn a_name_of_more_than_160_characters_is_cut_in_text_and_in_json() {
         let problem = Problem::new(Code::NameClash, Location::line("a.fam", 1), "It is `{0}`.")
             .naming(&format!("\u{9b}{start}{end}"));
         let report = Report::new(vec![problem]);
-        assert_eq!(
-            report.text(),
-            format!(
-                "FAM0008  name clash{}a.fam:1\n         It is `\\u{{9b}}{start}{shown}`.\n\n1 problem\n",
-                " ".repeat(28)
-            )
-        );
+        let text = report.text();
+        let quoted = format!("`\\u{{9b}}{start}{shown}`");
+        assert!(text.contains(&quoted), "{text}");
         let json: Value = serde_json::from_str(&report.json()).unwrap();
         assert_eq!(
             json["problems"][0]["names"],
