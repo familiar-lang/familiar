@@ -189,7 +189,8 @@ fn a_name_fills_the_reason_in_text_and_stays_apart_in_json() {
 
 #[test]
 fn a_name_of_more_than_160_characters_is_cut_in_text_and_in_json() {
-    let start = "é".repeat(156);
+    // Each of these letters is one character, four bytes and two UTF-16 units.
+    let start = "\u{20000}".repeat(156);
     for (end, shown) in [("abc", "abc"), ("wxyz", "...")] {
         let problem = Problem::new(Code::NameClash, Location::line("a.fam", 1), "It is `{0}`.")
             .naming(&format!("\u{9b}{start}{end}"));
