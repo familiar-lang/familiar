@@ -56,7 +56,8 @@ fn the_sample_holds_every_kind_of_token() {
 #[test]
 fn declaration_start_reads_a_keyword_then_a_word_or_string() {
     for keyword in [
-        "type", "data", "enum", "const", "external", "provide", "function", "api", "test",
+        "type", "data", "enum", "const", "external", "provide", "function", "api", "test", "main",
+        "mcp",
     ] {
         assert_eq!(
             declaration_start(&format!("{keyword} x")),
@@ -77,12 +78,16 @@ fn declaration_start_reads_a_keyword_then_a_word_or_string() {
         ("function é", Start::DeclarationLine),
         ("function _f", Start::DeclarationLine),
         ("function match", Start::DeclarationLine),
+        ("main \"a name\"", Start::DeclarationLine),
+        ("private mcp x", Start::DeclarationLine),
         ("function (", Start::Keyword),
         ("type", Start::Keyword),
         ("function 'a'", Start::Keyword),
         ("export function (", Start::Keyword),
         ("function(x)", Start::Keyword),
         ("function 1", Start::Keyword),
+        ("main()", Start::None),
+        ("mcp", Start::None),
         ("/* x */ function f", Start::None),
         ("private x", Start::None),
         ("export x", Start::None),

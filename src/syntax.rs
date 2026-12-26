@@ -13,10 +13,13 @@ pub(crate) const DECLARATION_KEYWORDS: [&str; 9] = [
     "type", "data", "enum", "const", "external", "provide", "function", "api", "test",
 ];
 
+/// A project can't use one yet, so no reason offers it.
+const LATER_DECLARATION_KEYWORDS: [&str; 2] = ["main", "mcp"];
+
 /// Unicode counts them as letters, but a reader can't see them.
 const HANGUL_FILLERS: [char; 4] = ['\u{115f}', '\u{1160}', '\u{3164}', '\u{ffa0}'];
 
-/// How a line starts a declaration: not at all, with a keyword and no word or string after it, or as a declaration line.
+/// How a line starts a declaration: not at all, with one of `DECLARATION_KEYWORDS` and no word or string after it, or as a declaration line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Start {
     None,
@@ -35,15 +38,19 @@ pub(crate) fn declaration_start(line: &str) -> Start {
             break;
         }
     }
-    let Some(after) = DECLARATION_KEYWORDS
+    let Some((keyword, after)) = DECLARATION_KEYWORDS
         .iter()
-        .find_map(|keyword| after_word(rest, keyword))
+        .chain(&LATER_DECLARATION_KEYWORDS)
+        .find_map(|keyword| Some((keyword, after_word(rest, keyword)?)))
     else {
         return Start::None;
     };
     let next = after.trim_start_matches(is_space_or_tab);
     if next.starts_with(starts_name) || next.starts_with('"') {
         Start::DeclarationLine
+    } else if LATER_DECLARATION_KEYWORDS.contains(keyword) {
+        // In other languages a program often starts with the call `main()`.
+        Start::None
     } else {
         Start::Keyword
     }

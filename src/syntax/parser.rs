@@ -169,21 +169,16 @@ impl Parser<'_> {
             self.advance();
             self.take(TokenKind::Space);
         }
-        let word = self.next_word();
-        if word == Some("function") {
-            self.function(start);
-            return None;
-        }
-        let keyword = DECLARATION_KEYWORDS
-            .iter()
-            .find(|&&keyword| word == Some(keyword));
-        // The line starts a declaration, so a word here that isn't a keyword is `export`.
-        match keyword {
-            Some(keyword) => {
-                self.report_unread(self.next_token_index, &format!("`{keyword}` declarations"));
+        // The line starts a declaration, so its word is the keyword or `export`.
+        let form = match self.next_word() {
+            Some("function") => {
+                self.function(start);
+                return None;
             }
-            None => self.report_unread(self.next_token_index, "`export`"),
-        }
+            Some("export") | None => "`export`".to_owned(),
+            Some(keyword) => format!("`{keyword}` declarations"),
+        };
+        self.report_unread(self.next_token_index, &form);
         Some(
             self.tree
                 .add(self.tree.root(), NodeKind::Declaration, start),
