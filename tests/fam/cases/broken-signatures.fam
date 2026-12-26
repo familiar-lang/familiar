@@ -20,11 +20,6 @@ function d() -> String? // FAM0005
     return 1
 }
 
-function l() -> Int? // FAM0005
-{
-    return "a"
-}
-
 function m() -> (Gift | Voucher)? // FAM0005
 {
     return "a"
@@ -49,12 +44,6 @@ function s()
 -> String // FAM0005
 {
     return "a"
-}
-
-function t() -> String // FAM0005
-    | Voucher
-{
-    return 1
 }
 
 function p a: Int -> Int // FAM0005

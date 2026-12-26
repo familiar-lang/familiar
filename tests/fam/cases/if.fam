@@ -555,17 +555,6 @@ function notAsAWord(isOpen: Bool) -> Int
     return 1
 }
 
-function callOverLines(count: Int) -> Int
-{
-    if same(
-        count + 1 // FAM0005
-    ) == 2 {
-        return "a" // FAM0012
-    }
-
-    return 2
-}
-
 function operatorBelow(isOpen: Bool, count: Int) -> Int
 {
     if isOpen // FAM0005

@@ -320,21 +320,28 @@ fn a_call_that_isnt_checked_gives_no_type() {
 /// A name that the code wrote goes in `names`, so the reason holds only its number.
 #[test]
 fn a_reason_holds_no_name_that_the_code_wrote() {
-    const EMPTY: &str = "function empty()\n{}\n";
-    const ADD: &str = "function add(count: Bool) -> Int\n{\n    return 1\n}\n";
+    const EMPTY: &str = "function emptyShelf()\n{}\n";
+    const ADD: &str = "function addBook(bookTitle: Bool) -> Int\n{\n    return 1\n}\n";
     let written = [
-        "caller", "empty", "add", "count", "missing", "Int", "size", "total",
+        "countBooks",
+        "emptyShelf",
+        "addBook",
+        "bookTitle",
+        "missingBook",
+        "Int",
+        "shelfSize",
+        "bookTotal",
     ];
     for body in [
-        "return empty()",
-        "return add()",
-        "return add(\"a\")",
-        "return missing()",
+        "return emptyShelf()",
+        "return addBook()",
+        "return addBook(\"a\")",
+        "return missingBook()",
         "return Int(1)",
-        "let size = total\n    let total = 1\n    return size",
-        "let total = 1\n    total = 2\n    return total",
+        "let shelfSize = bookTotal\n    let bookTotal = 1\n    return shelfSize",
+        "let bookTotal = 1\n    bookTotal = 2\n    return bookTotal",
     ] {
-        let text = format!("function caller() -> Int\n{{\n    {body}\n}}\n");
+        let text = format!("function countBooks() -> Int\n{{\n    {body}\n}}\n");
         let problems = checked(&[("x.fam", &text), ("y.fam", EMPTY), ("z.fam", ADD)], true);
         let reasons: Vec<_> = problems.iter().map(Problem::reason).collect();
         assert!(

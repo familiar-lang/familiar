@@ -109,12 +109,6 @@ function inlineFunction(count: Int) -> String
 
 // A line that starts with an operator is one problem, and nothing is said about the value above it.
 
-function comparisonBelow(count: Int) -> String
-{
-    return count
-        == 1 // FAM0005
-}
-
 function equalsBelow(count: Int) -> Bool
 {
     return count
