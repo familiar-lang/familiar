@@ -267,18 +267,20 @@ fn outline(text: &str) -> (Vec<(usize, NodeKind, String)>, Vec<Problem>) {
 }
 
 /// Asserts that `nodes` is every node below the root of `text`, in the order of the text, each as its depth, its kind and its text.
-/// `problems` is every problem, in order of position, each a FAM0005 given as its position and its reason.
-fn assert_parses(text: &str, nodes: &[(usize, NodeKind, &str)], problems: &[(Position, &str)]) {
-    let (found_nodes, found_problems) = outline(text);
-    let found_nodes: Vec<_> = found_nodes
+/// Returns every problem, in order of position.
+fn assert_nodes(text: &str, nodes: &[(usize, NodeKind, &str)]) -> Vec<Problem> {
+    let (found, problems) = outline(text);
+    let found: Vec<_> = found
         .iter()
         .map(|(depth, kind, text)| (*depth, *kind, text.as_str()))
         .collect();
-    assert_eq!(found_nodes, nodes, "{text:?}");
-    assert_syntax_problems(text, &found_problems, problems);
+    assert_eq!(found, nodes, "{text:?}");
+    problems
 }
 
-fn assert_syntax_problems(text: &str, found: &[Problem], expected: &[(Position, &str)]) {
+/// Asserts `nodes` as `assert_nodes` does, and that `problems` is every problem, in order of position, each a FAM0005 given as its position and its reason.
+fn assert_parses(text: &str, nodes: &[(usize, NodeKind, &str)], problems: &[(Position, &str)]) {
+    let found = assert_nodes(text, nodes);
     let found: Vec<_> = found
         .iter()
         .map(|problem| {
@@ -289,7 +291,7 @@ fn assert_syntax_problems(text: &str, found: &[Problem], expected: &[(Position, 
             )
         })
         .collect();
-    let expected: Vec<_> = expected
+    let expected: Vec<_> = problems
         .iter()
         .map(|&(position, reason)| (Syntax, position, reason))
         .collect();
@@ -2617,17 +2619,16 @@ fn a_reserved_word_is_a_name_only_with_what_follows_one() {
 
 #[test]
 fn the_first_line_after_a_reserved_word_is_read() {
-    let (nodes, problems) = outline("function match() -> String\n{}\n");
-    assert_eq!(found(&problems), [(Code::ReservedWord, at(1, 10))]);
-    assert_eq!(
-        nodes,
-        [
-            (1, Function, "function match() -> String\n{}".to_owned()),
-            (2, Parameters, "()".to_owned()),
-            (2, ReturnType, "-> String".to_owned()),
-            (2, Body, "{}".to_owned()),
-        ]
+    let problems = assert_nodes(
+        "function match() -> String\n{}\n",
+        &[
+            (1, Function, "function match() -> String\n{}"),
+            (2, Parameters, "()"),
+            (2, ReturnType, "-> String"),
+            (2, Body, "{}"),
+        ],
     );
+    assert_eq!(found(&problems), [(Code::ReservedWord, at(1, 10))]);
 }
 
 #[test]
@@ -2810,19 +2811,13 @@ fn a_problem_at_the_file_end_sits_there() {
         ("\r\n", at(2, 1)),
         ("\n// é", at(2, 6)),
     ] {
-        let text = format!("function f() -> String{end}");
-        let (nodes, problems) = outline(&text);
-        assert_eq!(
-            nodes,
-            [
-                (1, Function, "function f() -> String".to_owned()),
-                (2, Parameters, "()".to_owned()),
-                (2, ReturnType, "-> String".to_owned()),
-            ]
-        );
-        assert_syntax_problems(
-            &text,
-            &problems,
+        assert_parses(
+            &format!("function f() -> String{end}"),
+            &[
+                (1, Function, "function f() -> String"),
+                (2, Parameters, "()"),
+                (2, ReturnType, "-> String"),
+            ],
             &[(position, "Expected `{`, found the end of the file.")],
         );
     }
@@ -3026,17 +3021,16 @@ fn a_token_after_the_closing_brace_is_a_problem() {
 
 #[test]
 fn a_line_after_a_function_is_back_at_the_top_level() {
-    let (nodes, problems) = outline("function f()\n{\n}\nsay hello\n");
-    assert_eq!(found(&problems), [(NotADeclaration, at(4, 1))]);
-    assert_eq!(
-        nodes,
-        [
-            (1, Function, "function f()\n{\n}".to_owned()),
-            (2, Parameters, "()".to_owned()),
-            (2, Body, "{\n}".to_owned()),
-            (1, Skipped, "say hello".to_owned()),
-        ]
+    let problems = assert_nodes(
+        "function f()\n{\n}\nsay hello\n",
+        &[
+            (1, Function, "function f()\n{\n}"),
+            (2, Parameters, "()"),
+            (2, Body, "{\n}"),
+            (1, Skipped, "say hello"),
+        ],
     );
+    assert_eq!(found(&problems), [(NotADeclaration, at(4, 1))]);
 }
 
 #[test]
@@ -3250,20 +3244,19 @@ fn a_skip_after_the_closing_brace_ends_with_its_line() {
 
 #[test]
 fn an_else_under_the_text_after_the_closing_brace_is_at_the_top_level() {
-    let (nodes, problems) = outline("function f()\n{\n} x\nelse {\n}\n");
+    let problems = assert_nodes(
+        "function f()\n{\n} x\nelse {\n}\n",
+        &[
+            (1, Function, "function f()\n{\n} x"),
+            (2, Parameters, "()"),
+            (2, Body, "{\n}"),
+            (2, Skipped, "x"),
+            (1, Skipped, "else {\n}"),
+        ],
+    );
     assert_eq!(
         found(&problems),
         [(Syntax, at(3, 3)), (NotADeclaration, at(4, 1))]
-    );
-    assert_eq!(
-        nodes,
-        [
-            (1, Function, "function f()\n{\n} x".to_owned()),
-            (2, Parameters, "()".to_owned()),
-            (2, Body, "{\n}".to_owned()),
-            (2, Skipped, "x".to_owned()),
-            (1, Skipped, "else {\n}".to_owned()),
-        ]
     );
 }
 
