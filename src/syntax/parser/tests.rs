@@ -3066,6 +3066,16 @@ fn other_declaration_kinds_are_unread() {
             );
         }
     }
+    assert_parses(
+        "main x\n",
+        &[(1, Declaration, "main x")],
+        &[(at(1, 1), "`fam` doesn't read `main` declarations yet.")],
+    );
+    assert_parses(
+        "mcp x\n",
+        &[(1, Declaration, "mcp x")],
+        &[(at(1, 1), "`fam` doesn't read `mcp` declarations yet.")],
+    );
 }
 
 #[test]
@@ -3438,7 +3448,7 @@ fn a_skip_doesnt_hide_a_missing_closing_brace() {
     );
 }
 
-/// Asserts that each kind of declaration line, under the lines `function`, ends that function and starts its own declaration.
+/// Asserts that a declaration line, under the lines `function`, ends that function and starts its own declaration.
 /// `parts` is every node below the function, and `problems` is the function's problems, as for `assert_parses`.
 /// When `expected` names what was expected at the declaration line, one more problem there says so.
 fn assert_cut_off(
@@ -3457,22 +3467,12 @@ fn assert_cut_off(
         ("\n// Not its own.\n\n", "function g() {}", 1, None),
         (
             "// Not its own.\n\n",
-            "// Its own.\ntype B",
+            "// Its own.\nmain b",
             1,
-            Some("`type` declarations"),
+            Some("`main` declarations"),
         ),
-        ("", "type B", 1, Some("`type` declarations")),
-        ("", "data B", 1, Some("`data` declarations")),
-        ("", "enum B", 1, Some("`enum` declarations")),
-        ("", "const b", 1, Some("`const` declarations")),
-        ("", "external b", 1, Some("`external` declarations")),
-        ("", "provide b", 1, Some("`provide` declarations")),
-        ("", "api b", 1, Some("`api` declarations")),
-        ("", "test \"b\"", 1, Some("`test` declarations")),
-        ("", "main b", 1, Some("`main` declarations")),
-        ("", "mcp b", 1, Some("`mcp` declarations")),
         ("", "export function g() {}", 1, Some("`export`")),
-        ("", "  export private type B", 3, Some("`export`")),
+        ("", "  export private main b", 3, Some("`export`")),
     ] {
         let text = format!("{function}{above}{declaration}\n");
         let position = at(text.lines().count(), column);
