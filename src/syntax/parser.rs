@@ -38,9 +38,9 @@ struct Parser<'a> {
     lines: &'a LineStarts,
     tree: Tree,
     problems: Vec<Problem>,
-    /// At the end of the file, the number of tokens.
+    /// At the end of the file, the number of tokens. The token at it is a space only at the start of a line.
     next_token_index: usize,
-    /// The index after the last token `advance` took that isn't a space, a line break or a comment.
+    /// The index after the last token of code that `advance` took.
     code_end: usize,
     place: Place,
     /// The reserved words that are names in scope in the function being read, or may be, in the text of its first lines that was skipped. Each is there once, in the order given.
@@ -167,7 +167,6 @@ impl Parser<'_> {
     fn declaration(&mut self, start: usize) -> Option<NodeId> {
         if self.next_word() == Some("private") {
             self.advance();
-            self.take(TokenKind::Space);
         }
         // The line starts a declaration, so its word is the keyword or `export`.
         let form = match self.next_word() {
@@ -223,14 +222,8 @@ impl Parser<'_> {
 
     /// Reads from the function's name up to the `{` of its body.
     fn signature(&mut self, function: NodeId) -> Result<(), Unexpected> {
-        self.take(TokenKind::Space);
-        self.name(
-            "the function's name",
-            |token| token.kind != TokenKind::Space,
-            &[TokenKind::OpenParen],
-        )?;
+        self.name("the function's name", &[TokenKind::OpenParen], false)?;
         self.parameters(function)?;
-        self.take(TokenKind::Space);
         if self.peek() == Some(TokenKind::Arrow) {
             self.return_type(function)?;
         } else if self.next_token().is_some_and(|token| {
@@ -266,13 +259,13 @@ impl Parser<'_> {
         self.end(node);
     }
 
-    /// Takes the name a declaration, a parameter or a local gives, and what stands after it up to a token that `ends_gap`.
+    /// Takes the name a declaration, a parameter or a local gives. With `may_be_below`, what follows the name may stand on a line below, and the line breaks and comments before it are taken too.
     /// A reserved word is taken and returned, and is a problem when one of `followed_by` comes next. When something else does, the caller finds that and reports it.
     fn name(
         &mut self,
         what: &str,
-        ends_gap: fn(&Token) -> bool,
         followed_by: &[TokenKind],
+        may_be_below: bool,
     ) -> Result<Option<String>, Unexpected> {
         let index = self.next_token_index;
         let reserved = self
@@ -284,7 +277,9 @@ impl Parser<'_> {
         } else {
             self.require(TokenKind::Name, what)?;
         }
-        self.take_until(ends_gap);
+        if may_be_below {
+            self.take_until(is_code);
+        }
         if let Some(word) = &reserved
             && self.peek().is_some_and(|next| followed_by.contains(&next))
         {
@@ -347,7 +342,7 @@ impl Parser<'_> {
 
     fn parameter(&mut self, parameters: NodeId) -> Result<(), Unexpected> {
         let start = self.next_token_index;
-        let reserved = self.name("a parameter's name", is_code, &[TokenKind::Colon])?;
+        let reserved = self.name("a parameter's name", &[TokenKind::Colon], true)?;
         self.add_reserved_names(reserved);
         let node = self.tree.add(parameters, NodeKind::Parameter, start);
         let read = self.parameter_type(node);
@@ -394,12 +389,10 @@ impl Parser<'_> {
             .tree
             .add(function, NodeKind::ReturnType, self.next_token_index);
         self.advance();
-        self.take(TokenKind::Space);
         if !self.type_start() {
             self.end(node);
             return Err(self.expected("a type name after `->`"));
         }
-        self.take(TokenKind::Space);
         let after_name = self.next_token_index;
         self.take_to_code(|token| token.text == "|");
         let ends = text_end(TokenKind::OpenBrace, |_| false, 0);
@@ -452,7 +445,6 @@ impl Parser<'_> {
     /// The next token is the `if`. Reads the condition after it, and opens its block. With no `{` there is none, and the `if` ends.
     fn condition(&mut self, parent: NodeId) -> Option<OpenBlock> {
         self.advance();
-        self.take(TokenKind::Space);
         if self.expression(parent, condition_end) && !self.take_to_code(is_open_brace) {
             self.expected("`{`");
             self.take_to_code(goes_on_from_value);
@@ -490,7 +482,6 @@ impl Parser<'_> {
         let is_last = self.tree.kind(block.node) == NodeKind::Else;
         if !is_last && self.take_to_code(|token| token.text == "else") {
             self.advance();
-            self.take(TokenKind::Space);
             if self.next_word() == Some("if") {
                 return self.condition(parent);
             }
@@ -542,7 +533,6 @@ impl Parser<'_> {
             .tree
             .add(parent, NodeKind::Return, self.next_token_index);
         self.advance();
-        self.take(TokenKind::Space);
         if !self.next_token().is_none_or(statement_end(0)) {
             self.last_expression(node);
         }
@@ -553,7 +543,6 @@ impl Parser<'_> {
     fn let_statement(&mut self, parent: NodeId) {
         let node = self.tree.add(parent, NodeKind::Let, self.next_token_index);
         self.advance();
-        self.take(TokenKind::Space);
         if self.local(node).is_err() {
             self.tree.set_kind(node, NodeKind::Skipped);
             // It may break off at the end of its line, and the line below may go on from it.
@@ -567,8 +556,8 @@ impl Parser<'_> {
     fn local(&mut self, node: NodeId) -> Result<(), Unexpected> {
         let reserved = self.name(
             "the local's name",
-            |token| token.kind != TokenKind::Space,
             &[TokenKind::Equals, TokenKind::Colon],
+            false,
         )?;
         match self.peek() {
             Some(TokenKind::Equals) => self.value_after_equals(node),
@@ -591,7 +580,6 @@ impl Parser<'_> {
             .tree
             .add(parent, NodeKind::Reassignment, self.next_token_index);
         self.advance();
-        self.take(TokenKind::Space);
         self.value_after_equals(node);
         self.end(node);
     }
@@ -614,7 +602,7 @@ impl Parser<'_> {
     }
 
     /// Reads one expression into a node, `parent`'s last child, and reports what is wrong with it. A comment between the code before it and its first token counts as one inside it.
-    /// Returns whether all of it is read, and has then taken the spaces after it. When it isn't, the text is taken up to what `ends` gives for the number of brackets that are open.
+    /// Returns whether all of it is read. When it isn't, the text is taken up to what `ends` gives for the number of brackets that are open.
     fn expression<E: FnMut(&Token) -> bool>(
         &mut self,
         parent: NodeId,
@@ -679,16 +667,14 @@ impl Parser<'_> {
         }
     }
 
-    /// Ends the comparison whose second value was just read. Takes the spaces after the value, or in a call all that stands before the next code.
-    /// When the value ended no comparison, takes an operator there too, up to the next code. Returns whether a second value has to follow.
+    /// Ends the comparison whose second value was just read. In a call, takes all that stands before the next code.
+    /// When the value ended no comparison, takes a comparison operator after it, or outside a call a `=`, up to the next code. Returns whether a second value has to follow.
     fn comparison(&mut self, parent: NodeId, open: &mut Vec<NodeId>) -> bool {
         let ended = open.pop_if(|id| self.tree.kind(*id) == NodeKind::Comparison);
         if let Some(comparison) = ended {
             self.end(comparison);
         }
-        if open.is_empty() {
-            self.take(TokenKind::Space);
-        } else {
+        if !open.is_empty() {
             self.take_until(is_code);
         }
         match self.peek() {
@@ -750,7 +736,6 @@ impl Parser<'_> {
     fn call(&mut self, parent: NodeId) -> NodeId {
         let node = self.tree.add(parent, NodeKind::Call, self.next_token_index);
         self.advance();
-        self.take(TokenKind::Space);
         self.take(TokenKind::OpenParen);
         self.take_until(is_code);
         node
@@ -832,7 +817,7 @@ impl Parser<'_> {
     }
 
     /// The text goes into an `Unread` node and is reported at the token at `at`. Text that ends at once gives nothing.
-    /// The caller has taken any spaces, line breaks and comments before the text, so the node starts with code.
+    /// The next token is the text's first code.
     fn unread(&mut self, at: usize, parent: NodeId, form: &str, ends: impl FnMut(&Token) -> bool) {
         let start = self.next_token_index;
         self.take_text(ends);
@@ -855,7 +840,7 @@ impl Parser<'_> {
     }
 
     /// Takes text that isn't read, and the lines below it that go on from it.
-    /// Nothing goes on from text that ends at once, since that is no text, or from text that ends at code. So `ends` is asked about each token once.
+    /// Nothing goes on from text that ends at once, since that is no text, or from text that ends at code. So `ends` is asked about no token twice.
     fn take_text(&mut self, mut ends: impl FnMut(&Token) -> bool) {
         loop {
             let start = self.next_token_index;
@@ -914,7 +899,7 @@ impl Parser<'_> {
             .is_some_and(|token| self.reserved_names.contains(&token.text))
     }
 
-    /// Takes the spaces, line breaks and comments before the next code, on this line or below it, when that code is `wanted`. Returns whether it is.
+    /// Takes all that stands before the next code, on this line or below it, when that code is `wanted`. Returns whether it is.
     /// The code may be the first word of a declaration line, which is past the text to read.
     fn take_to_code(&mut self, wanted: impl FnOnce(&Token) -> bool) -> bool {
         let index = self.find(self.next_token_index, is_code);
@@ -925,7 +910,7 @@ impl Parser<'_> {
         found
     }
 
-    /// Takes the next token, which the caller has seen. Code that reads a function takes tokens only here.
+    /// Takes the next token, which the caller has seen, and after a token of code the spaces too. The readers of a function take tokens only here.
     /// After a line break in a function it asks about the next line. A declaration line there ends the text to read at its first word.
     #[expect(
         clippy::arithmetic_side_effects,
@@ -937,14 +922,12 @@ impl Parser<'_> {
         self.next_token_index += 1;
         if code {
             self.code_end = self.next_token_index;
-        }
-        if line_break
+            self.take(TokenKind::Space);
+        } else if line_break
             && self.place == Place::Function
             && matches!(self.line().kind, LineKind::Code(Start::DeclarationLine))
         {
-            self.next_token_index = self.find(self.next_token_index, |token| {
-                token.kind != TokenKind::Space
-            });
+            self.take(TokenKind::Space);
             self.place = Place::CutOff;
         }
     }
@@ -957,7 +940,7 @@ impl Parser<'_> {
         found
     }
 
-    /// Asks `ends` once for each token, in order, so `ends` may count.
+    /// Asks `ends` once about each token but the spaces that `advance` takes with another, in order, so `ends` may count.
     fn take_until(&mut self, mut ends: impl FnMut(&Token) -> bool) {
         while self.next_token().is_some_and(|token| !ends(token)) {
             self.advance();
@@ -972,9 +955,8 @@ impl Parser<'_> {
         }
     }
 
-    /// Takes spaces and tabs up to a token that `ends` the line or the end of the text to read, or reports that the line's end was expected.
+    /// The end of the text to read is an end too.
     fn require_end(&mut self, ends: impl FnOnce(&Token) -> bool) -> Result<(), Unexpected> {
-        self.take(TokenKind::Space);
         if self.next_token().is_none_or(ends) {
             Ok(())
         } else {
