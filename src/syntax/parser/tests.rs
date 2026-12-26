@@ -3772,7 +3772,7 @@ fn design_blocks() -> Vec<(usize, String)> {
             assert_eq!(
                 above.is_empty(),
                 open.is_none(),
-                "an empty line stands above each first fence and above no last one, so a fence above dev/design.md:{number} is lost"
+                "an empty line stands above each first fence and above no last one: dev/design.md:{number} breaks that, or a fence above it is lost"
             );
             match open.take() {
                 Some(block) => blocks.push(block),

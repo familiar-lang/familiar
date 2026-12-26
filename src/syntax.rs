@@ -19,7 +19,7 @@ const LATER_DECLARATION_KEYWORDS: [&str; 2] = ["main", "mcp"];
 /// Unicode counts them as letters, but a reader can't see them.
 const HANGUL_FILLERS: [char; 4] = ['\u{115f}', '\u{1160}', '\u{3164}', '\u{ffa0}'];
 
-/// How a line starts a declaration: not at all, with a keyword and no word or string after it, or as a declaration line.
+/// How a line starts a declaration: not at all, with one of `DECLARATION_KEYWORDS` and no word or string after it, or as a declaration line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Start {
     None,

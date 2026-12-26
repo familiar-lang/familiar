@@ -78,6 +78,8 @@ fn declaration_start_reads_a_keyword_then_a_word_or_string() {
         ("function é", Start::DeclarationLine),
         ("function _f", Start::DeclarationLine),
         ("function match", Start::DeclarationLine),
+        ("main \"a name\"", Start::DeclarationLine),
+        ("private mcp x", Start::DeclarationLine),
         ("function (", Start::Keyword),
         ("type", Start::Keyword),
         ("function 'a'", Start::Keyword),
