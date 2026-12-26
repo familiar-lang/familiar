@@ -267,38 +267,28 @@ fn own(path: &str, text: &str) -> String {
     text.replace("hello()", &format!("{name}()"))
 }
 
-#[test]
-fn guarantee_8_a_name_windows_changes_opens_what_was_listed() {
-    // None is in the one format, so `fam fmt` writes each, and a write that goes to another file shows.
-    let paths = [
-        "sub/b.fam",
-        "sub./b.fam",
-        "sub /b.fam",
-        "con.fam",
-        "nul.fam",
-        "com1.fam",
-    ];
+/// Attacks a project with a source at each of `paths`, given in the order `fam` prints them, and with what `add` makes in the project and outside it.
+/// No source is in the one format and each has its own text, so `fam fmt` writes each, and a write that goes to another file shows.
+fn attack_names(paths: &[&str], add: impl Fn(&Path, &Path)) {
     attack(
-        |project, _| {
+        |project, outside| {
             let root = as_written(project);
             for path in paths {
                 fill(&root, &[(path, own(path, UNFORMATTED).as_bytes())]);
             }
+            add(project, outside);
         },
         |command, run, project| {
             let text = if command == ["fmt"] {
+                let wrote = format!("wrote {}\n", paths.join("\nwrote "));
                 assert_eq!(
                     (run.code, run.stdout.as_str(), run.stderr.as_str()),
-                    (
-                        0,
-                        "wrote com1.fam\nwrote con.fam\nwrote nul.fam\nwrote sub /b.fam\nwrote sub./b.fam\nwrote sub/b.fam\n",
-                        ""
-                    )
+                    (0, wrote.as_str(), "")
                 );
                 FORMATTED
             } else {
                 assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
-                assert_reports(&run.stdout, &[("FAM0006", 6)], &paths);
+                assert_reports(&run.stdout, &[("FAM0006", paths.len())], paths);
                 UNFORMATTED
             };
             let root = as_written(project);
@@ -314,31 +304,29 @@ fn guarantee_8_a_name_windows_changes_opens_what_was_listed() {
 }
 
 #[test]
-fn guarantee_8_a_link_beside_a_name_windows_changes_is_never_followed() {
-    attack(
-        |project, outside| {
-            fill(project, &[]);
-            std::fs::write(outside.join("c.fam"), b"\xff").unwrap();
-            link_folder(outside, &project.join("sub"));
-            let folder = as_written(project).join("sub.");
-            std::fs::create_dir(&folder).unwrap();
-            std::fs::write(folder.join("b.fam"), UNFORMATTED).unwrap();
-        },
-        |command, run, project| {
-            let source = as_written(project).join("sub./b.fam");
-            if command == ["fmt"] {
-                assert_eq!(
-                    (run.code, run.stdout.as_str(), run.stderr.as_str()),
-                    (0, "wrote sub./b.fam\n", "")
-                );
-                assert_eq!(bytes(&source), FORMATTED.as_bytes());
-            } else {
-                assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{command:?}");
-                assert_reports(&run.stdout, &[("FAM0006", 1)], &["sub./b.fam"]);
-                assert_eq!(bytes(&source), UNFORMATTED.as_bytes());
-            }
-        },
+fn guarantee_8_a_name_windows_changes_opens_what_was_listed() {
+    // `c.fam` and `d.fam` each stand in one folder alone, so a folder that is listed in place of another shows.
+    attack_names(
+        &[
+            "com1.fam",
+            "con.fam",
+            "nul.fam",
+            "sub /b.fam",
+            "sub /in /c.fam",
+            "sub./b.fam",
+            "sub./in./d.fam",
+            "sub/b.fam",
+        ],
+        |_, _| {},
     );
+}
+
+#[test]
+fn guarantee_8_a_link_beside_a_name_windows_changes_is_never_followed() {
+    attack_names(&["sub /b.fam", "sub./b.fam"], |project, outside| {
+        std::fs::write(outside.join("c.fam"), b"\xff").unwrap();
+        link_folder(outside, &project.join("sub"));
+    });
 }
 
 /// 1 GiB, with its length set and nothing written, so it takes no time to make.

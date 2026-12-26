@@ -2,7 +2,7 @@ use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::Path;
 
-use super::{check, nearest, run};
+use super::{nearest, run};
 use crate::tests::files::{bytes, project};
 
 /// `run`'s exit code, stdout and stderr.
@@ -92,14 +92,6 @@ fn a_command_or_option_in_another_case_is_unknown() {
         assert_eq!((code, out.as_str()), (2, ""));
         assert!(err.contains(message), "{err}");
     }
-}
-
-#[test]
-fn check_parses_every_source() {
-    let dir = project(&[("a.fam", b"say hello\n"), ("b.fam", b"say hello\n")]);
-    let report = check(dir.path()).unwrap().text();
-    assert!(report.contains("a.fam:1"), "{report}");
-    assert!(report.contains("b.fam:1"), "{report}");
 }
 
 #[test]

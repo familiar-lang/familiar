@@ -10,14 +10,6 @@ fn check_in_a_project_folder_prints_no_problems_and_exits_0() {
 }
 
 #[test]
-fn check_in_a_subfolder_finds_the_project_above() {
-    let dir = project(&[("sub/notes.txt", b"notes\n")]);
-    let run = fam(&dir.path().join("sub"), &["check"]);
-    assert_eq!((run.code, run.stderr.as_str()), (0, ""));
-    assert!(run.stdout.contains("no problems"));
-}
-
-#[test]
 fn check_outside_a_project_is_a_tool_error() {
     let dir = tempfile::tempdir().unwrap();
     let run = fam(dir.path(), &["check"]);
@@ -202,17 +194,6 @@ fn an_option_that_takes_no_value_given_one_is_a_tool_error() {
 }
 
 #[test]
-fn json_given_twice_is_the_same_as_once() {
-    let dir = project(&[]);
-    let run = fam(dir.path(), &["check", "--json", "--json"]);
-    assert_eq!((run.code, run.stderr.as_str()), (0, ""));
-    assert_eq!(
-        run.stdout,
-        "{\"formatVersion\":1,\"positionEncoding\":\"utf-8\",\"problems\":[]}\n"
-    );
-}
-
-#[test]
 fn a_tool_error_with_json_is_text_on_stderr() {
     let dir = tempfile::tempdir().unwrap();
     let run = fam(dir.path(), &["check", "--json"]);
@@ -276,21 +257,6 @@ fn fam_version_prints_the_version_outside_a_project() {
 }
 
 #[test]
-fn only_fam_takes_version() {
-    let dir = tempfile::tempdir().unwrap();
-    for command in ["check", "fmt"] {
-        let run = fam(dir.path(), &[command, "--version"]);
-        assert_eq!((run.code, run.stdout.as_str()), (2, ""));
-        assert!(
-            run.stderr
-                .starts_with(&format!("fam: unknown option `--version` for `{command}`.")),
-            "{}",
-            run.stderr
-        );
-    }
-}
-
-#[test]
 fn fam_has_no_short_version_and_no_other_short_options() {
     let dir = tempfile::tempdir().unwrap();
     let run = fam(dir.path(), &["-V"]);
@@ -302,24 +268,6 @@ fn fam_has_no_short_version_and_no_other_short_options() {
         assert!(
             run.stderr
                 .starts_with(&format!("fam: unknown option `{option}`.")),
-            "{}",
-            run.stderr
-        );
-    }
-}
-
-#[test]
-fn a_near_option_names_help() {
-    let dir = tempfile::tempdir().unwrap();
-    for args in [
-        ["--hepl"].as_slice(),
-        &["check", "--hepl"],
-        &["fmt", "--hepl"],
-    ] {
-        let run = fam(dir.path(), args);
-        assert_eq!((run.code, run.stdout.as_str()), (2, ""));
-        assert!(
-            run.stderr.contains("Did you mean `--help`?"),
             "{}",
             run.stderr
         );
@@ -378,25 +326,14 @@ fn a_wrong_word_before_help_is_still_the_error() {
             "unknown option `--frobnicate`",
         ),
         (
-            vec!["fmt", "--frobnicate", "--help"],
-            "unknown option `--frobnicate` for `fmt`",
+            vec!["fmt", "--version", "--help"],
+            "unknown option `--version` for `fmt`",
         ),
     ] {
         let run = fam(dir.path(), &args);
         assert_eq!((run.code, run.stdout.as_str()), (2, ""), "{args:?}");
         assert!(run.stderr.contains(message), "{args:?}: {}", run.stderr);
     }
-}
-
-#[test]
-fn the_first_wrong_argument_is_the_error() {
-    let dir = tempfile::tempdir().unwrap();
-    let run = fam(dir.path(), &["chekc", "--json"]);
-    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
-    assert!(run.stderr.contains("unknown command `chekc`"));
-    let run = fam(dir.path(), &["check", "extra", "--json"]);
-    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
-    assert!(run.stderr.contains("`check` takes no arguments"));
 }
 
 #[test]

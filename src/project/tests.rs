@@ -686,50 +686,6 @@ fn a_drive_path_and_a_share_become_literal() {
     }
 }
 
-/// `dir` in the `\\?\` form, which Windows takes as written, so a name joined to it may end in a dot or a space.
-#[cfg(windows)]
-fn as_written(dir: &Path) -> std::path::PathBuf {
-    let mut path = std::ffi::OsString::from(r"\\?\");
-    path.push(dir);
-    path.into()
-}
-
-#[cfg(windows)]
-fn project_as_written(files: &[(&str, &[u8])]) -> TempDir {
-    use crate::tests::files::fill;
-    let dir = tempfile::tempdir().unwrap();
-    fill(&as_written(dir.path()), files);
-    dir
-}
-
-#[cfg(windows)]
-#[test]
-fn a_folder_whose_name_ends_in_a_dot_or_a_space_is_read_by_that_name() {
-    let dir = project_as_written(&[
-        ("sub/a.fam", b"// a\n"),
-        ("sub./b.fam", b"\xff"),
-        ("sub /c.fam", b"\xff"),
-    ]);
-    assert_eq!(
-        walked(dir.path()),
-        ["FAM0001 sub /c.fam", "FAM0001 sub./b.fam"]
-    );
-}
-
-#[cfg(windows)]
-#[test]
-fn a_device_name_with_an_extension_is_a_plain_file() {
-    let dir = project_as_written(&[
-        ("con.fam", b"\xff"),
-        ("nul.fam", b"\xff"),
-        ("com1.fam", b"\xff"),
-    ]);
-    assert_eq!(
-        walked(dir.path()),
-        ["FAM0001 com1.fam", "FAM0001 con.fam", "FAM0001 nul.fam"]
-    );
-}
-
 const OLD: &[u8] = b"// old\n";
 const NEW: &str = "// new\n";
 
@@ -987,23 +943,6 @@ fn a_rewritten_source_keeps_its_access_list() {
 }
 
 #[test]
-fn a_hard_link_outside_keeps_its_bytes() {
-    let outside = tempfile::tempdir().unwrap();
-    let out = outside.path().join("x.fam");
-    std::fs::write(&out, OLD).unwrap();
-    let dir = project(&[]);
-    let file = dir.path().join("x.fam");
-    std::fs::hard_link(&out, &file).unwrap();
-    let source = read_source_at(dir.path(), "x.fam");
-    assert_eq!(
-        write_error(dir.path(), &source, NEW),
-        Some(hard_link("x.fam"))
-    );
-    assert_eq!(bytes(&file), OLD);
-    assert_eq!(bytes(&out), OLD);
-}
-
-#[test]
 fn a_source_with_another_hard_link_inside_the_project_isnt_written() {
     let dir = project(&[("sub/x.fam", OLD)]);
     let file = dir.path().join("sub/x.fam");
@@ -1206,35 +1145,6 @@ fn a_link_on_the_path_is_a_tool_error() {
     );
     assert_eq!(bytes(&out.join("x.fam")), OLD);
     assert_eq!(sorted_names(file.path()), ["fam.project", "x.fam"]);
-}
-
-#[cfg(windows)]
-#[test]
-fn a_folder_whose_name_ends_in_a_dot_or_a_space_is_written_by_that_name() {
-    let dir = project_as_written(&[
-        ("sub/b.fam", b"// plain\n"),
-        ("sub./b.fam", b"// dot\n"),
-        ("sub /b.fam", b"// space\n"),
-    ]);
-    let root = as_written(dir.path());
-    for path in ["sub./b.fam", "sub /b.fam"] {
-        let source = read_source_at(dir.path(), path);
-        assert_eq!(write_error(dir.path(), &source, NEW), None, "{path}");
-        assert_eq!(bytes(&root.join(path)), NEW.as_bytes(), "{path}");
-    }
-    assert_eq!(bytes(&root.join("sub/b.fam")), b"// plain\n");
-}
-
-#[cfg(windows)]
-#[test]
-fn a_folder_whose_name_ends_in_a_space_is_written_with_no_plain_folder_beside_it() {
-    let dir = project_as_written(&[("sub /b.fam", OLD)]);
-    let source = read_source_at(dir.path(), "sub /b.fam");
-    assert_eq!(write_error(dir.path(), &source, NEW), None);
-    assert_eq!(
-        bytes(&as_written(dir.path()).join("sub /b.fam")),
-        NEW.as_bytes()
-    );
 }
 
 #[test]

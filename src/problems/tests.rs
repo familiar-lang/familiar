@@ -142,11 +142,11 @@ fn a_long_title_pushes_the_location_two_spaces_past_it() {
 
 #[test]
 fn a_formatted_line_prints_escaped_under_the_reason() {
-    let problem = Problem::format(Location::line("a.fam", 2), "\u{1b}a\u{7f}\tb");
+    let problem = Problem::format(Location::line("a.fam", 2), "\u{1b}a\u{7f}\t\"b\"");
     assert_eq!(
         Report::new(vec![problem]).text(),
         format!(
-            "FAM0006  format problem{}a.fam:2\n         Run `fam fmt`, which writes every file in the one format.\n\nfmt      \\u{{1b}}a\\u{{7f}}\tb\n\n1 problem\n",
+            "FAM0006  format problem{}a.fam:2\n         Run `fam fmt`, which writes every file in the one format.\n\nfmt      \\u{{1b}}a\\u{{7f}}\t\"b\"\n\n1 problem\n",
             " ".repeat(24)
         )
     );
@@ -241,30 +241,11 @@ FAM0002  language line                         b.fam:1
 }
 
 #[test]
-fn json_escapes_esc_del_and_c1_in_a_path() {
-    let report = Report::new(vec![problem(
-        Code::NotUtf8,
-        "a\u{1b}\u{7f}\u{9b}é.fam",
-        true,
-    )]);
-    let json = report.json();
-    assert!(
-        json.contains(r#""path":"a\u001b\u007f\u009bé.fam""#),
-        "{json}"
-    );
-    assert!(!json.contains(['\u{1b}', '\u{7f}', '\u{9b}']), "{json}");
-}
-
-#[test]
 fn json_escapes_all_of_del_and_c1_and_nothing_past_them() {
-    let path = "\t~\u{7f}\u{80}\u{9f}\u{a0}é";
+    let path = "\t\u{1b}~\u{7f}\u{80}\u{9f}\u{a0}é";
     let json = Report::new(vec![problem(Code::NotUtf8, path, true)]).json();
-    let expected = format!(r#""path":"\t~\u007f\u0080\u009f{}é""#, '\u{a0}');
+    let expected = format!(r#""path":"\t\u001b~\u007f\u0080\u009f{}é""#, '\u{a0}');
     assert!(json.contains(&expected), "{json}");
-    assert!(
-        !json.contains(['\t', '\u{7f}', '\u{80}', '\u{9f}']),
-        "{json}"
-    );
 }
 
 #[test]

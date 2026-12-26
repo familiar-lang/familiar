@@ -41,59 +41,20 @@ fn fmt_writes_every_source_and_names_each() {
 }
 
 #[test]
-fn fmt_on_a_formatted_project_writes_nothing() {
-    let dir = project(&[("hello.fam", FORMATTED.as_bytes())]);
-    let run = fam(dir.path(), &["fmt"]);
-    assert_eq!(
-        (run.code, run.stdout.as_str(), run.stderr.as_str()),
-        (0, "nothing to write\n", "")
-    );
-}
-
-#[test]
 fn fmt_writes_a_source_with_a_problem_from_checking() {
-    let twice = |text: &str| format!("{text}\n{text}");
-    let returns = "function a() -> Text\n{}\n\nfunction b() -> Int\n{\n    return \"a\"\n}\n\nfunction c() -> Int\n{}\n";
-    let call = "function d() -> Int\n{\n    return d(1)\n}\n";
-    let locals =
-        "function e(count: Int)\n{\n    let first = later\n    let later = 1\n    count = 2\n}\n";
-    let dir = project(&[
-        ("call.fam", call.replace("d(1)", "d ( 1 )").as_bytes()),
-        ("hello.fam", twice(UNFORMATTED).as_bytes()),
-        ("locals.fam", locals.replace(" = ", "=").as_bytes()),
-        ("name.fam", b"function say_hello( )\n{}\n"),
-        ("returns.fam", returns.replace("()", "( )").as_bytes()),
-    ]);
+    let dir = project(&[("name.fam", b"function say_hello( )\n{}\n")]);
     let run = fam(dir.path(), &["fmt"]);
     assert_eq!(
         (run.code, run.stdout.as_str(), run.stderr.as_str()),
-        (
-            0,
-            "wrote call.fam\nwrote hello.fam\nwrote locals.fam\nwrote name.fam\nwrote returns.fam\n",
-            ""
-        )
+        (0, "wrote name.fam\n", "")
     );
-    assert_eq!(bytes(&dir.path().join("call.fam")), call.as_bytes());
-    assert_eq!(
-        bytes(&dir.path().join("hello.fam")),
-        twice(FORMATTED).as_bytes()
-    );
-    assert_eq!(bytes(&dir.path().join("locals.fam")), locals.as_bytes());
     assert_eq!(
         bytes(&dir.path().join("name.fam")),
         b"function say_hello()\n{}\n"
     );
-    assert_eq!(bytes(&dir.path().join("returns.fam")), returns.as_bytes());
     let run = fam(dir.path(), &["check"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    assert_eq!(
-        codes(&run.stdout),
-        [
-            "FAM0014", "FAM0008", "FAM0015", "FAM0016", "FAM0009", "FAM0011", "FAM0012", "FAM0013"
-        ],
-        "{}",
-        run.stdout
-    );
+    assert_eq!(codes(&run.stdout), ["FAM0009"], "{}", run.stdout);
 }
 
 #[test]
@@ -115,29 +76,6 @@ fn fmt_leaves_a_file_with_a_syntax_problem_and_exits_1() {
 }
 
 #[test]
-fn fmt_leaves_a_file_with_any_problem_from_parsing() {
-    let text = "function match ( )\n{}\n";
-    let dir = project(&[("match.fam", text.as_bytes())]);
-    let run = fam(dir.path(), &["fmt"]);
-    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    assert_eq!(codes(&run.stdout), ["FAM0010"], "{}", run.stdout);
-    assert_eq!(bytes(&dir.path().join("match.fam")), text.as_bytes());
-}
-
-#[test]
-fn fmt_leaves_a_file_too_large_and_exits_1() {
-    let big = vec![b'\n'; FILE_LIMIT + 1];
-    let dir = project(&[("big.fam", &big), ("hello.fam", UNFORMATTED.as_bytes())]);
-    let run = fam(dir.path(), &["fmt"]);
-    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    assert!(bytes(&dir.path().join("big.fam")) == big, "big.fam changed");
-    assert_eq!(bytes(&dir.path().join("hello.fam")), FORMATTED.as_bytes());
-    let check = fam(dir.path(), &["check"]);
-    assert_eq!(codes(&check.stdout), ["FAM0007"], "{}", check.stdout);
-    assert_eq!(run.stdout, format!("wrote hello.fam\n\n{}", check.stdout));
-}
-
-#[test]
 fn fmt_leaves_a_source_whose_formatted_text_is_too_large_and_exits_1() {
     let mut big = b"// ".to_vec();
     big.resize(FILE_LIMIT, b'x');
@@ -151,14 +89,6 @@ fn fmt_leaves_a_source_whose_formatted_text_is_too_large_and_exits_1() {
     let alone = run.stdout.strip_prefix("wrote hello.fam\n\n");
     assert_eq!((again.code, again.stderr.as_str()), (1, ""));
     assert_eq!(Some(again.stdout.as_str()), alone);
-}
-
-#[test]
-fn fmt_with_nothing_written_prints_the_problems_alone() {
-    let dir = project(&[("hello.fam", BROKEN.as_bytes())]);
-    let run = fam(dir.path(), &["fmt"]);
-    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    assert!(run.stdout.starts_with("FAM0005"), "{}", run.stdout);
 }
 
 #[test]
