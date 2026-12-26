@@ -11,6 +11,7 @@ struct Function<'a> {
     parse: &'a Parse,
     id: NodeId,
     signature: Signature<'a>,
+    is_private: bool,
     /// Whether a `}` that may be the one that ends its body stands between it and the next function.
     may_end_below: bool,
 }
@@ -125,6 +126,7 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
                     parse,
                     id,
                     signature: Signature::read(parse, id, &mut unknown_types),
+                    is_private: tree.is_private(id),
                     may_end_below: below.any(|&id| tree.ends_block_above(id)),
                 });
             }
@@ -155,7 +157,7 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
         };
         let name = token.text.as_str();
         // For each function in these two groups, one folder can call both it and this one.
-        let (own, other) = if parse.tree.is_private(function.id) {
+        let (own, other) = if function.is_private {
             (Group::PrivateIn(top_folder(&parse.path)), Group::Visible)
         } else {
             (Group::Visible, Group::All)
@@ -539,7 +541,7 @@ impl<'a> Body<'a> {
         }
         match self.functions.get(text) {
             Some(&Some((function, declared))) => {
-                let is_another_folders = function.parse.tree.is_private(function.id)
+                let is_another_folders = function.is_private
                     && top_folder(&function.parse.path) != top_folder(&self.parse.path);
                 // This folder may have a private function of the name in what wasn't read.
                 if is_another_folders && !self.all_known {

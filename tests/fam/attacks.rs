@@ -446,6 +446,24 @@ fn a_call_with_many_arguments_is_checked_in_time() {
 }
 
 #[test]
+fn many_calls_to_a_function_under_a_long_comment_are_checked_in_time() {
+    let many = 40_000;
+    // A search through the comment at each call is slow here.
+    let source = format!(
+        "{}function f() -> Int\n{{\n{}}}\n",
+        "// Gives itself\n".repeat(many),
+        "    return f()\n".repeat(many)
+    );
+    attack(
+        |project, _| fill(project, &[("calls.fam", source.as_bytes())]),
+        |command, run, _| {
+            assert_eq!((run.code, run.stderr.as_str()), (0, ""), "{command:?}");
+            assert_reports(&run.stdout, &[], &[]);
+        },
+    );
+}
+
+#[test]
 fn deep_source_never_overflows_the_stack_or_grows_without_bound() {
     let deep = 100_000;
     // Four more spaces stand before each block than before the one around it, so the whole formatted text would be 40 GB.
