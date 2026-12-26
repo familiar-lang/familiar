@@ -1737,6 +1737,20 @@ fn a_call_that_breaks_off_is_incomplete() {
             ],
             (at(2, 16), no_end),
         ),
+        // The missing `)` may go anywhere in the last argument.
+        (
+            "{\n    return g(a, h(1) == b\n}",
+            &[
+                (3, Return, "return g(a, h(1) == b"),
+                (4, Incomplete, "g(a, h(1) == b"),
+                (5, Name, "a"),
+                (5, Incomplete, "h(1) == b"),
+                (6, Incomplete, "h(1)"),
+                (7, Int, "1"),
+                (6, Name, "b"),
+            ],
+            (at(4, 1), no_end),
+        ),
         // The text up to the `}` of the body is taken.
         (
             "{\n    return g(a\n    return b\n    return c\n}",

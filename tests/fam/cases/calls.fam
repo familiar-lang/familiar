@@ -240,7 +240,7 @@ function noQuote() -> Int
 
 function noParenthesisAroundCalls() -> Int
 {
-    return add(1, add(1 == "a", nmae, 1 == add(1)) // FAM0011
+    return add(1, add(1 == "a", nmae, add(1) == add(1)) // FAM0011
 } // FAM0005
 
 function noParenthesisAroundACallOnOneLine() -> Int
