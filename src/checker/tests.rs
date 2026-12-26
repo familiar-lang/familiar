@@ -487,10 +487,10 @@ function lowest(first: Int, second: Int) -> Int
             }
 
             if count < size {
+                return count
+            } else {
                 return size
             }
-
-            return count
         }
 
         let size = 2

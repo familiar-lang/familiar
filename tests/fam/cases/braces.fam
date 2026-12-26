@@ -68,7 +68,7 @@ function keywordInTheRest(isOpen: Bool, count: Int) -> Int
     return size
 }
 
-// With such a `}` below a function, a name used before its `let` is reported only above the first block that ends in it. A wrong type, a wrong number of arguments and a new value are reported as in any other.
+// With such a `}` below a function, a name used before its `let` is reported only above the first `}` that ends a block in it. A wrong type, a wrong number of arguments and a new value are reported as in any other.
 
 function noBraceInTwoBlocks(isOpen: Bool, isLate: Bool, count: Int) -> Int
 {
