@@ -305,13 +305,16 @@ fn attack_names(paths: &[&str], add: impl Fn(&Path, &Path)) {
 
 #[test]
 fn guarantee_8_a_name_windows_changes_opens_what_was_listed() {
+    // `c.fam` and `d.fam` each stand in one folder alone, so a folder that is listed in place of another shows.
     attack_names(
         &[
             "com1.fam",
             "con.fam",
             "nul.fam",
             "sub /b.fam",
+            "sub /in /c.fam",
             "sub./b.fam",
+            "sub./in./d.fam",
             "sub/b.fam",
         ],
         |_, _| {},
