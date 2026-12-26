@@ -3067,6 +3067,7 @@ fn other_declaration_kinds_are_unread() {
             );
         }
     }
+    // Neither starts a declaration alone.
     for word in ["main", "mcp"] {
         let text = format!("{word} x");
         let reason = format!("`fam` doesn't read `{word}` declarations yet.");
@@ -3448,6 +3449,7 @@ fn a_skip_doesnt_hide_a_missing_closing_brace() {
 /// Asserts that a declaration line, under the lines `function`, ends that function and starts its own declaration.
 /// `parts` is every node below the function, and `problems` is the function's problems, as for `assert_parses`.
 /// When `expected` names what was expected at the declaration line, one more problem there says so.
+/// `main` stands for every kind that isn't read, since `fam` reads it last.
 fn assert_cut_off(
     function: &str,
     parts: &[(usize, NodeKind, &str)],

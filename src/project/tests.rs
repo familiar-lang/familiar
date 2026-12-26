@@ -260,8 +260,8 @@ fn walked(root: &Path) -> Vec<String> {
         .collect()
 }
 
-/// Holds `out.fam` and `out/inner.fam`, each a source that isn't UTF-8.
-/// Link to one of the two or to `out`. A link to the project's own folder shows nothing, since a nested project is skipped.
+/// Holds a `fam.project`, and `out.fam` and `out/inner.fam`, each a source that isn't UTF-8.
+/// Link to one of the two sources or to `out`, never to this folder itself. The walk skips a folder with a `fam.project`, so a followed link to it would show nothing.
 fn outside_project() -> TempDir {
     project(&[("out.fam", b"\xff"), ("out/inner.fam", b"\xff")])
 }
