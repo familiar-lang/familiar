@@ -166,9 +166,7 @@ impl Parser<'_> {
         };
         if self.require_end(ends_line).is_err() {
             // Not `skip`: the declaration ends with this line, so the line below is a top-level line.
-            let skipped = self
-                .tree
-                .add(node, NodeKind::Skipped, self.next_token_index);
+            let skipped = self.start(node, NodeKind::Skipped);
             self.take_until(ends_line);
             self.end(skipped);
         }
@@ -246,7 +244,7 @@ impl Parser<'_> {
             }
             _ => self.report_unread(start, "header lines"),
         }
-        let node = self.tree.add(function, NodeKind::Unread, start);
+        let node = self.start(function, NodeKind::Unread);
         self.take_until(header_lines_end());
         self.end(node);
     }
@@ -377,9 +375,7 @@ impl Parser<'_> {
 
     /// The next token is the `->`.
     fn return_type(&mut self, function: NodeId) -> Result<(), Unexpected> {
-        let node = self
-            .tree
-            .add(function, NodeKind::ReturnType, self.next_token_index);
+        let node = self.start(function, NodeKind::ReturnType);
         self.advance();
         if !self.type_start() {
             self.end(node);
@@ -396,7 +392,7 @@ impl Parser<'_> {
     /// The next token is the `{`. A body with no `}` runs to the end of the text to read, and so does each block open there.
     fn body(&mut self, function: NodeId) {
         let open = self.next_token_index;
-        let body = self.tree.add(function, NodeKind::Body, open);
+        let body = self.start(function, NodeKind::Body);
         self.advance();
         // The innermost last.
         let mut blocks: Vec<OpenBlock> = Vec::new();
@@ -452,7 +448,7 @@ impl Parser<'_> {
         if !self.take_to_code(is_open_brace) {
             return None;
         }
-        let node = self.tree.add(parent, kind, self.next_token_index);
+        let node = self.start(parent, kind);
         self.advance();
         Some(OpenBlock {
             parent,
@@ -495,7 +491,7 @@ impl Parser<'_> {
         let start = self.next_token_index;
         match self.next_word() {
             Some("if") => {
-                let node = self.tree.add(parent, NodeKind::If, start);
+                let node = self.start(parent, NodeKind::If);
                 return self.condition(node);
             }
             Some("return") => self.return_statement(parent),
@@ -521,9 +517,7 @@ impl Parser<'_> {
 
     /// The next token is the `return`.
     fn return_statement(&mut self, parent: NodeId) {
-        let node = self
-            .tree
-            .add(parent, NodeKind::Return, self.next_token_index);
+        let node = self.start(parent, NodeKind::Return);
         self.advance();
         if !self.next_token().is_none_or(statement_end(0)) {
             self.last_expression(node);
@@ -533,7 +527,7 @@ impl Parser<'_> {
 
     /// The next token is the `let`. When it breaks off before its `=`, all of it is skipped.
     fn let_statement(&mut self, parent: NodeId) {
-        let node = self.tree.add(parent, NodeKind::Let, self.next_token_index);
+        let node = self.start(parent, NodeKind::Let);
         self.advance();
         if self.local(node).is_err() {
             self.tree.set_kind(node, NodeKind::Skipped);
@@ -568,9 +562,7 @@ impl Parser<'_> {
 
     /// The next token is the name.
     fn reassignment(&mut self, parent: NodeId) {
-        let node = self
-            .tree
-            .add(parent, NodeKind::Reassignment, self.next_token_index);
+        let node = self.start(parent, NodeKind::Reassignment);
         self.advance();
         self.value_after_equals(node);
         self.end(node);
@@ -726,7 +718,7 @@ impl Parser<'_> {
 
     /// Takes a call's name and its `(`, and leaves the parser at the code after them.
     fn call(&mut self, parent: NodeId) -> NodeId {
-        let node = self.tree.add(parent, NodeKind::Call, self.next_token_index);
+        let node = self.start(parent, NodeKind::Call);
         self.advance();
         self.take(TokenKind::OpenParen);
         self.take_until(is_code);
@@ -739,7 +731,7 @@ impl Parser<'_> {
         let unread = match kind {
             NodeKind::Unread => {
                 self.report_unread(index, "this expression");
-                Some(self.tree.add(parent, kind, index))
+                Some(self.start(parent, kind))
             }
             NodeKind::Skipped => {
                 self.expected("a value");
@@ -848,9 +840,14 @@ impl Parser<'_> {
 
     /// The node holds the next token alone.
     fn leaf(&mut self, parent: NodeId, kind: NodeKind) {
-        let node = self.tree.add(parent, kind, self.next_token_index);
+        let node = self.start(parent, kind);
         self.advance();
         self.end(node);
+    }
+
+    /// The node starts at the next token, and `end` says where it ends.
+    fn start(&mut self, parent: NodeId, kind: NodeKind) -> NodeId {
+        self.tree.add(parent, kind, self.next_token_index)
     }
 
     /// Only inside a declaration. The node ends at `code_end`.
