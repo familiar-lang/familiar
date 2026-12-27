@@ -20,13 +20,13 @@ pub(crate) const FILE_LIMIT: u64 = FILE_LIMIT_MIB * 1024 * 1024;
 /// Fails when `start` can't be listed. A folder above it that can't be listed holds no `fam.project`.
 pub(crate) fn find(start: &Path) -> Result<Option<PathBuf>, ToolError> {
     let entries = list(start).map_err(|_| cant("list", "the current folder"))?;
-    if holds_project_file(&entries) {
+    if project_file(&entries).is_some() {
         return Ok(Some(start.to_path_buf()));
     }
     Ok(start
         .ancestors()
         .skip(1)
-        .find(|dir| list(dir).is_ok_and(|entries| holds_project_file(&entries)))
+        .find(|dir| list(dir).is_ok_and(|entries| project_file(&entries).is_some()))
         .map(Path::to_path_buf))
 }
 
@@ -58,19 +58,14 @@ impl Source {
 /// Fails at the first folder or file that can't be listed or read, or name that isn't valid Unicode, in walk order.
 pub(crate) fn read(root: &Path) -> Result<Project, ToolError> {
     let entries = list(root).map_err(|_| cant("list", "the project folder"))?;
-    let kind = entries
-        .iter()
-        .find_map(|(name, kind)| (name == PROJECT_FILE).then_some(*kind));
     let unreadable = || cant("read", "`fam.project`");
-    let problems = match kind {
+    let problems = match project_file(&entries) {
         Some(kind) if kind.is_symlink() => vec![linked(PROJECT_FILE)],
-        Some(kind) if kind.is_file() => {
-            match read_file(&root.join(PROJECT_FILE)).map_err(|_| unreadable())? {
-                Some(bytes) => check_project_file(&bytes),
-                None => vec![too_large(PROJECT_FILE)],
-            }
-        }
-        _ => return Err(unreadable()),
+        Some(_) => match read_file(&root.join(PROJECT_FILE)).map_err(|_| unreadable())? {
+            Some(bytes) => check_project_file(&bytes),
+            None => vec![too_large(PROJECT_FILE)],
+        },
+        None => return Err(unreadable()),
     };
     let before = problems.len();
     let mut project = Project {
@@ -121,7 +116,7 @@ fn walk(root: &Path, entries: Entries, project: &mut Project) -> Result<(), Tool
     while let Some(folder) = folders.pop() {
         let entries =
             list(&folder.path).map_err(|_| cant("list", &format!("`{}`", folder.relative)))?;
-        if holds_project_file(&entries) {
+        if project_file(&entries).is_some() {
             continue;
         }
         take(&folder, entries, project, &mut folders)?;
@@ -272,15 +267,13 @@ fn split(
     })
 }
 
-fn holds_project_file(entries: &Entries) -> bool {
+/// The kind of the entry that makes the folder a project, a file or a link. The link isn't followed, so a dangling one counts too.
+fn project_file(entries: &Entries) -> Option<FileType> {
     entries
         .iter()
-        .any(|(name, kind)| is_project_file(name, *kind))
-}
-
-/// A link counts without being followed, so a dangling one does too.
-fn is_project_file(name: &OsStr, kind: FileType) -> bool {
-    name == PROJECT_FILE && (kind.is_file() || kind.is_symlink())
+        .filter(|(name, _)| name == PROJECT_FILE)
+        .map(|&(_, kind)| kind)
+        .find(|kind| kind.is_file() || kind.is_symlink())
 }
 
 type Entries = Vec<(OsString, FileType)>;
