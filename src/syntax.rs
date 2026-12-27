@@ -316,6 +316,7 @@ impl Tree {
     }
 
     /// Where a statement, a block or a value starts. The token may be a child's.
+    /// `id` is a node below the root.
     #[expect(
         clippy::expect_used,
         reason = "every node below the root holds a token"

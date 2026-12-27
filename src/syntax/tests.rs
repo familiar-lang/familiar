@@ -333,6 +333,17 @@ fn check_ranges_fails_on_children_that_overlap() {
 
 #[test]
 #[should_panic(expected = "isn't inside")]
+fn check_ranges_fails_on_a_child_that_ends_before_it_starts() {
+    let backwards = Range { start: 2, end: 1 };
+    let nodes = vec![
+        node(NodeKind::File, 0..3, &[1]),
+        node(NodeKind::Skipped, backwards, &[]),
+    ];
+    hand_built("say hello", nodes).check_ranges();
+}
+
+#[test]
+#[should_panic(expected = "isn't inside")]
 fn check_ranges_fails_on_a_child_that_holds_no_token() {
     let nodes = vec![
         node(NodeKind::File, 0..3, &[1]),
