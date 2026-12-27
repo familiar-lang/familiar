@@ -43,7 +43,7 @@ struct Parser<'a> {
     /// The index after the last token of code that `advance` took.
     code_end: usize,
     place: Place,
-    /// The reserved words that are names in scope in the declaration being read, or may be, in the text of its first lines that was skipped. Each is there once, in the order given.
+    /// The reserved words that are names in scope in the declaration being read. One in the skipped text of its first lines counts too, since it may be a name. Each is there once, in the order given.
     reserved_names: Vec<String>,
 }
 
@@ -54,7 +54,7 @@ enum Place {
     TopLevel,
     /// The next declaration line ends the declaration.
     Declaration,
-    /// At the first word of the declaration line that ended the declaration. The text to read ends there, as it does at the end of the file.
+    /// At the first word of the next declaration line. The text to read ends there, as it does at the end of the file.
     CutOff,
 }
 
@@ -86,7 +86,6 @@ enum LineKind {
 }
 
 impl Parser<'_> {
-    /// Each top-level line starts a declaration, or belongs to a run of lines that aren't declarations.
     fn file(&mut self) {
         self.take(TokenKind::ByteOrderMark);
         // The first token of the comment lines right above the current line, with no blank line between.
@@ -113,7 +112,7 @@ impl Parser<'_> {
         }
     }
 
-    /// The next token is the line's first code, and the line starts at the token `start`. It goes into the run above it, or starts one, which is one problem.
+    /// The line starts at the token `start`, and the next token is its first code. The line goes into the run above it, or starts one. A run is one problem.
     fn not_a_declaration(&mut self, start: usize) {
         let root = self.tree.root();
         let run = match self.tree.children(root).last() {
@@ -130,18 +129,13 @@ impl Parser<'_> {
 
     /// The line starts at the next token. A block comment that spans line breaks belongs to the line it starts on.
     fn line_kind(&self) -> LineKind {
-        let end = self.line_end(self.next_token_index);
-        let tokens = self
-            .tree
-            .tokens
-            .iter()
-            .take(end)
-            .skip(self.next_token_index);
-        let mut kinds = tokens.clone().map(|token| token.kind);
+        let rest = self.tree.tokens.iter().skip(self.next_token_index);
+        let line = rest.take_while(|token| token.kind != TokenKind::Newline);
+        let mut kinds = line.clone().map(|token| token.kind);
         match kinds.find(|&kind| kind != TokenKind::Space) {
             None => LineKind::Blank,
             Some(TokenKind::Comment) => LineKind::Comment,
-            Some(_) => LineKind::Code(declaration_start(&join(tokens))),
+            Some(_) => LineKind::Code(declaration_start(&join(line))),
         }
     }
 
@@ -157,8 +151,8 @@ impl Parser<'_> {
             .map_or(self.tree.tokens.len(), |(index, _)| index)
     }
 
-    /// The next token is the declaration's first word. The reader of its kind adds its node, which starts at the token `start`, and returns it.
-    /// Leaves the parser at the end of the declaration's last line with code, since the comments below it may belong to the next declaration.
+    /// The next token is the declaration's first word, and its node starts at the token `start`. The reader of its kind adds the node and returns it.
+    /// Leaves the parser at the end of the declaration's last line with code, so `file` reads the comments and the declaration line below it.
     fn declaration(&mut self, start: usize) {
         self.place = Place::Declaration;
         self.reserved_names.clear();
@@ -171,9 +165,10 @@ impl Parser<'_> {
         };
         if self.require_end(ends_line).is_err() {
             // Not `skip`: the declaration ends with this line, so the line below is a top-level line.
-            let start = self.next_token_index;
+            let skipped = self
+                .tree
+                .add(node, NodeKind::Skipped, self.next_token_index);
             self.take_until(ends_line);
-            let skipped = self.tree.add(node, NodeKind::Skipped, start);
             self.end(skipped);
         }
         self.next_token_index = self.line_end(self.code_end);
@@ -188,9 +183,8 @@ impl Parser<'_> {
             Some(keyword) => format!("`{keyword}` declarations"),
         };
         self.report_unread(self.next_token_index, &form);
-        let node = self.tree.add(self.tree.root(), NodeKind::Unread, start);
         self.take_until(|_| false);
-        node
+        self.tree.add(self.tree.root(), NodeKind::Unread, start)
     }
 
     /// The next token is the keyword.
@@ -908,7 +902,6 @@ impl Parser<'_> {
     }
 
     /// Takes the next token, which the caller has seen, and after a token of code the spaces too. The readers of a declaration take tokens only here.
-    /// In a declaration, the next declaration line ends the text to read at its first word.
     #[expect(
         clippy::arithmetic_side_effects,
         reason = "a token follows, so one more is at most the length of the token list"
