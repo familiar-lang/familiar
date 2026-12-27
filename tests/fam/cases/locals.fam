@@ -459,3 +459,13 @@ function belowAReservedName(return: Int) -> Int // FAM0010
     let next = return + 1 // FAM0005
     return totl // FAM0011
 }
+
+// A local whose value has a type that isn't known gives no other problem, also in a function with no arrow.
+
+function unknownTypesAndNoArrow(day: Date) // FAM0011
+{
+    let total = missing // FAM0011
+    let same = day
+    return total
+    return same
+}
