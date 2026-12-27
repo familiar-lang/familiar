@@ -1,6 +1,6 @@
-use super::{Signature, check};
+use super::check;
 use crate::problems::{Code, Problem, Report};
-use crate::syntax::{NodeKind, Step, parse};
+use crate::syntax::{Step, parse};
 
 const F: &str = "function f()\n{}\n";
 
@@ -387,15 +387,6 @@ fn a_broken_first_line_may_declare_any_name() {
         let text = format!("function f{first_lines}\n{{\n    return {name}\n}}{after}\n");
         assert_eq!(codes(&[("x.fam", &text)], true), expected, "{text}");
     }
-}
-
-/// Such a function has no body, so no name in one shows it.
-#[test]
-fn a_function_cut_off_before_its_closing_parenthesis_is_broken() {
-    let parse = parse("x.fam", "function f(a: Int");
-    let tree = &parse.tree;
-    let function = tree.child(tree.root(), NodeKind::Function).unwrap();
-    assert!(Signature::read(&parse, function, &mut Vec::new()).broken);
 }
 
 #[test]

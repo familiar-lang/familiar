@@ -52,24 +52,29 @@ impl Type {
     }
 }
 
+/// What a function, a local or an expression gives.
+#[derive(Clone, Copy)]
+enum Gives {
+    Nothing,
+    /// There is a value. `None` when its type isn't known.
+    Value(Option<Type>),
+    /// It isn't known whether there is a value.
+    Hidden,
+}
+
 struct Signature<'a> {
     parameters: Vec<Parameter<'a>>,
-    returns: Returns,
+    returns: Gives,
     /// Whether the first lines may hold parameters that weren't read: they have no `( )`, no `)`, or skipped text after the `)`.
     broken: bool,
+    /// Whether the function is known to be called by name: its first parameter is of a type `fam` reads, or its `( )` is closed and holds nothing. Any other may be a dot function.
+    called_by_name: bool,
 }
 
 struct Parameter<'a> {
     /// `None` for a reserved word, and when no type follows, since the word may then be the type, as in `(String name)`.
     name: Option<&'a Token>,
     kind: Option<Type>,
-}
-
-#[derive(Clone, Copy)]
-enum Returns {
-    Nothing,
-    Type(Type),
-    Hidden,
 }
 
 impl<'a> Signature<'a> {
@@ -92,17 +97,22 @@ impl<'a> Signature<'a> {
         let broken = closing.is_none() || first_lines.any(|&id| tree.kind(id) == NodeKind::Skipped);
         let header_lines = tree.child(function, NodeKind::Unread);
         let returns = match tree.child(function, NodeKind::ReturnType) {
-            Some(id) => read_type(parse, id, unknown).map_or(Returns::Hidden, Returns::Type),
+            Some(id) => Gives::Value(read_type(parse, id, unknown)),
             // The `->` may be in the text that wasn't read.
             None if broken || header_lines.is_some_and(|id| tree.holds(id, TokenKind::Arrow)) => {
-                Returns::Hidden
+                Gives::Hidden
             }
-            None => Returns::Nothing,
+            None => Gives::Nothing,
+        };
+        let called_by_name = match parameters.first() {
+            Some(first) => first.kind.is_some(),
+            None => closing.is_some(),
         };
         Self {
             parameters,
             returns,
             broken,
+            called_by_name,
         }
     }
 }
@@ -162,8 +172,7 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
         } else {
             (Group::Visible, Group::All)
         };
-        let called_by_name = called_by_name(function);
-        let clashing = if called_by_name {
+        let clashing = if function.signature.called_by_name {
             &first
         } else {
             &first_called_by_name
@@ -183,7 +192,7 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
         }
         for group in [own, Group::All] {
             first.entry((name, group)).or_insert((order, parse, token));
-            if called_by_name {
+            if function.signature.called_by_name {
                 first_called_by_name
                     .entry((name, group))
                     .or_insert((order, parse, token));
@@ -191,7 +200,8 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
         }
     }
     for function in &functions {
-        problems.extend(check_names(function));
+        let name = function.parse.tree.declared_name(function.id);
+        problems.extend(name.and_then(|name| check_style(function.parse, name)));
         problems.extend(check_body(function, &by_name, all_known));
     }
     problems
@@ -216,22 +226,14 @@ fn read_type(parse: &Parse, id: NodeId, unknown: &mut Vec<Problem>) -> Option<Ty
     known
 }
 
-fn check_names(function: &Function) -> impl Iterator<Item = Problem> {
-    let parse = function.parse;
-    let parameters = function.signature.parameters.iter();
-    parameters
-        .filter_map(|parameter| parameter.name)
-        .chain(parse.tree.declared_name(function.id))
-        .filter_map(|name| check_style(parse, name))
-}
-
 fn check_body(function: &Function, functions: &Functions, all_known: bool) -> Vec<Problem> {
     let parse = function.parse;
     let tree = &parse.tree;
-    let Some(node) = tree.child(function.id, NodeKind::Body) else {
-        return Vec::new();
-    };
+    // Before the look for its body, since the parameters' names are judged also when there is no `{`.
     let mut body = Body::new(function, functions, all_known);
+    let Some(node) = tree.child(function.id, NodeKind::Body) else {
+        return body.problems;
+    };
     for visit in tree.visits(node) {
         match visit {
             Visit::Enter(id) => body.enter(id),
@@ -244,7 +246,7 @@ fn check_body(function: &Function, functions: &Functions, all_known: bool) -> Ve
         let unknown = body.kept_uses.into_values().flatten();
         problems.extend(unknown.map(|name| unknown_name(parse, name, &BUILT_IN_FAILURES, reason)));
     }
-    if let Returns::Type(wanted) = function.signature.returns
+    if let Gives::Value(Some(wanted)) = function.signature.returns
         && !body.block.ends
         && !function.may_end_below
         && let Some(brace) = tree.closing(node, TokenKind::CloseBrace)
@@ -276,16 +278,14 @@ enum Called<'a> {
 struct Local<'a> {
     /// Its name, where it is declared.
     declared: &'a Token,
-    /// `None` when it isn't known.
-    kind: Option<Type>,
-    is_parameter: bool,
+    gives: Gives,
 }
 
 /// A block that is open, or the body, as far as the walk has come.
 struct Block<'a> {
     /// The byte offset of its `{`, or 0 for the body.
     start: usize,
-    /// The name of each `let` in it.
+    /// The names declared in it. For the body, also the parameters'.
     declared: Vec<&'a str>,
     /// Whether any name may be declared above in this function: in text that wasn't read, or in a block that may have ended too early.
     may_declare_any: bool,
@@ -307,14 +307,14 @@ impl Block<'_> {
     }
 }
 
-/// Judges each node once: a new value's name as the walk enters the node, and anything else as the walk leaves it.
+/// Judges the parameters' names, then each node once: a new value's name as the walk enters the node, and anything else as the walk leaves it.
 struct Body<'a> {
     function: &'a Function<'a>,
     parse: &'a Parse,
     functions: &'a Functions<'a>,
     /// Whether every declaration of the project is known.
     all_known: bool,
-    /// What each name in scope was declared as, the innermost last. That one holds.
+    /// What each name in scope was declared as, the latest last. That one holds.
     names: BTreeMap<&'a str, Vec<Local<'a>>>,
     problems: Vec<Problem>,
     /// Each use of a name that isn't in scope, by the name and in order, until a `let` further down in its block or one around it declares the name, or the body ends.
@@ -329,30 +329,24 @@ struct Body<'a> {
 
 impl<'a> Body<'a> {
     fn new(function: &'a Function<'a>, functions: &'a Functions<'a>, all_known: bool) -> Self {
-        let mut names: BTreeMap<_, Vec<_>> = BTreeMap::new();
-        // Of two parameters with one name, the later one holds.
-        for parameter in &function.signature.parameters {
-            if let Some(name) = parameter.name {
-                let local = Local {
-                    declared: name,
-                    kind: parameter.kind,
-                    is_parameter: true,
-                };
-                names.entry(name.text.as_str()).or_default().push(local);
-            }
-        }
-        Self {
+        let mut body = Self {
             function,
             parse: function.parse,
             functions,
             all_known,
-            names,
+            names: BTreeMap::new(),
             problems: Vec::new(),
             kept_uses: BTreeMap::new(),
             block: Block::new(0, function.signature.broken),
             around: Vec::new(),
             unread: None,
+        };
+        for parameter in &function.signature.parameters {
+            if let Some(name) = parameter.name {
+                body.declare(name, Gives::Value(parameter.kind));
+            }
         }
+        body
     }
 
     fn enter(&mut self, id: NodeId) {
@@ -386,10 +380,13 @@ impl<'a> Body<'a> {
                 self.block.ends = true;
             }
             NodeKind::Let => {
-                let value = tree.children(id).first();
-                let kind = value.and_then(|&value| self.type_of(value));
+                let gives = match tree.children(id).first().map(|&value| self.gives(value)) {
+                    // A type that isn't known comes from another problem, so nothing is said where the local is used.
+                    Some(Gives::Value(None)) | None => Gives::Hidden,
+                    Some(gives) => gives,
+                };
                 if let Some(name) = tree.declared_name(id) {
-                    self.declare(name, kind);
+                    self.declare(name, gives);
                 }
             }
             NodeKind::Call => self.problems.extend(self.check_call(id)),
@@ -440,8 +437,8 @@ impl<'a> Body<'a> {
         }
     }
 
-    /// The local has the name from here to the end of its block. Any use of the name kept since the start of that block is above its `let`.
-    fn declare(&mut self, name: &'a Token, kind: Option<Type>) {
+    /// The name is in scope from here to the end of its block. Any use of it kept since the start of that block is above its `let`.
+    fn declare(&mut self, name: &'a Token, gives: Gives) {
         let parse = self.parse;
         self.problems.extend(check_style(parse, name));
         if let Some(uses) = self.kept_uses.get_mut(name.text.as_str()) {
@@ -456,8 +453,7 @@ impl<'a> Body<'a> {
         }
         let local = Local {
             declared: name,
-            kind,
-            is_parameter: false,
+            gives,
         };
         self.names.entry(&name.text).or_default().push(local);
         self.block.declared.push(&name.text);
@@ -489,50 +485,42 @@ impl<'a> Body<'a> {
         self.names.get(name.text.as_str())?.last()
     }
 
-    /// The type a value gives, or `None` when that isn't known.
-    /// It never asks about a value inside this one, since values nest as deep as the source allows.
-    fn type_of(&self, value: NodeId) -> Option<Type> {
+    /// Never asks about an expression inside this one, since they nest as deep as the source allows.
+    fn gives(&self, expression: NodeId) -> Gives {
         let tree = &self.parse.tree;
-        match tree.kind(value) {
-            NodeKind::String => Some(Type::String),
-            NodeKind::Int => Some(Type::Int),
-            NodeKind::Bool => Some(Type::Bool),
-            NodeKind::Name => self.local(tree.name(value)?)?.kind,
-            NodeKind::Call => {
-                let Called::Function(function, _) = self.called(tree.name(value)?) else {
-                    return None;
-                };
-                match function.signature.returns {
-                    Returns::Type(returned) => Some(returned),
-                    Returns::Nothing | Returns::Hidden => None,
-                }
+        match tree.kind(expression) {
+            NodeKind::String => Gives::Value(Some(Type::String)),
+            NodeKind::Int => Gives::Value(Some(Type::Int)),
+            NodeKind::Bool => Gives::Value(Some(Type::Bool)),
+            NodeKind::Name => match tree.name(expression).and_then(|name| self.local(name)) {
+                Some(local) => local.gives,
+                // A name that isn't in scope still stands for a value.
+                None => Gives::Value(None),
+            },
+            NodeKind::Call => match tree.name(expression).map(|name| self.called(name)) {
+                Some(Called::Function(function, _)) => function.signature.returns,
+                Some(Called::Unknown | Called::Hidden) | None => Gives::Hidden,
+            },
+            NodeKind::Comparison if tree.operator(expression).is_some() => {
+                Gives::Value(Some(Type::Bool))
             }
-            NodeKind::Comparison => tree.operator(value).map(|_| Type::Bool),
-            _ => None,
+            _ => Gives::Hidden,
         }
     }
 
-    /// Whether the value is known to be one, also when its type isn't known. A call may give nothing, and so may a local of a type that isn't known.
-    fn has_value(&self, value: NodeId) -> bool {
-        let tree = &self.parse.tree;
-        match tree.kind(value) {
-            NodeKind::Name => tree
-                .name(value)
-                .and_then(|name| self.local(name))
-                .is_none_or(|local| local.is_parameter || local.kind.is_some()),
-            NodeKind::Call => tree.name(value).is_some_and(|name| {
-                matches!(self.called(name), Called::Function(function, _)
-                    if function.parse.tree.child(function.id, NodeKind::ReturnType).is_some())
-            }),
-            _ => self.type_of(value).is_some(),
+    /// The type of the expression's value, or `None` when there is no value or its type isn't known.
+    fn type_of(&self, expression: NodeId) -> Option<Type> {
+        match self.gives(expression) {
+            Gives::Value(kind) => kind,
+            Gives::Nothing | Gives::Hidden => None,
         }
     }
 
     /// What a call to `name` means.
     fn called(&self, name: &Token) -> Called<'a> {
         let text = name.text.as_str();
-        // It may mean a parameter: one that wasn't read, or one of a type `fam` doesn't know, which may be a function. A local is never one.
-        let may_be_a_function = |local: &Local| local.is_parameter && local.kind.is_none();
+        // It may mean a parameter: one that wasn't read, or one of a type `fam` doesn't know, which may be a function. No `let` gives a local such a value.
+        let may_be_a_function = |local: &Local| matches!(local.gives, Gives::Value(None));
         if self.function.signature.broken || self.local(name).is_some_and(may_be_a_function) {
             return Called::Hidden;
         }
@@ -589,7 +577,7 @@ impl<'a> Body<'a> {
             problems.push(problem(Code::ArgumentCount, name, &reason));
         }
         // A call stands only where a value is needed.
-        if matches!(function.signature.returns, Returns::Nothing) {
+        if matches!(function.signature.returns, Gives::Nothing) {
             let reason = "`{0}` returns nothing, so this call has no value.";
             problems.push(problem(Code::WrongType, name, reason));
         }
@@ -633,18 +621,20 @@ impl<'a> Body<'a> {
     fn check_return(&self, id: NodeId) -> Option<Problem> {
         let tree = &self.parse.tree;
         let value = tree.children(id).first().copied();
-        let found = value.and_then(|value| self.type_of(value));
-        let reason = match (self.function.signature.returns, value, found) {
-            (Returns::Type(wanted), None, _) => format!(
+        let given = value.map(|value| self.gives(value));
+        let reason = match (self.function.signature.returns, given) {
+            (Gives::Value(Some(wanted)), None) => format!(
                 "This function returns `{}`, and this `return` has no value.",
                 wanted.name()
             ),
-            (Returns::Type(wanted), _, Some(found)) if found != wanted => format!(
-                "This function returns `{}`, and this is `{}`.",
-                wanted.name(),
-                found.name()
-            ),
-            (Returns::Nothing, Some(value), _) if self.has_value(value) => {
+            (Gives::Value(Some(wanted)), Some(Gives::Value(Some(found)))) if found != wanted => {
+                format!(
+                    "This function returns `{}`, and this is `{}`.",
+                    wanted.name(),
+                    found.name()
+                )
+            }
+            (Gives::Nothing, Some(Gives::Value(_))) => {
                 "This function returns nothing, and this `return` has a value. A function's type goes after `->`."
                     .to_owned()
             }
@@ -697,14 +687,4 @@ fn check_style(parse: &Parse, name: &Token) -> Option<Problem> {
 /// Empty for a source directly in the project folder.
 fn top_folder(path: &str) -> &str {
     path.split_once('/').map_or("", |(folder, _)| folder)
-}
-
-/// Whether the function is known to be called by name: its first parameter is of a type `fam` reads, or its `( )` is closed and holds nothing. Any other may be a dot function.
-fn called_by_name(function: &Function) -> bool {
-    if let Some(first) = function.signature.parameters.first() {
-        return first.kind.is_some();
-    }
-    let tree = &function.parse.tree;
-    tree.child(function.id, NodeKind::Parameters)
-        .is_some_and(|list| tree.closing(list, TokenKind::CloseParen).is_some())
 }

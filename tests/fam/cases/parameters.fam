@@ -103,3 +103,10 @@ function commentInType(
         Int]
 )
 {}
+
+// The names of a function's parameters are judged also when it has no `{`.
+
+function noBody(User_id: Int) // FAM0009
+
+function belowNoBody() // FAM0005
+{}

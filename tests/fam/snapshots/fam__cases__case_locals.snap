@@ -349,4 +349,10 @@ FAM0005  syntax problem                        case.fam:459:23
 FAM0011  unknown name                          case.fam:460:12
          No parameter or local is named `totl` here. `let` declares a local.
 
-103 problems
+FAM0011  unknown name                          case.fam:465:38
+         `fam` reads no type named `Date` yet. It reads `Bool`, `Int` and `String`.
+
+FAM0011  unknown name                          case.fam:467:17
+         No parameter or local is named `missing` here. `let` declares a local.
+
+105 problems
