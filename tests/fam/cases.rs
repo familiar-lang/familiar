@@ -46,32 +46,36 @@ fn check(name: &str, source: &str) {
     let dir = project(&[("case.fam", source.as_bytes())]);
     let run = fam(dir.path(), &["check"]);
     assert_eq!(run.stderr, "", "stderr");
-    let json = fam(dir.path(), &["check", "--json"]);
-    let report: serde_json::Value = serde_json::from_str(&json.stdout).unwrap();
+    let report = fam(dir.path(), &["check", "--json"]).report();
     for problem in report["problems"].as_array().unwrap() {
         assert_names_fill_the_reason(problem);
     }
-    let mut reported: Vec<(u64, String)> = problems(&report)
+    let reported: Vec<(u64, String)> = problems(&report)
         .into_iter()
         .map(|(code, _, line)| (line.unwrap(), code.to_owned()))
         .collect();
-    reported.sort_unstable();
-    let same = reported
-        .iter()
-        .zip(&marked)
-        .take_while(|(reported, marked)| reported == marked)
-        .count();
-    assert_eq!(
-        reported[same..],
-        marked[same..],
-        "reported on the left, marked on the right, from the first that differs"
+    let (unmarked, unreported) = (beyond(&reported, &marked), beyond(&marked, &reported));
+    assert!(
+        unmarked.is_empty() && unreported.is_empty(),
+        "reported and not marked: {unmarked:?}\nmarked and not reported: {unreported:?}"
     );
     assert_eq!(run.code, i32::from(!marked.is_empty()), "exit code");
     let golden = with_columns(&run.stdout, &report);
     insta::assert_snapshot!(format!("case_{name}"), golden);
 }
 
-/// The line and the code of each problem that `source` marks, sorted.
+/// What `pairs` holds beyond `others`. Two alike count as two.
+fn beyond(pairs: &[(u64, String)], others: &[(u64, String)]) -> Vec<(u64, String)> {
+    let mut left = pairs.to_vec();
+    for other in others {
+        if let Some(index) = left.iter().position(|pair| pair == other) {
+            left.remove(index);
+        }
+    }
+    left
+}
+
+/// The line and the code of each problem that `source` marks.
 fn marks(source: &str) -> Vec<(u64, String)> {
     let mut marks = Vec::new();
     for (number, line) in (1..).zip(source.lines()) {
@@ -85,7 +89,6 @@ fn marks(source: &str) -> Vec<(u64, String)> {
         );
         marks.extend(codes.into_iter().map(|code| (number, code.to_owned())));
     }
-    marks.sort_unstable();
     marks
 }
 
