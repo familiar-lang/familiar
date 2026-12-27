@@ -267,13 +267,12 @@ fn split(
     })
 }
 
-/// The kind of the entry that makes the folder a project, a file or a link. The link isn't followed, so a dangling one counts too.
+/// The kind of the folder's `fam.project`, when it is a file or a link. A link counts without being followed, so a dangling one does too.
 fn project_file(entries: &Entries) -> Option<FileType> {
     entries
         .iter()
-        .filter(|(name, _)| name == PROJECT_FILE)
+        .find(|(name, kind)| name == PROJECT_FILE && (kind.is_file() || kind.is_symlink()))
         .map(|&(_, kind)| kind)
-        .find(|kind| kind.is_file() || kind.is_symlink())
 }
 
 type Entries = Vec<(OsString, FileType)>;
@@ -464,7 +463,7 @@ fn byte_len(text: &str) -> u64 {
     u64::try_from(text.len()).expect("a `usize` fits in a `u64`")
 }
 
-/// Whether `text` is longer than a file that `fam` reads or writes may be.
+/// The limit is on the size of a file that `fam` reads or writes.
 pub(crate) fn is_over_limit(text: &str) -> bool {
     byte_len(text) > FILE_LIMIT
 }

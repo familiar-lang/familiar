@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::fs::{File, FileType};
 use std::io::{Read, Seek};
@@ -693,12 +694,9 @@ fn every_command_is_attacked() {
     assert_eq!(run.code, 2);
     let (_, list) = run.stderr.rsplit_once(": ").unwrap();
     // Each name stands between two backticks.
-    let mut listed: Vec<&str> = list.split('`').skip(1).step_by(2).collect();
-    let mut attacked: Vec<&str> = COMMANDS.iter().map(|command| command[0]).collect();
-    listed.sort_unstable();
-    attacked.sort_unstable();
-    attacked.dedup();
-    assert_eq!(attacked, listed);
+    let listed: BTreeSet<&str> = list.split('`').skip(1).step_by(2).collect();
+    let attacked = COMMANDS.iter().map(|command| command[0]).collect();
+    assert_eq!(listed, attacked);
 }
 
 #[test]

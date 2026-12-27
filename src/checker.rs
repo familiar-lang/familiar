@@ -616,7 +616,6 @@ impl<'a> Body<'a> {
     }
 
     fn check_return(&self, id: NodeId) -> Option<Problem> {
-        const HAS_A_VALUE: &str = "This function returns nothing, and this `return` has a value. A function's type goes after `->`.";
         let tree = &self.parse.tree;
         let value = tree.children(id).first().copied();
         let given = value.map(|value| self.gives(value));
@@ -632,7 +631,11 @@ impl<'a> Body<'a> {
                     found.name()
                 )
             }
-            (Gives::Nothing, Some(Gives::Value(_))) => HAS_A_VALUE.to_owned(),
+            (Gives::Nothing, Some(Gives::Value(_))) => {
+                "This function returns nothing, and this `return` has a value. \
+                 A function's type goes after `->`."
+                    .to_owned()
+            }
             _ => return None,
         };
         Some(self.wrong_type(value.unwrap_or(id), reason))

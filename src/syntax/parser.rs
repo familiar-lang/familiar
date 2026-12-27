@@ -845,7 +845,7 @@ impl Parser<'_> {
         self.end(node);
     }
 
-    /// The node starts at the next token, and `end` says where it ends.
+    /// The node starts at the next token.
     fn start(&mut self, parent: NodeId, kind: NodeKind) -> NodeId {
         self.tree.add(parent, kind, self.next_token_index)
     }

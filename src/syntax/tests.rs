@@ -300,10 +300,10 @@ fn check_ranges_fails_on_a_node_the_root_doesnt_reach() {
 
 #[test]
 #[should_panic(expected = "is reached twice from the root")]
-fn check_ranges_fails_on_a_child_listed_twice() {
+fn check_ranges_fails_on_a_node_that_is_its_own_child() {
     let nodes = vec![
-        node(NodeKind::File, 0..3, &[1, 1]),
-        node(NodeKind::Skipped, 3..3, &[]),
+        node(NodeKind::File, 0..3, &[1]),
+        node(NodeKind::Skipped, 0..3, &[1]),
     ];
     hand_built("say hello", nodes).check_ranges();
 }
@@ -343,11 +343,10 @@ fn check_ranges_fails_on_children_that_overlap() {
 
 #[test]
 #[should_panic(expected = "isn't inside")]
-fn check_ranges_fails_on_a_child_that_ends_before_it_starts() {
-    let backwards = Range { start: 2, end: 1 };
+fn check_ranges_fails_on_a_child_that_holds_no_token() {
     let nodes = vec![
         node(NodeKind::File, 0..3, &[1]),
-        node(NodeKind::Skipped, backwards, &[]),
+        node(NodeKind::Skipped, 1..1, &[]),
     ];
     hand_built("say hello", nodes).check_ranges();
 }

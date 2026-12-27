@@ -23,7 +23,7 @@ fn found(problems: &[Problem]) -> Vec<(Code, Position)> {
 }
 
 /// Every node below the root, in the order of the text, each as its depth, its kind and its text, and the problems by position.
-/// It also checks the tree with `Tree::check`, and that no node below the root is empty.
+/// It also checks the tree with `Tree::check`.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "the depth stays below the number of nodes"
@@ -38,7 +38,6 @@ fn outline(text: &str) -> (Vec<(usize, NodeKind, String)>, Vec<Problem>) {
     let mut stack = vec![(0, tree.root())];
     while let Some((depth, id)) = stack.pop() {
         if depth > 0 {
-            assert_ne!(tree.text_of(id), "", "{:?} in {text:?}", tree.kind(id));
             nodes.push((depth, tree.kind(id), tree.text_of(id)));
         }
         let children = tree.children(id).iter().rev();

@@ -1,4 +1,4 @@
-What changed and why, in plain prose. This body becomes the commit on `main`. What `main` did and what each case gives stand in the comment with the runs, not here.
+What changed and why, in plain prose. This body becomes the commit on `main`.
 
 ## Reviews
 

@@ -10,7 +10,7 @@ mod tests;
 const INDENT: &str = "    ";
 
 /// `None` when the source has a problem from parsing.
-/// A text over the limit on size stops at the end of the line that passes the limit. So it is still over it, and `project::write` refuses it.
+/// A text stops at the end of the line that takes it over the limit on size, so it is still over it, and `project::write` refuses it.
 fn format(parse: &Parse) -> Option<String> {
     if !parse.problems.is_empty() {
         return None;
