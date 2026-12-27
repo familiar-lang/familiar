@@ -224,8 +224,7 @@ fn the_first_token_of_a_value_that_isnt_read_is_the_values_own() {
     let first = nodes(&tree)
         .into_iter()
         .find(|&id| tree.kind(id) == NodeKind::Unread)
-        .and_then(|id| tree.first_token(id))
-        .map(|token| token.text.as_str());
+        .map(|id| tree.first_token(id).text.as_str());
     assert_eq!(first, Some("\"a\""));
 }
 

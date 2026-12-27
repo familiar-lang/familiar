@@ -9,7 +9,7 @@ mod parser;
 #[cfg(test)]
 mod tests;
 
-pub(crate) const DECLARATION_KEYWORDS: [&str; 9] = [
+const DECLARATION_KEYWORDS: [&str; 9] = [
     "type", "data", "enum", "const", "external", "provide", "function", "api", "test",
 ];
 
@@ -316,8 +316,14 @@ impl Tree {
     }
 
     /// Where a statement, a block or a value starts. The token may be a child's.
-    pub(crate) fn first_token(&self, id: NodeId) -> Option<&Token> {
-        self.tokens.get(self.node(id).tokens.start)
+    #[expect(
+        clippy::expect_used,
+        reason = "the parser adds a node only at a token it has seen"
+    )]
+    pub(crate) fn first_token(&self, id: NodeId) -> &Token {
+        self.tokens
+            .get(self.node(id).tokens.start)
+            .expect("the parser adds a node only at a token it has seen")
     }
 
     /// Whether an `if` breaks off where the `{` of a block goes. Each `else` of its own brings one block, and the `if` itself one more.
@@ -366,7 +372,7 @@ impl Tree {
         }
     }
 
-    pub(crate) fn text_of(&self, id: NodeId) -> String {
+    fn text_of(&self, id: NodeId) -> String {
         let range = &self.node(id).tokens;
         join(self.tokens.iter().skip(range.start).take(range.len()))
     }

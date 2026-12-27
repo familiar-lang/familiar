@@ -357,7 +357,7 @@ impl<'a> Body<'a> {
             }
             NodeKind::If => self.block.ifs_blocks_end = true,
             NodeKind::Block | NodeKind::Else => {
-                let start = tree.first_token(id).map_or(0, |brace| brace.byte_offset);
+                let start = tree.first_token(id).byte_offset;
                 let block = Block::new(start, self.block.may_declare_any);
                 self.around.push(replace(&mut self.block, block));
             }
@@ -560,10 +560,10 @@ impl<'a> Body<'a> {
                 if let Some(wanted) = parameter.kind
                     && let Some(given) = self.type_of(argument)
                     && given != wanted
-                    && let Some(start) = tree.first_token(argument)
                 {
                     let (wanted, given) = (wanted.name(), given.name());
                     let reason = format!("`{{0}}` takes `{wanted}` here, and this is `{given}`.");
+                    let start = tree.first_token(argument);
                     problems.push(problem(Code::WrongType, start, &reason));
                 }
             }
@@ -612,10 +612,11 @@ impl<'a> Body<'a> {
             "An `if` condition is `Bool`, and this is `{}`.",
             found.name()
         );
-        self.wrong_type(id, reason)
+        Some(self.wrong_type(id, reason))
     }
 
     fn check_return(&self, id: NodeId) -> Option<Problem> {
+        const HAS_A_VALUE: &str = "This function returns nothing, and this `return` has a value. A function's type goes after `->`.";
         let tree = &self.parse.tree;
         let value = tree.children(id).first().copied();
         let given = value.map(|value| self.gives(value));
@@ -631,20 +632,16 @@ impl<'a> Body<'a> {
                     found.name()
                 )
             }
-            (Gives::Nothing, Some(Gives::Value(_))) => {
-                "This function returns nothing, and this `return` has a value. A function's type goes after `->`."
-                    .to_owned()
-            }
+            (Gives::Nothing, Some(Gives::Value(_))) => HAS_A_VALUE.to_owned(),
             _ => return None,
         };
-        self.wrong_type(value.unwrap_or(id), reason)
+        Some(self.wrong_type(value.unwrap_or(id), reason))
     }
 
     /// The problem is at the first token of `id`.
-    fn wrong_type(&self, id: NodeId, reason: String) -> Option<Problem> {
-        let start = self.parse.tree.first_token(id)?;
-        let location = self.parse.location(start);
-        Some(Problem::new(Code::WrongType, location, reason))
+    fn wrong_type(&self, id: NodeId, reason: String) -> Problem {
+        let location = self.parse.location(self.parse.tree.first_token(id));
+        Problem::new(Code::WrongType, location, reason)
     }
 }
 
