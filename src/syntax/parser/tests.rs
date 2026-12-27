@@ -1,8 +1,8 @@
 use crate::problems::Code::{NotADeclaration, Syntax};
 use crate::problems::{Code, Position, Problem};
 use crate::syntax::NodeKind::{
-    self, Block, Body, Bool, Call, Comparison, Declaration, Else, Function, If, Incomplete, Int,
-    Let, Name, Parameter, Parameters, Reassignment, Return, ReturnType, Skipped, Unread,
+    self, Block, Body, Bool, Call, Comparison, Else, Function, If, Incomplete, Int, Let, Name,
+    Parameter, Parameters, Reassignment, Return, ReturnType, Skipped, Unread,
 };
 use crate::syntax::tests::RESERVED;
 use crate::syntax::{Parse, parse};
@@ -217,6 +217,18 @@ fn comments_directly_above_a_declaration_belong_to_it() {
             (2, Body, "{\n}"),
         ],
     );
+    assert_parses(
+        "// one\nfunction a() {}\nfunction b() {}",
+        &[
+            (1, Function, "// one\nfunction a() {}"),
+            (2, Parameters, "()"),
+            (2, Body, "{}"),
+            (1, Function, "function b() {}"),
+            (2, Parameters, "()"),
+            (2, Body, "{}"),
+        ],
+        &[],
+    );
 }
 
 #[test]
@@ -345,12 +357,12 @@ fn an_indented_declaration_line_starts_a_declaration() {
     }
     assert_parses(
         "  type A\n",
-        &[(1, Declaration, "  type A")],
+        &[(1, Unread, "  type A")],
         &[(at(1, 3), "`fam` doesn't read `type` declarations yet.")],
     );
     assert_parses(
         "  export type A\n",
-        &[(1, Declaration, "  export type A")],
+        &[(1, Unread, "  export type A")],
         &[(at(1, 3), "`fam` doesn't read `export` yet.")],
     );
 }
@@ -3020,6 +3032,20 @@ fn a_line_after_a_function_is_back_at_the_top_level() {
         ],
     );
     assert_eq!(found(&problems), [(NotADeclaration, at(4, 1))]);
+    let problems = assert_nodes(
+        "say a\nfunction f() {}\nsay b\n",
+        &[
+            (1, Skipped, "say a"),
+            (1, Function, "function f() {}"),
+            (2, Parameters, "()"),
+            (2, Body, "{}"),
+            (1, Skipped, "say b"),
+        ],
+    );
+    assert_eq!(
+        found(&problems),
+        [(NotADeclaration, at(1, 1)), (NotADeclaration, at(3, 1))]
+    );
 }
 
 #[test]
@@ -3030,7 +3056,7 @@ fn a_keyword_alone_after_a_function_starts_a_declaration() {
             (1, Function, "function f() {}"),
             (2, Parameters, "()"),
             (2, Body, "{}"),
-            (1, Declaration, "type"),
+            (1, Unread, "type"),
         ],
         &[(at(2, 1), "`fam` doesn't read `type` declarations yet.")],
     );
@@ -3062,7 +3088,7 @@ fn other_declaration_kinds_are_unread() {
             let text = format!("{prefix}{keyword}{rest}");
             assert_parses(
                 &format!("{text}\n"),
-                &[(1, Declaration, &text)],
+                &[(1, Unread, &text)],
                 &[(at(1, prefix.len() + 1), &reason)],
             );
         }
@@ -3073,7 +3099,7 @@ fn other_declaration_kinds_are_unread() {
         let reason = format!("`fam` doesn't read `{word}` declarations yet.");
         assert_parses(
             &format!("{text}\n"),
-            &[(1, Declaration, &text)],
+            &[(1, Unread, &text)],
             &[(at(1, 1), &reason)],
         );
     }
@@ -3091,7 +3117,7 @@ fn a_declaration_with_export_is_unread() {
             let text = format!("{first_line}\n{block}");
             assert_parses(
                 &format!("{text}\n"),
-                &[(1, Declaration, &text)],
+                &[(1, Unread, &text)],
                 &[(at(1, column), "`fam` doesn't read `export` yet.")],
             );
         }
@@ -3103,7 +3129,7 @@ fn an_unread_declaration_runs_to_the_next_declaration_line() {
     assert_parses(
         "type A = Int\nfoo\ntype\nfunction (\n\n// Says b.\nfunction b() {}\n",
         &[
-            (1, Declaration, "type A = Int\nfoo\ntype\nfunction ("),
+            (1, Unread, "type A = Int\nfoo\ntype\nfunction ("),
             (1, Function, "// Says b.\nfunction b() {}"),
             (2, Parameters, "()"),
             (2, Body, "{}"),
@@ -3484,7 +3510,7 @@ fn assert_cut_off(
             .map(|reason| (position, reason.as_str()))
             .collect();
         let declared = match unread {
-            Some(_) => vec![(1, Declaration, declaration)],
+            Some(_) => vec![(1, Unread, declaration)],
             None => vec![
                 (1, Function, declaration),
                 (2, Parameters, "()"),
