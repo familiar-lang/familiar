@@ -582,8 +582,8 @@ fn many_uses_of_a_name_above_many_lets_are_checked_in_time() {
     // A search at each `let` through the uses above its own block is slow here.
     let blocks = format!(
         "function g(b: Bool)\n{{\n{}{}}}\n",
-        "    x = 1\n".repeat(100_000),
-        "    if b {\n        let x = 1\n    }\n".repeat(60_000)
+        "    x = 1\n".repeat(many),
+        "    if b {\n        let x = 1\n    }\n".repeat(many)
     );
     attack_sources(
         &[("blocks.fam", &blocks), ("lets.fam", &source)],
