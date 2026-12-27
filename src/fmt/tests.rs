@@ -360,7 +360,7 @@ fn every_kind_of_node_is_in_a_source_or_only_in_broken_text() {
     for kind in NodeKind::iter() {
         let only_broken = matches!(
             kind,
-            NodeKind::Declaration | NodeKind::Incomplete | NodeKind::Unread | NodeKind::Skipped
+            NodeKind::Incomplete | NodeKind::Unread | NodeKind::Skipped
         );
         let found = in_sources(|step| step == Step::Enter(kind));
         assert_ne!(found, only_broken, "{kind:?}");

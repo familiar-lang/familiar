@@ -121,8 +121,6 @@ pub(crate) struct NodeId(usize);
 #[cfg_attr(test, derive(strum::EnumIter))]
 pub(crate) enum NodeKind {
     File,
-    /// A declaration `fam` doesn't read yet, from its description comments to its last line.
-    Declaration,
     /// From its description comments to its last line.
     Function,
     /// The parentheses after a function's name and what they hold.
@@ -156,7 +154,7 @@ pub(crate) enum NodeKind {
     Comparison,
     /// An expression that breaks off, such as a string with no closing quote or a call that isn't read to its `)`. Also a call or a comparison in the last argument before a `)` that is missing, and a use of a reserved word that the function gave a parameter or a local as its name.
     Incomplete,
-    /// A form the design allows and `fam` doesn't read yet, header lines that a function can't have, or a value and the text that goes on from it, with the value's node as its child.
+    /// A form the design allows and `fam` doesn't read yet, header lines that a function can't have, or a value and the text that goes on from it, with the value's node as its child. Right under the file, a declaration, from its description comments to its last line. Any other starts at code.
     Unread,
     /// Text that recovery passed over. Right under the file, a run of lines that aren't declarations.
     Skipped,

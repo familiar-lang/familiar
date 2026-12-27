@@ -188,9 +188,7 @@ impl Parser<'_> {
             Some(keyword) => format!("`{keyword}` declarations"),
         };
         self.report_unread(self.next_token_index, &form);
-        let node = self
-            .tree
-            .add(self.tree.root(), NodeKind::Declaration, start);
+        let node = self.tree.add(self.tree.root(), NodeKind::Unread, start);
         self.take_until(|_| false);
         node
     }
