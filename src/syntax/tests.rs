@@ -219,17 +219,6 @@ fn visits_give_each_node_as_it_starts_and_as_it_ends() {
 }
 
 #[test]
-fn the_first_token_of_a_value_that_isnt_read_is_the_values_own() {
-    let tree = parse(PATH, "function f()\n{\n    return \"a\" b\n}\n").tree;
-    let first = nodes(&tree)
-        .into_iter()
-        .find(|&id| tree.kind(id) == NodeKind::Unread)
-        .and_then(|id| tree.first_token(id))
-        .map(|token| token.text.as_str());
-    assert_eq!(first, Some("\"a\""));
-}
-
-#[test]
 fn a_parameters_name_is_its_first_word_unless_that_is_reserved() {
     let tree = parse(PATH, "function f(a: Int, in: Int, b)\n{}\n").tree;
     let names: Vec<_> = nodes(&tree)
@@ -301,10 +290,10 @@ fn check_ranges_fails_on_a_node_the_root_doesnt_reach() {
 
 #[test]
 #[should_panic(expected = "is reached twice from the root")]
-fn check_ranges_fails_on_a_child_listed_twice() {
+fn check_ranges_fails_on_a_node_that_is_its_own_child() {
     let nodes = vec![
-        node(NodeKind::File, 0..3, &[1, 1]),
-        node(NodeKind::Skipped, 3..3, &[]),
+        node(NodeKind::File, 0..3, &[1]),
+        node(NodeKind::Skipped, 0..3, &[1]),
     ];
     hand_built("say hello", nodes).check_ranges();
 }
@@ -349,6 +338,16 @@ fn check_ranges_fails_on_a_child_that_ends_before_it_starts() {
     let nodes = vec![
         node(NodeKind::File, 0..3, &[1]),
         node(NodeKind::Skipped, backwards, &[]),
+    ];
+    hand_built("say hello", nodes).check_ranges();
+}
+
+#[test]
+#[should_panic(expected = "isn't inside")]
+fn check_ranges_fails_on_a_child_that_holds_no_token() {
+    let nodes = vec![
+        node(NodeKind::File, 0..3, &[1]),
+        node(NodeKind::Skipped, 1..1, &[]),
     ];
     hand_built("say hello", nodes).check_ranges();
 }

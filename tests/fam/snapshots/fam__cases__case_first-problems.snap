@@ -17,7 +17,7 @@ FAM0013  missing return                        case.fam:26:1
          This function returns `String`, and its body can end here without a `return`.
 
 FAM0016  reassigned                            case.fam:32:9
-         `total` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there.
+         `total` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there, which skips the lines below.
 
 see      case.fam:30:9
 
@@ -28,7 +28,7 @@ FAM0010  reserved word                         case.fam:43:10
          `match` is a reserved word, so nothing can have it as its name.
 
 FAM0008  name clash                            case.fam:53:10
-         Another function is named `room`, and a function called by name can't share it.
+         Another function is named `room`. Give one of the two another name.
 
 see      case.fam:48:10
 

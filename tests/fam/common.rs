@@ -30,6 +30,11 @@ impl Run {
             stderr,
         }
     }
+
+    /// What `--json` printed.
+    pub(crate) fn report(&self) -> serde_json::Value {
+        serde_json::from_str(&self.stdout).unwrap()
+    }
 }
 
 /// In the order the report printed them.

@@ -6,6 +6,9 @@ use std::path::Path;
 use crate::common::{fam, problems};
 use crate::files::project;
 
+/// The one source of a case's project.
+const PATH: &str = "case.fam";
+
 #[test]
 fn each_case_gives_the_problems_it_expects_and_no_other() {
     let cases = cases();
@@ -43,36 +46,34 @@ fn cases() -> Vec<(String, String)> {
 
 fn check(name: &str, source: &str) {
     let marked = marks(source);
-    let dir = project(&[("case.fam", source.as_bytes())]);
+    let dir = project(&[(PATH, source.as_bytes())]);
     let run = fam(dir.path(), &["check"]);
     assert_eq!(run.stderr, "", "stderr");
-    let json = fam(dir.path(), &["check", "--json"]);
-    let report: serde_json::Value = serde_json::from_str(&json.stdout).unwrap();
+    let report = fam(dir.path(), &["check", "--json"]).report();
     for problem in report["problems"].as_array().unwrap() {
         assert_names_fill_the_reason(problem);
     }
-    let mut reported: Vec<(u64, String)> = problems(&report)
-        .into_iter()
-        .map(|(code, _, line)| (line.unwrap(), code.to_owned()))
-        .collect();
-    reported.sort_unstable();
-    let same = reported
-        .iter()
-        .zip(&marked)
-        .take_while(|(reported, marked)| reported == marked)
-        .count();
-    assert_eq!(
-        reported[same..],
-        marked[same..],
-        "reported on the left, marked on the right, from the first that differs"
+    let mut unmarked = problems(&report);
+    let mut unreported = Vec::new();
+    for mark in &marked {
+        match unmarked.iter().position(|problem| problem == mark) {
+            Some(index) => {
+                unmarked.remove(index);
+            }
+            None => unreported.push(mark),
+        }
+    }
+    assert!(
+        unmarked.is_empty() && unreported.is_empty(),
+        "reported and not marked: {unmarked:?}\nmarked and not reported: {unreported:?}"
     );
     assert_eq!(run.code, i32::from(!marked.is_empty()), "exit code");
     let golden = with_columns(&run.stdout, &report);
     insta::assert_snapshot!(format!("case_{name}"), golden);
 }
 
-/// The line and the code of each problem that `source` marks, sorted.
-fn marks(source: &str) -> Vec<(u64, String)> {
+/// Each problem that `source` marks, in the form that `problems` gives.
+fn marks(source: &str) -> Vec<(&str, &str, Option<u64>)> {
     let mut marks = Vec::new();
     for (number, line) in (1..).zip(source.lines()) {
         let codes: Vec<&str> = line
@@ -83,9 +84,8 @@ fn marks(source: &str) -> Vec<(u64, String)> {
             codes.is_empty() || line.ends_with(&format!("// {}", codes.join(" "))),
             "line {number}: a code stands only in a mark that ends its line, as in `// FAM0005 FAM0005`: {line:?}"
         );
-        marks.extend(codes.into_iter().map(|code| (number, code.to_owned())));
+        marks.extend(codes.into_iter().map(|code| (code, PATH, Some(number))));
     }
-    marks.sort_unstable();
     marks
 }
 

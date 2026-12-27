@@ -236,7 +236,7 @@ fn fmt_formats_a_project_end_to_end() {
 
     let run = fam(root, &["check", "--json"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    let report: serde_json::Value = serde_json::from_str(&run.stdout).unwrap();
+    let report = run.report();
     assert_eq!(problems(&report), [("FAM0006", "hello.fam", Some(1))]);
     assert_eq!(report["problems"][0]["formatted"], "// Says hello.");
 
@@ -259,8 +259,10 @@ fn fmt_formats_a_project_end_to_end() {
 
     let run = fam(root, &["check", "--json"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    let report: serde_json::Value = serde_json::from_str(&run.stdout).unwrap();
-    assert_eq!(problems(&report), [("FAM0005", "broken.fam", Some(2))]);
+    assert_eq!(
+        problems(&run.report()),
+        [("FAM0005", "broken.fam", Some(2))]
+    );
 
     // The mended source keeps its CR LF, so `fmt` has it to write.
     std::fs::write(root.join("broken.fam"), broken.replace("greet(", "greet()")).unwrap();

@@ -104,7 +104,7 @@ pub fn check(bytes: &[u8]) {
     let source = built(bytes);
     let (parse, before) = checked(&source);
     let Some(formatted) =
-        fmt::rewrite(&source, &parse).filter(|text| project::byte_len(text) <= project::FILE_LIMIT)
+        fmt::rewrite(&source, &parse).filter(|text| !project::is_over_limit(text))
     else {
         return;
     };

@@ -9,7 +9,7 @@ mod parser;
 #[cfg(test)]
 mod tests;
 
-pub(crate) const DECLARATION_KEYWORDS: [&str; 9] = [
+const DECLARATION_KEYWORDS: [&str; 9] = [
     "type", "data", "enum", "const", "external", "provide", "function", "api", "test",
 ];
 
@@ -316,8 +316,15 @@ impl Tree {
     }
 
     /// Where a statement, a block or a value starts. The token may be a child's.
-    pub(crate) fn first_token(&self, id: NodeId) -> Option<&Token> {
-        self.tokens.get(self.node(id).tokens.start)
+    /// `id` is a node below the root.
+    #[expect(
+        clippy::expect_used,
+        reason = "every node below the root holds a token"
+    )]
+    pub(crate) fn first_token(&self, id: NodeId) -> &Token {
+        self.tokens
+            .get(self.node(id).tokens.start)
+            .expect("every node below the root holds a token")
     }
 
     /// Whether an `if` breaks off where the `{` of a block goes. Each `else` of its own brings one block, and the `if` itself one more.
@@ -366,7 +373,7 @@ impl Tree {
         }
     }
 
-    pub(crate) fn text_of(&self, id: NodeId) -> String {
+    fn text_of(&self, id: NodeId) -> String {
         let range = &self.node(id).tokens;
         join(self.tokens.iter().skip(range.start).take(range.len()))
     }
@@ -402,7 +409,7 @@ impl Tree {
         );
     }
 
-    /// Asserts that the root covers every token, that each node's children lie inside it, in order, without overlap, and that every node is reached exactly once from the root.
+    /// Asserts that the root covers every token, that each node's children hold a token each and lie inside it, in order, without overlap, and that every node is reached exactly once from the root.
     #[cfg(any(test, fuzzing))]
     fn check_ranges(&self) {
         let root = self.root();
@@ -423,7 +430,7 @@ impl Tree {
             for &child in self.children(id) {
                 let inner = &self.node(child).tokens;
                 assert!(
-                    end <= inner.start && inner.start <= inner.end && inner.end <= outer.end,
+                    end <= inner.start && inner.start < inner.end && inner.end <= outer.end,
                     "{child:?} at {inner:?} isn't inside {id:?} at {outer:?} after {end}"
                 );
                 end = inner.end;

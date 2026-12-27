@@ -183,8 +183,7 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
             .filter_map(|group| clashing.get(&(name, group)))
             .min_by_key(|&&(order, ..)| order);
         if let Some(&(_, earlier_parse, earlier)) = clash {
-            let reason =
-                "Another function is named `{0}`, and a function called by name can't share it.";
+            let reason = "Another function is named `{0}`. Give one of the two another name.";
             problems.push(
                 Problem::new(Code::NameClash, parse.location(token), reason)
                     .naming(name)
@@ -358,7 +357,7 @@ impl<'a> Body<'a> {
             }
             NodeKind::If => self.block.ifs_blocks_end = true,
             NodeKind::Block | NodeKind::Else => {
-                let start = tree.first_token(id).map_or(0, |brace| brace.byte_offset);
+                let start = tree.first_token(id).byte_offset;
                 let block = Block::new(start, self.block.may_declare_any);
                 self.around.push(replace(&mut self.block, block));
             }
@@ -463,7 +462,7 @@ impl<'a> Body<'a> {
             self.keep(name);
             return;
         };
-        let reason = "`{0}` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there.";
+        let reason = "`{0}` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there, which skips the lines below.";
         self.problems.push(
             Problem::new(Code::Reassigned, self.parse.location(name), reason)
                 .naming(&name.text)
@@ -561,10 +560,10 @@ impl<'a> Body<'a> {
                 if let Some(wanted) = parameter.kind
                     && let Some(given) = self.type_of(argument)
                     && given != wanted
-                    && let Some(start) = tree.first_token(argument)
                 {
                     let (wanted, given) = (wanted.name(), given.name());
                     let reason = format!("`{{0}}` takes `{wanted}` here, and this is `{given}`.");
+                    let start = tree.first_token(argument);
                     problems.push(problem(Code::WrongType, start, &reason));
                 }
             }
@@ -613,7 +612,7 @@ impl<'a> Body<'a> {
             "An `if` condition is `Bool`, and this is `{}`.",
             found.name()
         );
-        self.wrong_type(id, reason)
+        Some(self.wrong_type(id, reason))
     }
 
     fn check_return(&self, id: NodeId) -> Option<Problem> {
@@ -633,19 +632,19 @@ impl<'a> Body<'a> {
                 )
             }
             (Gives::Nothing, Some(Gives::Value(_))) => {
-                "This function returns nothing, and this `return` has a value. A function's type goes after `->`."
+                "This function returns nothing, and this `return` has a value. \
+                 A function's type goes after `->`."
                     .to_owned()
             }
             _ => return None,
         };
-        self.wrong_type(value.unwrap_or(id), reason)
+        Some(self.wrong_type(value.unwrap_or(id), reason))
     }
 
     /// The problem is at the first token of `id`.
-    fn wrong_type(&self, id: NodeId, reason: String) -> Option<Problem> {
-        let start = self.parse.tree.first_token(id)?;
-        let location = self.parse.location(start);
-        Some(Problem::new(Code::WrongType, location, reason))
+    fn wrong_type(&self, id: NodeId, reason: String) -> Problem {
+        let location = self.parse.location(self.parse.tree.first_token(id));
+        Problem::new(Code::WrongType, location, reason)
     }
 }
 

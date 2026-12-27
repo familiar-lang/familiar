@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::fs::{File, FileType};
 use std::io::{Read, Seek};
@@ -582,8 +583,8 @@ fn many_uses_of_a_name_above_many_lets_are_checked_in_time() {
     // A search at each `let` through the uses above its own block is slow here.
     let blocks = format!(
         "function g(b: Bool)\n{{\n{}{}}}\n",
-        "    x = 1\n".repeat(100_000),
-        "    if b {\n        let x = 1\n    }\n".repeat(60_000)
+        "    x = 1\n".repeat(many),
+        "    if b {\n        let x = 1\n    }\n".repeat(many)
     );
     attack_sources(
         &[("blocks.fam", &blocks), ("lets.fam", &source)],
@@ -692,16 +693,10 @@ fn every_command_is_attacked() {
     let run = fam(dir.path(), &[]);
     assert_eq!(run.code, 2);
     let (_, list) = run.stderr.rsplit_once(": ").unwrap();
-    let mut listed: Vec<&str> = list
-        .trim_end_matches(".\n")
-        .split(", ")
-        .map(|command| command.trim_matches('`'))
-        .collect();
-    let mut attacked: Vec<&str> = COMMANDS.iter().map(|command| command[0]).collect();
-    listed.sort_unstable();
-    attacked.sort_unstable();
-    attacked.dedup();
-    assert_eq!(attacked, listed);
+    // Each name stands between two backticks.
+    let listed: BTreeSet<&str> = list.split('`').skip(1).step_by(2).collect();
+    let attacked = COMMANDS.iter().map(|command| command[0]).collect();
+    assert_eq!(listed, attacked);
 }
 
 #[test]

@@ -7,10 +7,11 @@
 # in the title or body leaves a draft a draft: an em dash, a body that still
 # holds a placeholder of the PR template, neither a fresh or lead row nor a
 # `None:` line under `## Reviews`, a review row with a label that isn't the
-# template's, no range or no verdict, a lead row that isn't APPROVE, no gate
-# line or one that doesn't name the head commit. Then no checks on the head
-# commit, a check that did not pass, or no `CodeQL` or `mutants` check. A
-# skipped, pending or cancelled check counts as not passed.
+# template's, no range or no verdict, a lead row that isn't APPROVE, or with no
+# lead row a fresh one that isn't, no gate line or one that doesn't name the
+# head commit. Then no checks on the head commit, a check that did not pass, or
+# no `CodeQL` or `mutants` check. A skipped, pending or cancelled check counts as
+# not passed.
 # Never land a PR before the reviews dev/workflow.md asks for, and never merge
 # with a raw gh pr merge.
 set -euo pipefail
@@ -41,9 +42,10 @@ rows=$(grep -E "$label" <<<"$text") || true
 if grep -qvE "$label"'[^|]*\| *[0-9a-f]{7,40}\.\.[0-9a-f]{7,40}[^|]*\| *(APPROVE|CHANGES REQUIRED)[^|]*\|[[:space:]]*$|^$' <<<"$table"$'\n'"$rows"; then
     fail "a row of the reviews table has a label that isn't the template's, no range or no verdict. Start each row with \`Fresh:\`, \`Cross-provider:\` or \`Lead:\`, and give the reviewer's last verdict and the range it covers."
 fi
-lead=$(grep -E '^\| *Lead:' <<<"$rows") || true
-if [[ -n "$lead" ]] && grep -qvE '\| *APPROVE[^|]*\|[[:space:]]*$' <<<"$lead"; then
-    fail "the lead reviewer hasn't approved. The lead must approve before a PR lands."
+# The lead's verdict decides, and with no lead row each fresh reviewer's.
+deciding=$(grep -E '^\| *Lead:' <<<"$rows" || grep -E '^\| *Fresh:' <<<"$rows") || true
+if grep -qE '\| *CHANGES REQUIRED' <<<"$deciding"; then
+    fail "a \`Lead:\` row, or with none a \`Fresh:\` row, asks for changes. Give the fix back to that reviewer, or a finding you dispute to the lead."
 fi
 gate=$(sed -nE 's/^Gate green at ([0-9a-f]{7,40})(:|[[:space:]]|$).*/\1/p' <<<"$text")
 if [[ -z "$gate" || "$head" != "$gate"* ]]; then

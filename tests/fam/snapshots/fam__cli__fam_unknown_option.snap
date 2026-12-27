@@ -2,4 +2,4 @@
 source: tests/fam/cli.rs
 expression: run.stderr
 ---
-fam: unknown option `-V`. Run `fam` with a command, or with an option: `--help`, `--version`.
+fam: unknown option `-V`. Run `fam` with a command, or with an option: `--help` or `--version`.

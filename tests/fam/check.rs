@@ -72,9 +72,8 @@ fn check_reports_problems_from_every_file_in_path_order() {
     let dir = project(&[("b.fam", b"\xff"), ("a/x.fam", b"\xff")]);
     let run = fam(dir.path(), &["check", "--json"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    let report: serde_json::Value = serde_json::from_str(&run.stdout).unwrap();
     assert_eq!(
-        problems(&report),
+        problems(&run.report()),
         [
             ("FAM0001", "a/x.fam", Some(1)),
             ("FAM0001", "b.fam", Some(1)),
@@ -215,9 +214,8 @@ fn a_crlf_checkout_is_one_problem_per_file_and_fmt_fixes_it() {
     let dir = project(&[("a.fam", crlf.as_bytes()), ("b.fam", goodbye.as_bytes())]);
     let run = fam(dir.path(), &["check", "--json"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    let report: serde_json::Value = serde_json::from_str(&run.stdout).unwrap();
     assert_eq!(
-        problems(&report),
+        problems(&run.report()),
         [("FAM0006", "a.fam", Some(1)), ("FAM0006", "b.fam", Some(1))]
     );
 
@@ -237,9 +235,8 @@ fn a_source_with_a_syntax_problem_gets_no_format_problem() {
     let dir = project(&[("a.fam", broken.as_bytes()), ("b.fam", b"say hello\r\n")]);
     let run = fam(dir.path(), &["check", "--json"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    let report: serde_json::Value = serde_json::from_str(&run.stdout).unwrap();
     assert_eq!(
-        problems(&report),
+        problems(&run.report()),
         [("FAM0005", "a.fam", Some(2)), ("FAM0004", "b.fam", Some(1))]
     );
 }
@@ -312,9 +309,8 @@ say hello
     link_folder(outside.path(), &root.join("shared.fam"));
     let run = fam_in_root_and_notes(root, &["check", "--json"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    let report: serde_json::Value = serde_json::from_str(&run.stdout).unwrap();
     assert_eq!(
-        problems(&report),
+        problems(&run.report()),
         [
             ("FAM0001", "bad.fam", Some(1)),
             ("FAM0004", "broken.fam", Some(1)),

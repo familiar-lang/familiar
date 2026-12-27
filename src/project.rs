@@ -14,19 +14,19 @@ const PROJECT_FILE: &str = "fam.project";
 
 const FILE_LIMIT_MIB: u64 = 4;
 
-pub(crate) const FILE_LIMIT: u64 = FILE_LIMIT_MIB * 1024 * 1024;
+const FILE_LIMIT: u64 = FILE_LIMIT_MIB * 1024 * 1024;
 
 /// The nearest folder at or above `start`, the folder `fam` runs in, that holds `fam.project`, or `None` up to the root.
 /// Fails when `start` can't be listed. A folder above it that can't be listed holds no `fam.project`.
 pub(crate) fn find(start: &Path) -> Result<Option<PathBuf>, ToolError> {
     let entries = list(start).map_err(|_| cant("list", "the current folder"))?;
-    if holds_project_file(&entries) {
+    if project_file(&entries).is_some() {
         return Ok(Some(start.to_path_buf()));
     }
     Ok(start
         .ancestors()
         .skip(1)
-        .find(|dir| list(dir).is_ok_and(|entries| holds_project_file(&entries)))
+        .find(|dir| list(dir).is_ok_and(|entries| project_file(&entries).is_some()))
         .map(Path::to_path_buf))
 }
 
@@ -58,19 +58,14 @@ impl Source {
 /// Fails at the first folder or file that can't be listed or read, or name that isn't valid Unicode, in walk order.
 pub(crate) fn read(root: &Path) -> Result<Project, ToolError> {
     let entries = list(root).map_err(|_| cant("list", "the project folder"))?;
-    let kind = entries
-        .iter()
-        .find_map(|(name, kind)| (name == PROJECT_FILE).then_some(*kind));
     let unreadable = || cant("read", "`fam.project`");
-    let problems = match kind {
+    let problems = match project_file(&entries) {
         Some(kind) if kind.is_symlink() => vec![linked(PROJECT_FILE)],
-        Some(kind) if kind.is_file() => {
-            match read_file(&root.join(PROJECT_FILE)).map_err(|_| unreadable())? {
-                Some(bytes) => check_project_file(&bytes),
-                None => vec![too_large(PROJECT_FILE)],
-            }
-        }
-        _ => return Err(unreadable()),
+        Some(_) => match read_file(&root.join(PROJECT_FILE)).map_err(|_| unreadable())? {
+            Some(bytes) => check_project_file(&bytes),
+            None => vec![too_large(PROJECT_FILE)],
+        },
+        None => return Err(unreadable()),
     };
     let before = problems.len();
     let mut project = Project {
@@ -121,7 +116,7 @@ fn walk(root: &Path, entries: Entries, project: &mut Project) -> Result<(), Tool
     while let Some(folder) = folders.pop() {
         let entries =
             list(&folder.path).map_err(|_| cant("list", &format!("`{}`", folder.relative)))?;
-        if holds_project_file(&entries) {
+        if project_file(&entries).is_some() {
             continue;
         }
         take(&folder, entries, project, &mut folders)?;
@@ -272,15 +267,12 @@ fn split(
     })
 }
 
-fn holds_project_file(entries: &Entries) -> bool {
+/// The kind of the folder's `fam.project`, when it is a file or a link. A link counts without being followed, so a dangling one does too.
+fn project_file(entries: &Entries) -> Option<FileType> {
     entries
         .iter()
-        .any(|(name, kind)| is_project_file(name, *kind))
-}
-
-/// A link counts without being followed, so a dangling one does too.
-fn is_project_file(name: &OsStr, kind: FileType) -> bool {
-    name == PROJECT_FILE && (kind.is_file() || kind.is_symlink())
+        .find(|(name, kind)| name == PROJECT_FILE && (kind.is_file() || kind.is_symlink()))
+        .map(|&(_, kind)| kind)
 }
 
 type Entries = Vec<(OsString, FileType)>;
@@ -346,7 +338,7 @@ fn literal(path: &Path) -> PathBuf {
 }
 
 /// A check that refuses the source leaves it as it was.
-/// `Some` is the problem when `text` is over `FILE_LIMIT` bytes.
+/// `Some` is the problem when `text` is over the limit on size.
 /// `source` is one that `read(root)` gave, so its path stays inside the project.
 pub(crate) fn write(
     root: &Path,
@@ -354,7 +346,7 @@ pub(crate) fn write(
     text: &str,
 ) -> Result<Option<Problem>, ToolError> {
     let shown = &source.path;
-    if byte_len(text) > FILE_LIMIT {
+    if is_over_limit(text) {
         return Ok(Some(formatted_too_large(shown)));
     }
     let mut path = literal(root);
@@ -467,6 +459,11 @@ fn rewrite(file: &mut File, text: &str) -> io::Result<()> {
     clippy::expect_used,
     reason = "no target Rust builds for has a `usize` wider than 64 bits"
 )]
-pub(crate) fn byte_len(text: &str) -> u64 {
+fn byte_len(text: &str) -> u64 {
     u64::try_from(text.len()).expect("a `usize` fits in a `u64`")
+}
+
+/// The limit is on the size of a file that `fam` reads or writes.
+pub(crate) fn is_over_limit(text: &str) -> bool {
+    byte_len(text) > FILE_LIMIT
 }

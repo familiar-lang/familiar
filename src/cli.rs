@@ -2,7 +2,7 @@ use std::ffi::{OsStr, OsString};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use crate::problems::{Report, ToolError, escape};
+use crate::problems::{Report, ToolError, escape, listed};
 use crate::{checker, fmt, project, syntax};
 
 #[cfg(test)]
@@ -99,7 +99,7 @@ fn lookup<T: Copy>(
     let names: Vec<&'static str> = table.iter().map(|&(name, ..)| name).collect();
     Err(ToolError::new(match nearest(word, &names) {
         Some(name) => format!("{unknown}. Did you mean `{name}`?"),
-        None => format!("{unknown}. {advice}: {}.", name_list(table)),
+        None => format!("{unknown}. {advice}: {}.", listed(&names, "or")),
     }))
 }
 
@@ -134,7 +134,7 @@ fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
     let Some((first, rest)) = args.split_first() else {
         return Err(ToolError::new(format!(
             "no command given. Run `fam` with a command: {}.",
-            name_list(&COMMANDS)
+            listed(&COMMANDS.map(|(name, ..)| name), "or")
         )));
     };
     let word = read_word(first)?;
@@ -328,12 +328,4 @@ fn read_word(arg: &OsStr) -> Result<&str, ToolError> {
     arg.to_str().ok_or_else(|| {
         ToolError::new("an argument isn't valid Unicode. Pass each argument as Unicode text.")
     })
-}
-
-fn name_list<T>(table: &[Row<T>]) -> String {
-    table
-        .iter()
-        .map(|(name, ..)| format!("`{name}`"))
-        .collect::<Vec<_>>()
-        .join(", ")
 }

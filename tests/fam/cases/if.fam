@@ -183,6 +183,17 @@ function usedAboveTheBlock(isOpen: Bool) -> Int
     return size
 }
 
+function usedAboveTheElse(isOpen: Bool) -> Int
+{
+    let size = inner // FAM0011
+    if isOpen {
+        return size
+    } else {
+        let inner = 1
+        return inner
+    }
+}
+
 function usedInABlockBeside(isOpen: Bool) -> Int
 {
     if isOpen {

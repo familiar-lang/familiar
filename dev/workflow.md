@@ -82,7 +82,7 @@ When a ruling changes what an issue asks for, or a name it uses, the main sessio
 
 After the last read, the main session checks the fix for a minor finding, and every other change also goes to the lead reviewer, such as an important fix, a fix for red CI or a rebase with conflicts. The lead reviewer ends each ruling and each check with a verdict, so its approval covers what lands. A new last read never replaces one that asked for changes. A finding still open after the lead reviewer's check parks the work for the maintainer.
 
-The PR's reviews table shows each reviewer's last verdict and the range it covers, with no lead row when there was no last read. A second early round's two fresh reviewers get a row each. A change that no reviewer read, such as a fix for a minor finding, is named under "Not verified". A PR that gets no review has no table. Under `## Reviews` it has a line that starts with `None:` and says why.
+The PR's reviews table shows each reviewer's last verdict and the range it covers. The lead reviewer has a row when it gave the last read, and also when it only ruled on a finding, which the row then says after the model's name. When such a ruling asks for a change, the lead checks the fix too. A second early round's two fresh reviewers get a row each. A change that no reviewer read, such as a fix for a minor finding, is named under "Not verified". A PR that gets no review has no table. Under `## Reviews` it has a line that starts with `None:` and says why.
 
 ## The ledger
 
@@ -99,8 +99,8 @@ A question put to the maintainer goes in with its answer, word for word. So does
 
 ## Commits and PRs
 
-- Conventional Commits, `type(scope): imperative description`, with a body that says why. A scope names one component: `problems`, `project`, `syntax`, `fmt`, `values`, `checker`, `compiler`, `vm`, `request`, `routes`, `serving`, `test-runner`, `facts`, `cli`, matched to the module names once they exist. Also `design` for the spec, `ci` and `deps`. A change to docs, scripts or the whole repo takes no scope.
-- Squash merge only. The PR title and body become the commit on `main`, so write them as one, from `.github/pull_request_template.md`. Edit the body down before landing: the Evidence line, one line per new test and one per new check stay, and the full failing output moves to a PR comment.
+- Conventional Commits, `type(scope): imperative description`, with a body that says why. A scope names one component: `problems`, `project`, `syntax`, `fmt`, `values`, `checker`, `compiler`, `vm`, `request`, `routes`, `serving`, `test-runner`, `facts`, `cli`, matched to the module names once they exist. Also `design` for the spec and `deps`. A change to docs, scripts, CI or the whole repo takes no scope.
+- Squash merge only. The PR title and body become the commit on `main`, so write them as one, from `.github/pull_request_template.md`. Edit the body down before landing: the Evidence line, one line per new test and one per new check stay, and the full failing output, what `main` did and what each case gives move to a PR comment.
 - Rebase onto `main`, never merge `main` in. Use `--force-with-lease` only on your own branch.
 - `main` takes changes only through a PR. Nobody bypasses that, people included.
 - Land with `bash scripts/ship.sh <pr>`, never a raw `gh pr merge`. Its header says what it checks and what it refuses.
