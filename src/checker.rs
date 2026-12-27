@@ -183,7 +183,7 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
             .filter_map(|group| clashing.get(&(name, group)))
             .min_by_key(|&&(order, ..)| order);
         if let Some(&(_, earlier_parse, earlier)) = clash {
-            let reason = "Another function is named `{0}`, so one of the two needs another name.";
+            let reason = "Another function is named `{0}`. Give one of the two another name.";
             problems.push(
                 Problem::new(Code::NameClash, parse.location(token), reason)
                     .naming(name)

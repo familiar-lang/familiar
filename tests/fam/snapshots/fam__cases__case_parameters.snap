@@ -87,12 +87,12 @@ FAM0011  unknown name                          case.fam:61:25
          `fam` reads no type named `Invoice` yet. It reads `Bool`, `Int` and `String`.
 
 FAM0008  name clash                            case.fam:67:10
-         Another function is named `same`, so one of the two needs another name.
+         Another function is named `same`. Give one of the two another name.
 
 see      case.fam:64:10
 
 FAM0008  name clash                            case.fam:73:10
-         Another function is named `ship`, so one of the two needs another name.
+         Another function is named `ship`. Give one of the two another name.
 
 see      case.fam:70:10
 

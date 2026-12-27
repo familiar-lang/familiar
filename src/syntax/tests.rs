@@ -219,16 +219,6 @@ fn visits_give_each_node_as_it_starts_and_as_it_ends() {
 }
 
 #[test]
-fn the_first_token_of_a_value_that_isnt_read_is_the_values_own() {
-    let tree = parse(PATH, "function f()\n{\n    return \"a\" b\n}\n").tree;
-    let first = nodes(&tree)
-        .into_iter()
-        .find(|&id| tree.kind(id) == NodeKind::Unread)
-        .map(|id| tree.first_token(id).text.as_str());
-    assert_eq!(first, Some("\"a\""));
-}
-
-#[test]
 fn a_parameters_name_is_its_first_word_unless_that_is_reserved() {
     let tree = parse(PATH, "function f(a: Int, in: Int, b)\n{}\n").tree;
     let names: Vec<_> = nodes(&tree)

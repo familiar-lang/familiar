@@ -28,7 +28,7 @@ FAM0010  reserved word                         first-problems.fam:43
          `match` is a reserved word, so nothing can have it as its name.
 
 FAM0008  name clash                            first-problems.fam:53
-         Another function is named `room`, so one of the two needs another name.
+         Another function is named `room`. Give one of the two another name.
 
 see      first-problems.fam:48
 

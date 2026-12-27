@@ -16,7 +16,7 @@ What Familiar's own tests must show is set by Verification in `dev/design.md`. T
 
 ## Where a test goes
 
-Test each rule once, at the lowest level that can see it break. Take a test out when runs show that others see each break of its rule that an ordinary edit could make. Keep one that alone sees a break of a numbered guarantee of Security model.
+Test each rule once, at the lowest level that can see it break. Take a test out when runs show that others see each break of its rule that an ordinary edit could make. Keep one that this page asks for, such as an end program or a code's example, and one that alone sees a break of a numbered guarantee of Security model.
 
 - Unit tests sit in `src/<module>/tests.rs`, declared `#[cfg(test)] mod tests;` in the module, never inline, so coverage leaves them out. Test-only code in a product file, such as `src/fmt/properties.rs`, still counts.
 - Tests that run `fam` as a user does, a command on a project with its output and exit code, form one test crate, `tests/fam/`, with a file per area: `cli.rs` for commands and arguments, `check.rs` for the problems `fam check` reports, `cases.rs` for the case files, `fmt.rs` for the files `fam fmt` writes and what it prints about them, and `attacks.rs` for the hostile-repository suite. They hold the stages' end programs, which stay green in every later stage. When a later rule changes what an end program prints, the PR that adds the rule changes what the test expects, and its body says why.
