@@ -12,7 +12,7 @@ FAM0013  missing return                        case.fam:57:1
          This function returns `Int`, and its body can end here without a `return`.
 
 FAM0016  reassigned                            case.fam:62:9
-         `count` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there.
+         `count` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there, which skips the lines below.
 
 see      case.fam:59:24
 

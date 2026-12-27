@@ -52,7 +52,7 @@ FAM0014  argument count                        case.fam:83:20
 see      case.fam:3:10
 
 FAM0016  reassigned                            case.fam:84:9
-         `count` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there.
+         `count` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there, which skips the lines below.
 
 see      case.fam:73:57
 

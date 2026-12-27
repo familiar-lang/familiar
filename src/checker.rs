@@ -183,8 +183,7 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
             .filter_map(|group| clashing.get(&(name, group)))
             .min_by_key(|&&(order, ..)| order);
         if let Some(&(_, earlier_parse, earlier)) = clash {
-            let reason =
-                "Another function is named `{0}`, and a function called by name can't share it.";
+            let reason = "Another function is named `{0}`, so one of the two needs another name.";
             problems.push(
                 Problem::new(Code::NameClash, parse.location(token), reason)
                     .naming(name)
@@ -463,7 +462,7 @@ impl<'a> Body<'a> {
             self.keep(name);
             return;
         };
-        let reason = "`{0}` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there.";
+        let reason = "`{0}` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there, which skips the lines below.";
         self.problems.push(
             Problem::new(Code::Reassigned, self.parse.location(name), reason)
                 .naming(&name.text)

@@ -27,7 +27,7 @@ FAM0009  name style                            case.fam:30:18
          `say_bye` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
 
 FAM0008  name clash                            case.fam:33:10
-         Another function is named `say_hello`, and a function called by name can't share it.
+         Another function is named `say_hello`, so one of the two needs another name.
 
 see      case.fam:9:10
 

@@ -17,7 +17,7 @@ FAM0013  missing return                        first-problems.fam:26
          This function returns `String`, and its body can end here without a `return`.
 
 FAM0016  reassigned                            first-problems.fam:32
-         `total` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there.
+         `total` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there, which skips the lines below.
 
 see      first-problems.fam:30
 
@@ -28,7 +28,7 @@ FAM0010  reserved word                         first-problems.fam:43
          `match` is a reserved word, so nothing can have it as its name.
 
 FAM0008  name clash                            first-problems.fam:53
-         Another function is named `room`, and a function called by name can't share it.
+         Another function is named `room`, so one of the two needs another name.
 
 see      first-problems.fam:48
 
