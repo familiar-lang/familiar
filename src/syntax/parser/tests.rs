@@ -217,6 +217,18 @@ fn comments_directly_above_a_declaration_belong_to_it() {
             (2, Body, "{\n}"),
         ],
     );
+    assert_parses(
+        "// one\nfunction a() {}\nfunction b() {}",
+        &[
+            (1, Function, "// one\nfunction a() {}"),
+            (2, Parameters, "()"),
+            (2, Body, "{}"),
+            (1, Function, "function b() {}"),
+            (2, Parameters, "()"),
+            (2, Body, "{}"),
+        ],
+        &[],
+    );
 }
 
 #[test]

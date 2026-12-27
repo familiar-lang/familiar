@@ -158,7 +158,7 @@ pub(crate) enum NodeKind {
     Incomplete,
     /// A form the design allows and `fam` doesn't read yet, header lines that a function can't have, or a value and the text that goes on from it, with the value's node as its child.
     Unread,
-    /// Text that recovery passed over, such as a run of top-level lines that aren't declarations.
+    /// Text that recovery passed over. Right under the file, a run of lines that aren't declarations.
     Skipped,
 }
 
