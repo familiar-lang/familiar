@@ -151,7 +151,8 @@ impl Parser<'_> {
             .map_or(self.tree.tokens.len(), |(index, _)| index)
     }
 
-    /// The next token is the declaration's first word, and its node starts at the token `start`. The reader of its kind adds the node and returns it.
+    /// The next token is the declaration's first word, and its node starts at the token `start`.
+    /// The reader of its kind adds the node and returns it. It takes all of the declaration's text, also when that breaks off: code it leaves on the line is a problem of its own, and the lines below are read as top-level lines.
     /// Leaves the parser at the end of the declaration's last line with code, so `file` reads the comments and the declaration line below it.
     fn declaration(&mut self, start: usize) {
         self.place = Place::Declaration;
