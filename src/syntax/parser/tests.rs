@@ -3032,6 +3032,20 @@ fn a_line_after_a_function_is_back_at_the_top_level() {
         ],
     );
     assert_eq!(found(&problems), [(NotADeclaration, at(4, 1))]);
+    let problems = assert_nodes(
+        "say a\nfunction f() {}\nsay b\n",
+        &[
+            (1, Skipped, "say a"),
+            (1, Function, "function f() {}"),
+            (2, Parameters, "()"),
+            (2, Body, "{}"),
+            (1, Skipped, "say b"),
+        ],
+    );
+    assert_eq!(
+        found(&problems),
+        [(NotADeclaration, at(1, 1)), (NotADeclaration, at(3, 1))]
+    );
 }
 
 #[test]
