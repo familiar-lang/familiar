@@ -14,7 +14,7 @@ const PROJECT_FILE: &str = "fam.project";
 
 const FILE_LIMIT_MIB: u64 = 4;
 
-pub(crate) const FILE_LIMIT: u64 = FILE_LIMIT_MIB * 1024 * 1024;
+const FILE_LIMIT: u64 = FILE_LIMIT_MIB * 1024 * 1024;
 
 /// The nearest folder at or above `start`, the folder `fam` runs in, that holds `fam.project`, or `None` up to the root.
 /// Fails when `start` can't be listed. A folder above it that can't be listed holds no `fam.project`.
@@ -339,7 +339,7 @@ fn literal(path: &Path) -> PathBuf {
 }
 
 /// A check that refuses the source leaves it as it was.
-/// `Some` is the problem when `text` is over `FILE_LIMIT` bytes.
+/// `Some` is the problem when `text` is over the limit on size.
 /// `source` is one that `read(root)` gave, so its path stays inside the project.
 pub(crate) fn write(
     root: &Path,
@@ -347,7 +347,7 @@ pub(crate) fn write(
     text: &str,
 ) -> Result<Option<Problem>, ToolError> {
     let shown = &source.path;
-    if byte_len(text) > FILE_LIMIT {
+    if is_over_limit(text) {
         return Ok(Some(formatted_too_large(shown)));
     }
     let mut path = literal(root);
@@ -460,6 +460,11 @@ fn rewrite(file: &mut File, text: &str) -> io::Result<()> {
     clippy::expect_used,
     reason = "no target Rust builds for has a `usize` wider than 64 bits"
 )]
-pub(crate) fn byte_len(text: &str) -> u64 {
+fn byte_len(text: &str) -> u64 {
     u64::try_from(text.len()).expect("a `usize` fits in a `u64`")
+}
+
+/// Whether `text` is longer than a file that `fam` reads or writes may be.
+pub(crate) fn is_over_limit(text: &str) -> bool {
+    byte_len(text) > FILE_LIMIT
 }

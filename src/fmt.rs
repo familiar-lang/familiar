@@ -1,5 +1,5 @@
 use crate::problems::{BYTE_ORDER_MARK, Location, Problem};
-use crate::project::{FILE_LIMIT, byte_len};
+use crate::project::is_over_limit;
 use crate::syntax::{NodeKind, Parse, Step, TokenKind};
 
 #[cfg(any(test, fuzzing))]
@@ -10,7 +10,7 @@ mod tests;
 const INDENT: &str = "    ";
 
 /// `None` when the source has a problem from parsing.
-/// A text over `FILE_LIMIT` stops at the end of the line that passes the limit. So it is still over it, and `project::write` refuses it.
+/// A text over the limit on size stops at the end of the line that passes the limit. So it is still over it, and `project::write` refuses it.
 fn format(parse: &Parse) -> Option<String> {
     if !parse.problems.is_empty() {
         return None;
@@ -199,7 +199,7 @@ fn spaced(last: TokenKind, next: TokenKind) -> bool {
 fn print(lines: &[Line], text: &mut String) {
     for line in lines {
         // The spaces before nested blocks grow with the square of the source.
-        if byte_len(text) > FILE_LIMIT {
+        if is_over_limit(text) {
             return;
         }
         if line.blank_above {
