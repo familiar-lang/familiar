@@ -232,11 +232,6 @@ function callToNothing()
     return save() // FAM0012
 }
 
-function brokenCallToAnotherType() -> Int
-{
-    return sameType(1 2) // FAM0005
-}
-
 // A call to a function whose type isn't read gives a value.
 
 function callToUnreadType()

@@ -58,7 +58,7 @@ enum Gives {
     Nothing,
     /// `None` when its type isn't known.
     Value(Option<Type>),
-    /// It isn't known whether there is a value.
+    /// It isn't known, so nothing is said about it.
     Hidden,
 }
 
@@ -277,7 +277,6 @@ enum Called<'a> {
 struct Local<'a> {
     /// Its name, where it is declared.
     declared: &'a Token,
-    /// `Value(None)` only for a parameter, which may then be a function.
     gives: Gives,
 }
 
@@ -436,6 +435,7 @@ impl<'a> Body<'a> {
     }
 
     /// The name is in scope from here to the end of its block. Any use of it kept since the start of that block is above its `let`.
+    /// `gives` is `Value(None)` only for a parameter, which `called` then takes for one that may be a function.
     fn declare(&mut self, name: &'a Token, gives: Gives) {
         let parse = self.parse;
         self.problems.extend(check_style(parse, name));
