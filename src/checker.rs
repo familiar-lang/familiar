@@ -380,7 +380,7 @@ impl<'a> Body<'a> {
             NodeKind::Let => {
                 let value = tree.children(id).first();
                 let kind = value.and_then(|&value| self.type_of(value));
-                // Another problem says why a type isn't known, so nothing is said where the local is used.
+                // What hides the type is most often a problem already, so nothing is said where the local is used.
                 let gives = kind.map_or(Gives::Hidden, |kind| Gives::Value(Some(kind)));
                 if let Some(name) = tree.declared_name(id) {
                     self.declare(name, gives);
