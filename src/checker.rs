@@ -56,7 +56,7 @@ impl Type {
 #[derive(Clone, Copy)]
 enum Gives {
     Nothing,
-    /// There is a value. `None` when its type isn't known.
+    /// `None` when its type isn't known.
     Value(Option<Type>),
     /// It isn't known whether there is a value.
     Hidden,
@@ -165,6 +165,7 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
         let Some(token) = parse.tree.declared_name(function.id) else {
             continue;
         };
+        problems.extend(check_style(parse, token));
         let name = token.text.as_str();
         // For each function in these two groups, one folder can call both it and this one.
         let (own, other) = if function.is_private {
@@ -200,8 +201,6 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
         }
     }
     for function in &functions {
-        let name = function.parse.tree.declared_name(function.id);
-        problems.extend(name.and_then(|name| check_style(function.parse, name)));
         problems.extend(check_body(function, &by_name, all_known));
     }
     problems
@@ -229,9 +228,9 @@ fn read_type(parse: &Parse, id: NodeId, unknown: &mut Vec<Problem>) -> Option<Ty
 fn check_body(function: &Function, functions: &Functions, all_known: bool) -> Vec<Problem> {
     let parse = function.parse;
     let tree = &parse.tree;
-    // Before the look for its body, since the parameters' names are judged also when there is no `{`.
     let mut body = Body::new(function, functions, all_known);
     let Some(node) = tree.child(function.id, NodeKind::Body) else {
+        // The parameters' names are judged already.
         return body.problems;
     };
     for visit in tree.visits(node) {
@@ -278,6 +277,7 @@ enum Called<'a> {
 struct Local<'a> {
     /// Its name, where it is declared.
     declared: &'a Token,
+    /// `Value(None)` only for a parameter, which may then be a function.
     gives: Gives,
 }
 
@@ -285,7 +285,6 @@ struct Local<'a> {
 struct Block<'a> {
     /// The byte offset of its `{`, or 0 for the body.
     start: usize,
-    /// The names declared in it. For the body, also the parameters'.
     declared: Vec<&'a str>,
     /// Whether any name may be declared above in this function: in text that wasn't read, or in a block that may have ended too early.
     may_declare_any: bool,
@@ -380,11 +379,10 @@ impl<'a> Body<'a> {
                 self.block.ends = true;
             }
             NodeKind::Let => {
-                let gives = match tree.children(id).first().map(|&value| self.gives(value)) {
-                    // A type that isn't known comes from another problem, so nothing is said where the local is used.
-                    Some(Gives::Value(None)) | None => Gives::Hidden,
-                    Some(gives) => gives,
-                };
+                let value = tree.children(id).first();
+                let kind = value.and_then(|&value| self.type_of(value));
+                // Another problem says why a type isn't known, so nothing is said where the local is used.
+                let gives = kind.map_or(Gives::Hidden, |kind| Gives::Value(Some(kind)));
                 if let Some(name) = tree.declared_name(id) {
                     self.declare(name, gives);
                 }
@@ -519,7 +517,7 @@ impl<'a> Body<'a> {
     /// What a call to `name` means.
     fn called(&self, name: &Token) -> Called<'a> {
         let text = name.text.as_str();
-        // It may mean a parameter: one that wasn't read, or one of a type `fam` doesn't know, which may be a function. No `let` gives a local such a value.
+        // It may mean a parameter: one that wasn't read, or one of a type `fam` doesn't know, which may be a function.
         let may_be_a_function = |local: &Local| matches!(local.gives, Gives::Value(None));
         if self.function.signature.broken || self.local(name).is_some_and(may_be_a_function) {
             return Called::Hidden;
