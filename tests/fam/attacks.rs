@@ -692,11 +692,8 @@ fn every_command_is_attacked() {
     let run = fam(dir.path(), &[]);
     assert_eq!(run.code, 2);
     let (_, list) = run.stderr.rsplit_once(": ").unwrap();
-    let mut listed: Vec<&str> = list
-        .trim_end_matches(".\n")
-        .split(", ")
-        .map(|command| command.trim_matches('`'))
-        .collect();
+    // Each name stands between two backticks.
+    let mut listed: Vec<&str> = list.split('`').skip(1).step_by(2).collect();
     let mut attacked: Vec<&str> = COMMANDS.iter().map(|command| command[0]).collect();
     listed.sort_unstable();
     attacked.sort_unstable();

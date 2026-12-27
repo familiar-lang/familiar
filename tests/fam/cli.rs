@@ -93,7 +93,7 @@ fn a_short_option_lists_the_options() {
         );
         assert!(
             run.stderr
-                .ends_with("with an option: `--json`, `--help`.\n"),
+                .ends_with("with an option: `--json` or `--help`.\n"),
             "{option}: {}",
             run.stderr
         );
@@ -116,19 +116,19 @@ fn an_unknown_option_with_a_value_is_named_by_its_name_alone() {
     for (args, message) in [
         (
             vec!["check", "--x=json"],
-            "fam: unknown option `--x` for `check`. Run `fam check` alone or with an option: `--json`, `--help`.\n",
+            "fam: unknown option `--x` for `check`. Run `fam check` alone or with an option: `--json` or `--help`.\n",
         ),
         (
             vec!["check", "-j=secret"],
-            "fam: unknown option `-j` for `check`. Run `fam check` alone or with an option: `--json`, `--help`.\n",
+            "fam: unknown option `-j` for `check`. Run `fam check` alone or with an option: `--json` or `--help`.\n",
         ),
         (
             vec!["check", "--=secret"],
-            "fam: unknown option `--` for `check`. Run `fam check` alone or with an option: `--json`, `--help`.\n",
+            "fam: unknown option `--` for `check`. Run `fam check` alone or with an option: `--json` or `--help`.\n",
         ),
         (
             vec!["-x=secret"],
-            "fam: unknown option `-x`. Run `fam` with a command, or with an option: `--help`, `--version`.\n",
+            "fam: unknown option `-x`. Run `fam` with a command, or with an option: `--help` or `--version`.\n",
         ),
         (
             vec!["--versoin=secret"],
