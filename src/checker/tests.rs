@@ -220,7 +220,7 @@ fn a_built_in_function_is_named_as_one_unless_the_project_has_its_own() {
         let call = format!("function f() -> Int\n{{\n    return {name}(1)\n}}\n");
         let own = format!("function {name}(a: Int, b: Int) -> Int\n{{\n    return a\n}}\n");
         let private = format!("private {own}");
-        let broken = format!("private function {name} -> Int\n{{\n    return 1\n}}\n");
+        let broken = format!("private function {name}(a: Int -> Int\n{{\n    return a\n}}\n");
         let reason = format!("`{name}` is built in, and `fam` doesn't read it yet.");
         // The source that isn't read may declare a function of any name.
         for all_read in [true, false] {
@@ -251,8 +251,8 @@ fn a_call_means_the_function_that_its_own_folder_sees() {
     const BROKEN: &str = "private function f(a: Int -> Int\n{\n    return a\n}\n";
     const G: &str = "function g() -> Int\n{\n    return f()\n}\n";
     // Each call is on a line of its own, so that its problem has a place of its own.
-    const NESTED: &str = "function g() -> Int\n{\n    return f(\n        f()\n    )\n}\n";
-    let rows: [(&[_], &[&str]); 12] = [
+    const NESTED: &str = "function g() -> Int\n{\n    return f(\n        f(\"a\")\n    )\n}\n";
+    let rows: [(&[_], &[&str]); 13] = [
         (
             &[("a/x.fam", PRIVATE), ("b/x.fam", PRIVATE), ("b/y.fam", G)],
             &["FAM0014 b/y.fam:3 sees b/x.fam:1"],
@@ -324,6 +324,18 @@ fn a_call_means_the_function_that_its_own_folder_sees() {
             &[("a/x.fam", PRIVATE), ("a/y.fam", G), ("b/x.fam", VISIBLE)],
             &["FAM0008 b/x.fam:1 sees a/x.fam:1"],
         ),
+        (
+            &[
+                ("a/x.fam", PRIVATE),
+                ("a/y.fam", PRIVATE),
+                ("a/z.fam", G),
+                ("b/x.fam", VISIBLE),
+            ],
+            &[
+                "FAM0008 a/y.fam:1 sees a/x.fam:1",
+                "FAM0008 b/x.fam:1 sees a/x.fam:1",
+            ],
+        ),
     ];
     for (sources, expected) in rows {
         let problems = checked(sources, true);
@@ -389,12 +401,14 @@ fn a_reason_holds_no_name_that_the_code_wrote() {
     const EMPTY: &str = "function emptyShelf()\n{}\n";
     // Not an `Int`, since the reason for a wrong argument holds the parameter's type, and `Int` is a name here.
     const ADD: &str = "function addBook(bookTitle: Bool) -> Int\n{\n    return 1\n}\n";
+    const HIDDEN: &str = "private function hiddenBook()\n{}\n";
     let written = [
         "countBooks",
         "emptyShelf",
         "addBook",
         "bookTitle",
         "missingBook",
+        "hiddenBook",
         "Int",
         "shelfSize",
         "bookTotal",
@@ -404,12 +418,19 @@ fn a_reason_holds_no_name_that_the_code_wrote() {
         "return addBook()",
         "return addBook(\"a\")",
         "return missingBook()",
+        "return hiddenBook()",
         "return Int(1)",
         "let shelfSize = bookTotal\n    let bookTotal = 1\n    return shelfSize",
         "let bookTotal = 1\n    bookTotal = 2\n    return bookTotal",
     ] {
         let text = format!("function countBooks() -> Int\n{{\n    {body}\n}}\n");
-        let problems = checked(&[("x.fam", &text), ("y.fam", EMPTY), ("z.fam", ADD)], true);
+        let sources = [
+            ("a/w.fam", HIDDEN),
+            ("x.fam", &text),
+            ("y.fam", EMPTY),
+            ("z.fam", ADD),
+        ];
+        let problems = checked(&sources, true);
         let reasons: Vec<_> = problems.iter().map(Problem::reason).collect();
         assert!(
             matches!(reasons[..], [reason] if reason.contains("`{0}`")
