@@ -31,8 +31,9 @@ pub(crate) fn find(start: &Path) -> Result<Option<PathBuf>, ToolError> {
 }
 
 pub(crate) struct Project {
-    /// In walk order. Each is at most `FILE_LIMIT_MIB` MiB.
+    /// Sorted by the path's bytes, as a report is. Each is at most `FILE_LIMIT_MIB` MiB.
     pub(crate) sources: Vec<Source>,
+    /// Those of `fam.project`, then the others in walk order.
     pub(crate) problems: Vec<Problem>,
     /// Whether `sources` holds every source of the project.
     pub(crate) all_read: bool,
@@ -75,6 +76,7 @@ pub(crate) fn read(root: &Path) -> Result<Project, ToolError> {
     };
     walk(root, entries, &mut project)?;
     project.all_read = project.problems.len() == before;
+    project.sources.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(project)
 }
 

@@ -118,13 +118,23 @@ impl<'a> Signature<'a> {
 }
 
 /// What a problem hides is unknown, and a check that meets something unknown finds nothing wrong.
-/// Takes the parses in any order. `all_read` says whether they are of every source of the project.
+/// `parses` must be sorted by the path's bytes, since a clash is at the later of two functions. `all_read` says whether `parses` holds every source of the project.
 pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
-    let mut parses: Vec<&Parse> = parses.iter().collect();
-    parses.sort_by(|a, b| a.path.cmp(&b.path));
-    let mut functions = Vec::new();
     let mut unknown_types = Vec::new();
-    for &parse in &parses {
+    let functions = read_functions(parses, &mut unknown_types);
+    let all_known = all_read && parses.iter().all(knows_every_declaration);
+    let mut problems = if all_known { unknown_types } else { Vec::new() };
+    let by_name = by_name(&functions, &mut problems);
+    for function in &functions {
+        problems.extend(check_body(function, &by_name, all_known));
+    }
+    problems
+}
+
+/// In the order of `parses`, then of the text.
+fn read_functions<'a>(parses: &'a [Parse], unknown_types: &mut Vec<Problem>) -> Vec<Function<'a>> {
+    let mut functions = Vec::new();
+    for parse in parses {
         let tree = &parse.tree;
         let mut nodes = tree.children(tree.root()).iter();
         while let Some(&id) = nodes.next() {
@@ -135,21 +145,25 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
                 functions.push(Function {
                     parse,
                     id,
-                    signature: Signature::read(parse, id, &mut unknown_types),
+                    signature: Signature::read(parse, id, unknown_types),
                     is_private: tree.is_private(id),
                     may_end_below: below.any(|&id| tree.ends_block_above(id)),
                 });
             }
         }
     }
-    let all_known = all_read
-        && parses.iter().all(|parse| {
-            let tree = &parse.tree;
-            let mut declarations = tree.children(tree.root()).iter();
-            // Only a function has `Parameters`, and only when its name is known.
-            declarations.all(|&id| tree.child(id, NodeKind::Parameters).is_some())
-        });
-    let mut problems = if all_known { unknown_types } else { Vec::new() };
+    functions
+}
+
+fn knows_every_declaration(parse: &Parse) -> bool {
+    let tree = &parse.tree;
+    let mut declarations = tree.children(tree.root()).iter();
+    // Only a function has `Parameters`, and only when its name is known.
+    declarations.all(|&id| tree.child(id, NodeKind::Parameters).is_some())
+}
+
+/// `problems` gains the clashes and the problems of a function name's style.
+fn by_name<'a>(functions: &'a [Function<'a>], problems: &mut Vec<Problem>) -> Functions<'a> {
     // A problem names the first function of a group, so only that one is kept, and none is searched for.
     let mut first: BTreeMap<(&str, Group), (usize, &Parse, &Token)> = BTreeMap::new();
     let mut first_called_by_name = BTreeMap::new();
@@ -199,10 +213,7 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
             }
         }
     }
-    for function in &functions {
-        problems.extend(check_body(function, &by_name, all_known));
-    }
-    problems
+    by_name
 }
 
 /// The type of a parameter or a return type. `unknown` gains the problem of one that `fam` doesn't know.

@@ -85,10 +85,16 @@ pub(crate) struct Parse {
     pub(crate) path: String,
     pub(crate) tree: Tree,
     pub(crate) problems: Vec<Problem>,
+    is_whole: bool,
     lines: LineStarts,
 }
 
 impl Parse {
+    /// Whether parsing found no problem, also once `problems` were taken out.
+    pub(crate) fn is_whole(&self) -> bool {
+        self.is_whole
+    }
+
     /// `token` is one of its tree's.
     pub(crate) fn location(&self, token: &Token) -> Location {
         Location::at(&self.path, &self.lines, token.byte_offset)
@@ -102,6 +108,7 @@ pub(crate) fn parse(path: &str, text: &str) -> Parse {
     Parse {
         path: path.to_owned(),
         tree,
+        is_whole: problems.is_empty(),
         problems,
         lines,
     }

@@ -181,9 +181,11 @@ fn a_source_with_a_problem_from_parsing_has_no_format() {
         ("function f()\naccess   public\n{}\n", Code::HeaderLine),
         ("function match ( )\n{}\n", Code::ReservedWord),
     ] {
-        let parsed = parse(PATH, text);
+        let mut parsed = parse(PATH, text);
         let codes: Vec<_> = parsed.problems.iter().map(Problem::code).collect();
         assert_eq!(codes, [code], "{text:?}");
+        // A caller may have taken them out before it asks for the format.
+        parsed.problems.clear();
         assert_eq!(format(&parsed), None, "{text:?}");
     }
 }

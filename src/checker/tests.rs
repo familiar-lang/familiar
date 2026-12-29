@@ -144,19 +144,15 @@ fn functions_clash_unless_each_may_be_a_dot_function() {
         ),
         (
             &[
-                "function f()",
-                "function f(a: Order)",
-                "function f(a: Invoice)",
-            ],
-            &["x.fam:4 sees x.fam:1", "x.fam:7 sees x.fam:1"],
-        ),
-        (
-            &[
                 "function f(a: Order)",
                 "function f(a: Invoice)",
                 "function f()",
             ],
             &["x.fam:7 sees x.fam:1"],
+        ),
+        (
+            &["function f()", "function f(a: Int)", "function f(a: Order)"],
+            &["x.fam:4 sees x.fam:1", "x.fam:7 sees x.fam:1"],
         ),
         (
             &["function f(a: Int)", "function f(a: String)"],
@@ -189,14 +185,6 @@ fn functions_clash_unless_each_may_be_a_dot_function() {
         let text = functions.join("\n{}\n\n") + "\n{}\n";
         assert_eq!(clashes(&[("x.fam", &text)]), expected, "{text}");
     }
-}
-
-#[test]
-fn a_clash_is_at_the_later_function_in_the_order_of_paths() {
-    assert_eq!(
-        clashes(&[("b.fam", F), ("a.fam", &format!("{F}\n{F}"))]),
-        ["a.fam:4 sees a.fam:1", "b.fam:1 sees a.fam:1"]
-    );
 }
 
 #[test]
