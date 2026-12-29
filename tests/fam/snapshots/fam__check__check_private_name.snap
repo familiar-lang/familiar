@@ -3,7 +3,7 @@ source: tests/fam/check.rs
 expression: run.stdout
 ---
 FAM0018  private name                          greetings/other.fam:3
-         `hello` is `private` in another folder, so only that folder can call it.
+         `hello` is `private` in another top folder, so only that folder can call it.
 
 see      shop/hello.fam:2
 

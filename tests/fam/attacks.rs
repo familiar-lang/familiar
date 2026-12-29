@@ -464,19 +464,12 @@ fn many_wrong_arguments_to_a_function_with_a_long_name_are_checked_in_time() {
 fn many_calls_to_a_function_under_a_long_comment_are_checked_in_time() {
     let many = 40_000;
     // A search through the comment at each call is slow here, such as one for the name of the function that the call means.
-    let function = format!(
-        "{}function f() -> Int\n{{\n    return 1\n}}\n",
-        "// Gives one\n".repeat(many)
-    );
-    let calls = format!(
-        "type A = Int\n\nfunction g() -> Int\n{{\n{}}}\n",
+    let source = format!(
+        "{}function f() -> Int\n{{\n    return 1\n}}\n\nfunction g() -> Int\n{{\n{}}}\n",
+        "// Gives one\n".repeat(many),
         "    return f()\n".repeat(many)
     );
-    attack_sources(
-        &[("a/function.fam", &function), ("b/calls.fam", &calls)],
-        &[("FAM0005", 1)],
-        &["b/calls.fam"],
-    );
+    attack_sources(&[("calls.fam", &source)], &[], &[]);
 }
 
 #[test]

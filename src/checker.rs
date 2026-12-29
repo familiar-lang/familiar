@@ -543,6 +543,7 @@ impl<'a> Body<'a> {
             (Some(only), None) | (None, Some(only)) => {
                 only.map_or(Called::Hidden, Called::Function)
             }
+            // A built-in name needs no declaration, so what wasn't read and the other folders don't matter.
             (None, None) if BUILT_IN_FUNCTIONS.contains(&text) => Called::Unknown,
             // What wasn't read may declare the function that the call means.
             (None, None) if !self.all_known => Called::Hidden,
@@ -577,7 +578,8 @@ impl<'a> Body<'a> {
                 .seeing(function.parse.location(declared))
         };
         if matches!(called, Called::Elsewhere(..)) {
-            let reason = "`{0}` is `private` in another folder, so only that folder can call it.";
+            let reason =
+                "`{0}` is `private` in another top folder, so only that folder can call it.";
             return vec![problem(Code::PrivateName, name, reason)];
         }
         let (arguments, parameters) = (tree.children(id), &function.signature.parameters);

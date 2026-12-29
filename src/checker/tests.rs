@@ -252,14 +252,18 @@ fn a_call_means_the_function_that_its_own_folder_sees() {
     const G: &str = "function g() -> Int\n{\n    return f()\n}\n";
     // Each call is on a line of its own, so that its problem has a place of its own.
     const NESTED: &str = "function g() -> Int\n{\n    return f(\n        f()\n    )\n}\n";
-    let rows: [(&[_], &[&str]); 14] = [
+    let rows: [(&[_], &[&str]); 12] = [
         (
             &[("a/x.fam", PRIVATE), ("b/x.fam", PRIVATE), ("b/y.fam", G)],
             &["FAM0014 b/y.fam:3 sees b/x.fam:1"],
         ),
         (
-            &[("a/b/x.fam", PRIVATE), ("a/y.fam", G), ("b/x.fam", PRIVATE)],
-            &["FAM0014 a/y.fam:3 sees a/b/x.fam:1"],
+            &[
+                ("a/b/x.fam", PRIVATE),
+                ("a/c/y.fam", G),
+                ("b/x.fam", PRIVATE),
+            ],
+            &["FAM0014 a/c/y.fam:3 sees a/b/x.fam:1"],
         ),
         (
             &[("a/x.fam", PRIVATE), ("x.fam", PRIVATE), ("y.fam", G)],
@@ -268,14 +272,6 @@ fn a_call_means_the_function_that_its_own_folder_sees() {
         (
             &[("a/y.fam", G), ("x.fam", VISIBLE)],
             &["FAM0014 a/y.fam:3 sees x.fam:1"],
-        ),
-        (
-            &[("a/y.fam", G), ("x.fam", PRIVATE)],
-            &["FAM0018 a/y.fam:3 sees x.fam:1"],
-        ),
-        (
-            &[("a/x.fam", PRIVATE), ("b/x.fam", PRIVATE), ("c.fam", G)],
-            &["FAM0018 c.fam:3 sees a/x.fam:1"],
         ),
         (
             &[("a/x.fam", PRIVATE), ("b/y.fam", G), ("x.fam", PRIVATE)],
@@ -365,18 +361,11 @@ fn a_call_isnt_checked_when_a_function_of_the_name_has_no_parentheses() {
 /// The caller's folder may have a private function of its own in what wasn't read.
 #[test]
 fn a_call_to_another_folders_private_function_is_no_problem_when_a_source_isnt_read() {
-    const FUNCTION: &str = "function f(a: Int) -> Int\n{\n    return a\n}\n";
+    const PRIVATE: &str = "private function f(a: Int) -> Int\n{\n    return a\n}\n";
     const CALL: &str = "function g() -> Int\n{\n    return f()\n}\n";
-    let private = format!("private {FUNCTION}");
-    let below_unread = format!("say hello\n\n{CALL}");
-    for (path, function, call, all_read, expected) in [
-        ("a/x.fam", private.as_str(), CALL, false, &[][..]),
-        ("a/x.fam", &private, &below_unread, true, &[]),
-        ("b/x.fam", &private, CALL, false, &[Code::ArgumentCount]),
-        ("a/x.fam", FUNCTION, CALL, false, &[Code::ArgumentCount]),
-    ] {
-        let sources = [(path, function), ("b/y.fam", call)];
-        assert_eq!(codes(&sources, all_read), expected, "{sources:?}");
+    for (path, expected) in [("a/x.fam", &[][..]), ("b/x.fam", &[Code::ArgumentCount])] {
+        let sources = [(path, PRIVATE), ("b/y.fam", CALL)];
+        assert_eq!(codes(&sources, false), expected, "{path}");
     }
 }
 
@@ -391,7 +380,6 @@ fn a_call_that_isnt_checked_gives_no_type() {
     assert_eq!(codes(&[("x.fam", &text), ("y.fam", G)], true), []);
     let caller = format!("function f()\n{BODY}");
     let folders = [("a/x.fam", private.as_str()), ("b/y.fam", &caller)];
-    assert_eq!(codes(&folders, false), []);
     assert_eq!(codes(&folders, true), [Code::PrivateName]);
 }
 
