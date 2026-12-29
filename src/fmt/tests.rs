@@ -41,6 +41,7 @@ fn format_writes_the_one_format() {
             "test \"a\"\n{\n  expect  1 }",
             "test     \"a\" {\n    expect 1\n}\n",
         ),
+        ("test \"a\"\n{\n}", "test     \"a\" {}\n"),
         (
             "function f ( // none\n\n    // yet\n) -> A\n{\n}\n",
             "function f( // none\n    // yet\n) -> A\n{}\n",

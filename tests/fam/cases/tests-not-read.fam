@@ -97,6 +97,7 @@ test     "lines that break off" {
     expect 1 // FAM0012
     expect 1 equals // FAM0005
         "a"
+    given  clock( // FAM0005
     expect 1 // FAM0012
 }
 
@@ -106,6 +107,9 @@ test     "words that start another kind of test only with what follows" {
     expect tool() // FAM0011
     expect GET "/a // FAM0005
     expect GET // FAM0011
+    expect GET a // FAM0005
+    expect tool "a" // FAM0005
+    expect run "a" // FAM0005
 }
 
 test     "a given may declare any name and no function" {

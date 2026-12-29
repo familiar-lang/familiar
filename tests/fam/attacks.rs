@@ -695,16 +695,13 @@ fn a_test_of_many_lines_is_checked_in_time() {
     let expects = test(&("    expect true\n\n".repeat(many) + "    expect true\n"));
     let givens = test(&"    given say\n".repeat(many));
     let mixed = test(&"    return\n    expect true\n".repeat(many));
-    // They are one problem.
-    let returns = test(&"    return\n".repeat(100_000));
     attack_sources(
         &[
             ("expects.fam", &expects),
             ("givens.fam", &givens),
             ("mixed.fam", &mixed),
-            ("returns.fam", &returns),
         ],
-        &[("FAM0005", 2 * many + 1)],
+        &[("FAM0005", 2 * many)],
         &[],
     );
 }

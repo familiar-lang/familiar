@@ -163,7 +163,7 @@ fn built(bytes: &[u8]) -> String {
         }
         if let Some(line) = entry.lines().rfind(is_declaration) {
             open = 0;
-            in_test = line.contains("test");
+            in_test = line.split(' ').any(|word| word == "test");
         }
         if entry.starts_with('}') {
             // The outermost `{` is the declaration's own.
