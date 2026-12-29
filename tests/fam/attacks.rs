@@ -463,19 +463,44 @@ fn many_wrong_arguments_to_a_function_with_a_long_name_are_checked_in_time() {
 #[test]
 fn many_calls_to_a_function_under_a_long_comment_are_checked_in_time() {
     let many = 40_000;
-    // A search through the comment at each call is slow here. Each call has to know whether `f` is `private`, since `f` is in another folder and the `type` isn't read.
-    let function = format!(
-        "{}function f() -> Int\n{{\n    return 1\n}}\n",
-        "// Gives one\n".repeat(many)
-    );
-    let calls = format!(
-        "type A = Int\n\nfunction g() -> Int\n{{\n{}}}\n",
+    // A search through the comment at each call is slow here, such as one for the name of the function that the call means.
+    let source = format!(
+        "{}function f() -> Int\n{{\n    return 1\n}}\n\nfunction g() -> Int\n{{\n{}}}\n",
+        "// Gives one\n".repeat(many),
         "    return f()\n".repeat(many)
     );
-    attack_sources(
-        &[("a/function.fam", &function), ("b/calls.fam", &calls)],
-        &[("FAM0005", 1)],
-        &["b/calls.fam"],
+    attack_sources(&[("calls.fam", &source)], &[], &[]);
+}
+
+#[test]
+fn many_calls_to_private_functions_of_another_folder_are_checked_in_time() {
+    let many = 30_000;
+    // A search through every function at each call is slow here.
+    let functions: Vec<_> = (0..many)
+        .map(|n| format!("private function f{n}()\n{{}}\n"))
+        .collect();
+    let functions = functions.join("\n");
+    let calls: Vec<_> = (0..many).map(|n| format!("    return f{n}()\n")).collect();
+    let calls = format!("function g()\n{{\n{}}}\n", calls.concat());
+    attack(
+        |project, _| {
+            fill(
+                project,
+                &[
+                    ("a/functions.fam", functions.as_bytes()),
+                    ("b/calls.fam", calls.as_bytes()),
+                ],
+            );
+        },
+        |command, run, _| {
+            let (code, private) = if command == ["fmt"] {
+                (0, 0)
+            } else {
+                (1, many)
+            };
+            assert_eq!((run.code, run.stderr.as_str()), (code, ""), "{command:?}");
+            assert_reports(&run.stdout, &[("FAM0018", private)], &[]);
+        },
     );
 }
 

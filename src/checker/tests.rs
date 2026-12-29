@@ -219,13 +219,24 @@ fn a_built_in_function_is_named_as_one_unless_the_project_has_its_own() {
     for name in ["min", "max", "abs"] {
         let call = format!("function f() -> Int\n{{\n    return {name}(1)\n}}\n");
         let own = format!("function {name}(a: Int, b: Int) -> Int\n{{\n    return a\n}}\n");
-        let broken = format!("private function {name} -> Int\n{{\n    return 1\n}}\n");
+        let private = format!("private {own}");
+        let broken = format!("private function {name}(a: Int -> Int\n{{\n    return a\n}}\n");
+        let reason = format!("`{name}` is built in, and `fam` doesn't read it yet.");
         // The source that isn't read may declare a function of any name.
         for all_read in [true, false] {
-            let problems = checked(&[("a.fam", &call)], all_read);
-            let found: Vec<_> = problems.iter().map(|p| (p.code(), p.reason())).collect();
-            let reason = format!("`{name}` is built in, and `fam` doesn't read it yet.");
-            assert_eq!(found, [(Code::UnknownName, reason.as_str())]);
+            for sources in [
+                &[("a.fam", call.as_str())][..],
+                &[("a.fam", &call), ("b/x.fam", &private)],
+                &[("a.fam", &call), ("b/x.fam", &broken)],
+            ] {
+                let problems = checked(sources, all_read);
+                let found: Vec<_> = problems.iter().map(|p| (p.code(), p.reason())).collect();
+                assert_eq!(
+                    found,
+                    [(Code::UnknownName, reason.as_str())],
+                    "{sources:?}, all read: {all_read}"
+                );
+            }
             let beside = |function: &str| codes(&[("a.fam", &call), ("b.fam", function)], all_read);
             assert_eq!(beside(&own), [Code::ArgumentCount], "{name}");
             assert_eq!(beside(&broken), [], "{name}");
@@ -234,16 +245,106 @@ fn a_built_in_function_is_named_as_one_unless_the_project_has_its_own() {
 }
 
 #[test]
-fn a_private_function_is_looked_up_in_the_whole_project() {
+fn a_call_means_the_function_that_its_own_folder_sees() {
+    const VISIBLE: &str = "function f(a: Int) -> Int\n{\n    return a\n}\n";
     const PRIVATE: &str = "private function f(a: Int) -> Int\n{\n    return a\n}\n";
-    const CALL: &str = "function g() -> Int\n{\n    return f()\n}\n";
-    let two = [("a/x.fam", PRIVATE), ("b/y.fam", CALL)];
-    let problems = checked(&two, true);
-    let found: Vec<_> = problems.iter().map(|p| (p.code(), sees(p))).collect();
-    let expected = "b/y.fam:3 sees a/x.fam:1".to_owned();
-    assert_eq!(found, [(Code::ArgumentCount, expected)]);
-    let three = [&two[..], &[("c/z.fam", PRIVATE)]].concat();
-    assert_eq!(codes(&three, true), []);
+    const BROKEN: &str = "private function f(a: Int -> Int\n{\n    return a\n}\n";
+    const G: &str = "function g() -> Int\n{\n    return f()\n}\n";
+    // Each call is on a line of its own, so that its problem has a place of its own.
+    const NESTED: &str = "function g() -> Int\n{\n    return f(\n        f(\"a\")\n    )\n}\n";
+    let rows: [(&[_], &[&str]); 13] = [
+        (
+            &[("a/x.fam", PRIVATE), ("b/x.fam", PRIVATE), ("b/y.fam", G)],
+            &["FAM0014 b/y.fam:3 sees b/x.fam:1"],
+        ),
+        (
+            &[
+                ("a/b/x.fam", PRIVATE),
+                ("a/c/y.fam", G),
+                ("b/x.fam", PRIVATE),
+            ],
+            &["FAM0014 a/c/y.fam:3 sees a/b/x.fam:1"],
+        ),
+        (
+            &[("a/x.fam", PRIVATE), ("x.fam", PRIVATE), ("y.fam", G)],
+            &["FAM0014 y.fam:3 sees x.fam:1"],
+        ),
+        (
+            &[("a/y.fam", G), ("x.fam", VISIBLE)],
+            &["FAM0014 a/y.fam:3 sees x.fam:1"],
+        ),
+        (
+            &[("a/x.fam", PRIVATE), ("b/y.fam", G), ("x.fam", PRIVATE)],
+            &["FAM0018 b/y.fam:3 sees x.fam:1"],
+        ),
+        (
+            &[("a-b/x.fam", PRIVATE), ("a/x.fam", PRIVATE), ("c.fam", G)],
+            &["FAM0018 c.fam:3 sees a/x.fam:1"],
+        ),
+        (
+            &[
+                ("a/x.fam", PRIVATE),
+                ("a/y.fam", PRIVATE),
+                ("b/x.fam", PRIVATE),
+                ("c.fam", G),
+            ],
+            &["FAM0008 a/y.fam:1 sees a/x.fam:1"],
+        ),
+        (
+            &[
+                ("a/x.fam", PRIVATE),
+                ("b/x.fam", PRIVATE),
+                ("b/y.fam", PRIVATE),
+                ("c.fam", G),
+            ],
+            &[
+                "FAM0008 b/y.fam:1 sees b/x.fam:1",
+                "FAM0018 c.fam:3 sees a/x.fam:1",
+            ],
+        ),
+        (
+            &[("a/x.fam", PRIVATE), ("b/x.fam", VISIBLE), ("c.fam", G)],
+            &[
+                "FAM0008 b/x.fam:1 sees a/x.fam:1",
+                "FAM0014 c.fam:3 sees b/x.fam:1",
+            ],
+        ),
+        (
+            &[("a/x.fam", PRIVATE), ("c.fam", NESTED)],
+            &[
+                "FAM0018 c.fam:4 sees a/x.fam:1",
+                "FAM0018 c.fam:3 sees a/x.fam:1",
+            ],
+        ),
+        (
+            &[("a/x.fam", BROKEN), ("b/x.fam", PRIVATE), ("c.fam", G)],
+            &[],
+        ),
+        (
+            &[("a/x.fam", PRIVATE), ("a/y.fam", G), ("b/x.fam", VISIBLE)],
+            &["FAM0008 b/x.fam:1 sees a/x.fam:1"],
+        ),
+        (
+            &[
+                ("a/x.fam", PRIVATE),
+                ("a/y.fam", PRIVATE),
+                ("a/z.fam", G),
+                ("b/x.fam", VISIBLE),
+            ],
+            &[
+                "FAM0008 a/y.fam:1 sees a/x.fam:1",
+                "FAM0008 b/x.fam:1 sees a/x.fam:1",
+            ],
+        ),
+    ];
+    for (sources, expected) in rows {
+        let problems = checked(sources, true);
+        let found: Vec<_> = problems
+            .iter()
+            .map(|problem| format!("{} {}", problem.code(), sees(problem)))
+            .collect();
+        assert_eq!(found, expected, "{sources:?}");
+    }
 }
 
 #[test]
@@ -271,19 +372,12 @@ fn a_call_isnt_checked_when_a_function_of_the_name_has_no_parentheses() {
 
 /// The caller's folder may have a private function of its own in what wasn't read.
 #[test]
-fn a_call_isnt_checked_against_another_folders_private_function_when_a_source_isnt_read() {
-    const FUNCTION: &str = "function f(a: Int) -> Int\n{\n    return a\n}\n";
+fn a_call_to_another_folders_private_function_is_no_problem_when_a_source_isnt_read() {
+    const PRIVATE: &str = "private function f(a: Int) -> Int\n{\n    return a\n}\n";
     const CALL: &str = "function g() -> Int\n{\n    return f()\n}\n";
-    let private = format!("private {FUNCTION}");
-    let below_unread = format!("say hello\n\n{CALL}");
-    for (path, function, call, all_read, expected) in [
-        ("a/x.fam", private.as_str(), CALL, false, &[][..]),
-        ("a/x.fam", &private, &below_unread, true, &[]),
-        ("b/x.fam", &private, CALL, false, &[Code::ArgumentCount]),
-        ("a/x.fam", FUNCTION, CALL, false, &[Code::ArgumentCount]),
-    ] {
-        let sources = [(path, function), ("b/y.fam", call)];
-        assert_eq!(codes(&sources, all_read), expected, "{sources:?}");
+    for (path, expected) in [("a/x.fam", &[][..]), ("b/x.fam", &[Code::ArgumentCount])] {
+        let sources = [(path, PRIVATE), ("b/y.fam", CALL)];
+        assert_eq!(codes(&sources, false), expected, "{path}");
     }
 }
 
@@ -298,8 +392,7 @@ fn a_call_that_isnt_checked_gives_no_type() {
     assert_eq!(codes(&[("x.fam", &text), ("y.fam", G)], true), []);
     let caller = format!("function f()\n{BODY}");
     let folders = [("a/x.fam", private.as_str()), ("b/y.fam", &caller)];
-    assert_eq!(codes(&folders, false), []);
-    assert_eq!(codes(&folders, true), [Code::WrongType]);
+    assert_eq!(codes(&folders, true), [Code::PrivateName]);
 }
 
 /// A name that the code wrote goes in `names`, so the reason holds only its number.
@@ -308,12 +401,14 @@ fn a_reason_holds_no_name_that_the_code_wrote() {
     const EMPTY: &str = "function emptyShelf()\n{}\n";
     // Not an `Int`, since the reason for a wrong argument holds the parameter's type, and `Int` is a name here.
     const ADD: &str = "function addBook(bookTitle: Bool) -> Int\n{\n    return 1\n}\n";
+    const HIDDEN: &str = "private function hiddenBook()\n{}\n";
     let written = [
         "countBooks",
         "emptyShelf",
         "addBook",
         "bookTitle",
         "missingBook",
+        "hiddenBook",
         "Int",
         "shelfSize",
         "bookTotal",
@@ -323,12 +418,19 @@ fn a_reason_holds_no_name_that_the_code_wrote() {
         "return addBook()",
         "return addBook(\"a\")",
         "return missingBook()",
+        "return hiddenBook()",
         "return Int(1)",
         "let shelfSize = bookTotal\n    let bookTotal = 1\n    return shelfSize",
         "let bookTotal = 1\n    bookTotal = 2\n    return bookTotal",
     ] {
         let text = format!("function countBooks() -> Int\n{{\n    {body}\n}}\n");
-        let problems = checked(&[("x.fam", &text), ("y.fam", EMPTY), ("z.fam", ADD)], true);
+        let sources = [
+            ("a/w.fam", HIDDEN),
+            ("x.fam", &text),
+            ("y.fam", EMPTY),
+            ("z.fam", ADD),
+        ];
+        let problems = checked(&sources, true);
         let reasons: Vec<_> = problems.iter().map(Problem::reason).collect();
         assert!(
             matches!(reasons[..], [reason] if reason.contains("`{0}`")

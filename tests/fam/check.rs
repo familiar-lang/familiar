@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::common::{Run, UNFORMATTED, codes, fam, problems};
-use crate::files::{FILE_LIMIT, bytes, link_file, link_folder, project};
+use crate::files::{FILE_LIMIT, bytes, calling_private, link_file, link_folder, project};
 
 #[test]
 fn a_bad_project_file_prints_its_problem_and_exits_1() {
@@ -90,6 +90,19 @@ fn a_clash_over_two_sources_is_at_the_later_path() {
     let report = run.report();
     assert_eq!(problems(&report), [("FAM0008", "b.fam", Some(1))]);
     assert_eq!(report["problems"][0]["see"]["path"], "a/x.fam");
+}
+
+#[test]
+fn a_call_to_another_folders_private_function_prints_its_problem_and_exits_1() {
+    let dir = calling_private("greetings/other.fam");
+    let run = fam(dir.path(), &["check"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    insta::assert_snapshot!("check_private_name", run.stdout);
+    let run = fam(dir.path(), &["check", "--json"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    let problem = &run.report()["problems"][0];
+    assert_eq!(problem["location"]["column"], 12);
+    assert_eq!(problem["see"]["column"], 18);
 }
 
 #[test]

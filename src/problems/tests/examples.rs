@@ -4,7 +4,7 @@ use tempfile::TempDir;
 use crate::cli;
 use crate::fmt::properties;
 use crate::problems::Code;
-use crate::tests::files::{FILE_LIMIT, FORMATTED, link_file, project};
+use crate::tests::files::{FILE_LIMIT, FORMATTED, calling_private, link_file, project};
 use crate::tests::language_line;
 
 /// Builds the example's project, or gives `None` when it needs a file link that can't be made.
@@ -60,6 +60,7 @@ fn example(code: Code) -> Option<Build> {
         Code::UsedBeforeLet => Some(|| Some(starting("let text = name", "let name = 1"))),
         Code::Reassigned => Some(|| Some(starting("let name = 1", "name = 2"))),
         Code::HeaderLine => Some(|| Some(edited("String\n{", "String\naccess   public\n{"))),
+        Code::PrivateName => Some(|| Some(calling_private("greetings/other.fam"))),
         Code::UnhandledFailure => None,
     }
 }
@@ -113,6 +114,7 @@ fn corrected(code: Code) -> Option<Build> {
         Code::ArgumentCount => Some(|| Some(returning("hello()"))),
         Code::UsedBeforeLet => Some(|| Some(starting("let name = 1", "let text = name"))),
         Code::Reassigned => Some(|| Some(starting("let name = 1", "let other = 2"))),
+        Code::PrivateName => Some(|| Some(calling_private("shop/other.fam"))),
         Code::UnhandledFailure => None,
     }
 }
