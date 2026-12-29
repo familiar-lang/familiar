@@ -60,6 +60,7 @@ fn example(code: Code) -> Option<Build> {
         Code::UsedBeforeLet => Some(|| Some(starting("let text = name", "let name = 1"))),
         Code::Reassigned => Some(|| Some(starting("let name = 1", "name = 2"))),
         Code::HeaderLine => Some(|| Some(edited("String\n{", "String\naccess   public\n{"))),
+        Code::PrivateName => Some(|| Some(calling_private("greetings/other.fam"))),
         Code::UnhandledFailure => None,
     }
 }
@@ -82,6 +83,16 @@ fn starting(first: &str, second: &str) -> TempDir {
 fn returning(call: &str) -> TempDir {
     let text = format!("{FORMATTED}\nfunction greet() -> String\n{{\n    return {call}\n}}\n");
     project(&[("hello.fam", text.as_bytes())])
+}
+
+/// A project with a `private` `hello` in the folder `shop`, and a function at `path` that calls it.
+fn calling_private(path: &str) -> TempDir {
+    let hello = FORMATTED.replace("function", "private function");
+    let greet = "function greet() -> String\n{\n    return hello()\n}\n";
+    project(&[
+        ("shop/hello.fam", hello.as_bytes()),
+        (path, greet.as_bytes()),
+    ])
 }
 
 /// A project that triggers nothing, or `None` while the corrected example is owed.
@@ -113,6 +124,7 @@ fn corrected(code: Code) -> Option<Build> {
         Code::ArgumentCount => Some(|| Some(returning("hello()"))),
         Code::UsedBeforeLet => Some(|| Some(starting("let name = 1", "let text = name"))),
         Code::Reassigned => Some(|| Some(starting("let name = 1", "let other = 2"))),
+        Code::PrivateName => Some(|| Some(calling_private("shop/other.fam"))),
         Code::UnhandledFailure => None,
     }
 }

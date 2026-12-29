@@ -11,15 +11,15 @@ struct Function<'a> {
     parse: &'a Parse,
     id: NodeId,
     signature: Signature<'a>,
-    is_private: bool,
     /// Whether a `}` that may be the one that ends its body stands between it and the next function.
     may_end_below: bool,
 }
 
-/// The project's functions by name, each with the token of its name. `None` when no call to the name can be judged: two functions may have it, or its one function may have parameters that weren't read.
-type Functions<'a> = BTreeMap<&'a str, Option<(&'a Function<'a>, &'a Token)>>;
+/// The project's functions by name and group, which is `Visible` or `PrivateIn` and never `All`, each with the token of its name. `None` when a call that means such a function can't be judged: there may be two of them, or the only one may have parameters that weren't read.
+type Functions<'a> = BTreeMap<(&'a str, Group<'a>), Option<(&'a Function<'a>, &'a Token)>>;
 
 /// Some of the functions of one name.
+/// The order matters, since `Body::called` takes the first folder that has a name: `Visible` comes before the folders, and the folders go by name.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Group<'a> {
     All,
@@ -146,7 +146,6 @@ fn read_functions<'a>(parses: &'a [Parse], unknown_types: &mut Vec<Problem>) -> 
                     parse,
                     id,
                     signature: Signature::read(parse, id, unknown_types),
-                    is_private: tree.is_private(id),
                     may_end_below: below.any(|&id| tree.ends_block_above(id)),
                 });
             }
@@ -170,9 +169,15 @@ fn by_name<'a>(functions: &'a [Function<'a>], problems: &mut Vec<Problem>) -> Fu
     let mut by_name = Functions::new();
     for (order, function) in functions.iter().enumerate() {
         let parse = function.parse;
+        // For each function in these two groups, one folder can call both it and this one.
+        let (own, other) = if parse.tree.is_private(function.id) {
+            (Group::PrivateIn(top_folder(&parse.path)), Group::Visible)
+        } else {
+            (Group::Visible, Group::All)
+        };
         if let Some(word) = parse.tree.declared_word(function.id) {
             by_name
-                .entry(word.text.as_str())
+                .entry((word.text.as_str(), own))
                 .and_modify(|only| *only = None)
                 .or_insert((!function.signature.broken).then_some((function, word)));
         }
@@ -181,12 +186,6 @@ fn by_name<'a>(functions: &'a [Function<'a>], problems: &mut Vec<Problem>) -> Fu
         };
         problems.extend(check_style(parse, token));
         let name = token.text.as_str();
-        // For each function in these two groups, one folder can call both it and this one.
-        let (own, other) = if function.is_private {
-            (Group::PrivateIn(top_folder(&parse.path)), Group::Visible)
-        } else {
-            (Group::Visible, Group::All)
-        };
         let clashing = if function.signature.called_by_name {
             &first
         } else {
@@ -277,7 +276,9 @@ fn check_body(function: &Function, functions: &Functions, all_known: bool) -> Ve
 enum Called<'a> {
     /// The function, with the token of its name.
     Function(&'a Function<'a>, &'a Token),
-    /// A function that nothing declares.
+    /// The first by folder of the other folders' `private` functions, when only those have the name.
+    Elsewhere(&'a Function<'a>, &'a Token),
+    /// A function that nothing declares, or a built-in one, also when another folder has a `private` function of its name.
     Unknown,
     /// It isn't known, so nothing is said about the call.
     Hidden,
@@ -507,7 +508,9 @@ impl<'a> Body<'a> {
             },
             NodeKind::Call => match tree.name(expression).map(|name| self.called(name)) {
                 Some(Called::Function(function, _)) => function.signature.returns,
-                Some(Called::Unknown | Called::Hidden) | None => Gives::Hidden,
+                Some(Called::Elsewhere(..) | Called::Unknown | Called::Hidden) | None => {
+                    Gives::Hidden
+                }
             },
             NodeKind::Comparison if tree.operator(expression).is_some() => {
                 Gives::Value(Some(Type::Bool))
@@ -532,19 +535,21 @@ impl<'a> Body<'a> {
         if self.function.signature.broken || self.local(name).is_some_and(may_be_a_function) {
             return Called::Hidden;
         }
-        match self.functions.get(text) {
-            Some(&Some((function, declared))) => {
-                let is_another_folders = function.is_private
-                    && top_folder(&function.parse.path) != top_folder(&self.parse.path);
-                // This folder may have a private function of the name in what wasn't read.
-                if is_another_folders && !self.all_known {
-                    Called::Hidden
-                } else {
-                    Called::Function(function, declared)
-                }
-            }
-            None if self.all_known || BUILT_IN_FUNCTIONS.contains(&text) => Called::Unknown,
-            Some(None) | None => Called::Hidden,
+        let own = (text, Group::PrivateIn(top_folder(&self.parse.path)));
+        let visible = (text, Group::Visible);
+        match (self.functions.get(&own), self.functions.get(&visible)) {
+            (Some(&Some((function, declared))), None)
+            | (None, Some(&Some((function, declared)))) => Called::Function(function, declared),
+            (Some(_), _) | (_, Some(_)) => Called::Hidden,
+            (None, None) if BUILT_IN_FUNCTIONS.contains(&text) => Called::Unknown,
+            // This folder may have a private function of the name in what wasn't read.
+            (None, None) if !self.all_known => Called::Hidden,
+            (None, None) => match self.functions.range(visible..).next() {
+                Some((&(first, _), _)) if first != text => Called::Unknown,
+                Some((_, &Some((function, declared)))) => Called::Elsewhere(function, declared),
+                Some((_, None)) => Called::Hidden,
+                None => Called::Unknown,
+            },
         }
     }
 
@@ -554,8 +559,11 @@ impl<'a> Body<'a> {
         let Some(name) = tree.name(id) else {
             return Vec::new();
         };
-        let (function, declared) = match self.called(name) {
-            Called::Function(function, declared) => (function, declared),
+        let called = self.called(name);
+        let (function, declared) = match called {
+            Called::Function(function, declared) | Called::Elsewhere(function, declared) => {
+                (function, declared)
+            }
             Called::Unknown => return vec![unknown_function(self.parse, name)],
             Called::Hidden => return Vec::new(),
         };
@@ -564,6 +572,10 @@ impl<'a> Body<'a> {
                 .naming(&name.text)
                 .seeing(function.parse.location(declared))
         };
+        if matches!(called, Called::Elsewhere(..)) {
+            let reason = "`{0}` is `private` in another folder, so only that folder can call it.";
+            return vec![problem(Code::PrivateName, name, reason)];
+        }
         let (arguments, parameters) = (tree.children(id), &function.signature.parameters);
         let mut problems = Vec::new();
         if arguments.len() == parameters.len() {

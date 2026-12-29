@@ -51,6 +51,7 @@ pub(crate) enum Code {
     UsedBeforeLet = 15,
     Reassigned = 16,
     HeaderLine = 17,
+    PrivateName = 18,
     #[cfg_attr(
         not(test),
         expect(
@@ -82,6 +83,7 @@ impl Code {
             Code::UsedBeforeLet => "used before its let",
             Code::Reassigned => "reassigned",
             Code::HeaderLine => "header line",
+            Code::PrivateName => "private name",
             Code::UnhandledFailure => "unhandled failure",
         }
     }
