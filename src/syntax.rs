@@ -141,7 +141,7 @@ pub(crate) enum NodeKind {
     /// The braces of a function or a test, and the statements or the lines in them.
     Body,
     Return,
-    /// Its first child is its value, as for a `Let`, or an `Unread` node from the word after `expect` on for another kind of test. The text below a value that breaks off is a `Skipped` child.
+    /// Its first child is its value, as for a `Let`, or an `Unread` node from the word after `expect` on for another kind of test. The text below a value that breaks off is a `Skipped` node: a child of the call or the comparison that is open there, or else of this node.
     Expect,
     /// Its one child is its value, a `Skipped` node when the text there starts none, or an `Unread` node from the `:` on when it has a type. It has none when its block ends where the value goes.
     Let,

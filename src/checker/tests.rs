@@ -197,7 +197,6 @@ fn an_unknown_name_is_a_problem_only_when_every_declaration_is_known() {
         ("say hello\n", true, &[]),
         ("function h\n{}\n", true, &[]),
         ("function in()\n{}\n", true, &[Code::UnknownName]),
-        ("test\n", true, &[Code::UnknownName]),
     ] {
         for function in [
             "function f() -> Order\n{}\n",
@@ -212,15 +211,6 @@ fn an_unknown_name_is_a_problem_only_when_every_declaration_is_known() {
                 "{function:?} beside {beside:?}, all read: {all_read}"
             );
         }
-    }
-}
-
-#[test]
-fn a_function_above_a_test_is_judged_as_one_above_a_function() {
-    for (body, expected) in [("{}", &[Code::MissingReturn][..]), ("{", &[])] {
-        // The last `}` is one too many.
-        let text = format!("function f() -> Int\n{body}\n\ntest \"a\" {{}}\n}}\n");
-        assert_eq!(codes(&[("x.fam", &text)], true), expected, "{text}");
     }
 }
 

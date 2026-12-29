@@ -238,8 +238,8 @@ impl Parser<'_> {
         self.advance();
         let name = self.require(TokenKind::String, "the test's name in double quotes");
         if name.and_then(|()| self.header_lines(node)).is_err() {
-            // Nothing above a test's body holds a `{` of its own, so the first one opens the body.
-            self.skip(node, is_open_brace);
+            // When the `{` of the body is what is missing, the text skipped is the body, and may hold blocks of its own.
+            self.skip(node, header_lines_end());
         }
         if self.peek() == Some(TokenKind::OpenBrace) {
             self.body(node);

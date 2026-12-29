@@ -94,6 +94,9 @@ test     "lines that break off" {
     expect greet("a"
     expect 1 // FAM0005
     expect 1 // FAM0012
+    expect 1 equals // FAM0005
+        "a"
+    expect 1 // FAM0012
 }
 
 test     "words that start another kind of test only with what follows" {
@@ -118,7 +121,8 @@ test     { // FAM0005
     expect 1 // FAM0012
 }
 
-test     missing { // FAM0005
+test     missing // FAM0005
+{
     expect 1 // FAM0012
 }
 

@@ -164,64 +164,70 @@ FAM0005  syntax problem                        case.fam:95:5
 FAM0012  wrong type                            case.fam:96:12
          An `expect` takes a `Bool`, and this is `Int`.
 
-FAM0012  wrong type                            case.fam:101:12
+FAM0005  syntax problem                        case.fam:97:14
+         Expected the end of the line, found a name.
+
+FAM0012  wrong type                            case.fam:99:12
          An `expect` takes a `Bool`, and this is `Int`.
 
-FAM0011  unknown name                          case.fam:102:12
+FAM0012  wrong type                            case.fam:104:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0011  unknown name                          case.fam:105:12
          No function is named `tool`.
 
-FAM0005  syntax problem                        case.fam:103:16
+FAM0005  syntax problem                        case.fam:106:16
          Expected the end of the line, found an unclosed string.
 
-FAM0011  unknown name                          case.fam:104:12
+FAM0011  unknown name                          case.fam:107:12
          No parameter or local is named `GET` here. `let` declares a local.
 
-FAM0005  syntax problem                        case.fam:108:5
+FAM0005  syntax problem                        case.fam:111:5
          `fam` doesn't read `given` lines yet.
 
-FAM0011  unknown name                          case.fam:110:12
+FAM0011  unknown name                          case.fam:113:12
          No function is named `gone`.
 
-FAM0005  syntax problem                        case.fam:113:1
+FAM0005  syntax problem                        case.fam:116:1
          A test is never `private`.
 
-FAM0012  wrong type                            case.fam:114:12
+FAM0012  wrong type                            case.fam:117:12
          An `expect` takes a `Bool`, and this is `Int`.
 
-FAM0005  syntax problem                        case.fam:117:10
+FAM0005  syntax problem                        case.fam:120:10
          Expected the test's name in double quotes, found `{`.
 
-FAM0012  wrong type                            case.fam:118:12
+FAM0012  wrong type                            case.fam:121:12
          An `expect` takes a `Bool`, and this is `Int`.
 
-FAM0005  syntax problem                        case.fam:121:10
+FAM0005  syntax problem                        case.fam:124:10
          Expected the test's name in double quotes, found a name.
-
-FAM0012  wrong type                            case.fam:122:12
-         An `expect` takes a `Bool`, and this is `Int`.
-
-FAM0005  syntax problem                        case.fam:125:12
-         Expected `{`, found a string.
 
 FAM0012  wrong type                            case.fam:126:12
          An `expect` takes a `Bool`, and this is `Int`.
 
-FAM0017  header line                           case.fam:130:1
-         A test has no `uses` line.
+FAM0005  syntax problem                        case.fam:129:12
+         Expected `{`, found a string.
 
-FAM0012  wrong type                            case.fam:133:12
+FAM0012  wrong type                            case.fam:130:12
          An `expect` takes a `Bool`, and this is `Int`.
 
-FAM0017  header line                           case.fam:137:1
+FAM0017  header line                           case.fam:134:1
+         A test has no `uses` line.
+
+FAM0012  wrong type                            case.fam:137:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0017  header line                           case.fam:141:1
          A test has no `access` line.
 
-FAM0005  syntax problem                        case.fam:139:1
+FAM0005  syntax problem                        case.fam:143:1
          Expected `{`, found a declaration line.
 
-FAM0005  syntax problem                        case.fam:139:10
+FAM0005  syntax problem                        case.fam:143:10
          Expected the test's name in double quotes, found an unclosed string.
 
-FAM0012  wrong type                            case.fam:145:12
+FAM0012  wrong type                            case.fam:149:12
          This function returns `String`, and this is `Int`.
 
-74 problems
+76 problems

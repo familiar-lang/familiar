@@ -184,6 +184,7 @@ fn a_source_with_a_problem_from_parsing_has_no_format() {
         ),
         ("function f()\naccess   public\n{}\n", Code::HeaderLine),
         ("function match ( )\n{}\n", Code::ReservedWord),
+        ("private test \"a\" {}\n", Code::Syntax),
     ] {
         let mut parsed = parse(PATH, text);
         let codes: Vec<_> = parsed.problems.iter().map(Problem::code).collect();

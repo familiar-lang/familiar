@@ -41,12 +41,6 @@ pub(super) const RESERVED: [&str; 16] = [
     "none",
 ];
 
-/// The words that start a declaration line. Written apart from the lists in `src/syntax.rs`, so a changed list turns the tests red.
-pub(super) const KEYWORDS: [&str; 11] = [
-    "type", "data", "enum", "const", "external", "provide", "function", "api", "test", "main",
-    "mcp",
-];
-
 /// A text that holds every kind of token, and `é`.
 const SAMPLE: &str = "\u{feff}// Says hello.\r\nfunction hello(a: Int, b: Int) -> String\n{\n\treturn \"Hello, é\";\n}\n/* a\n*/ x === 'c' $ 1 _1 = => <\n\"open";
 
@@ -60,7 +54,10 @@ fn the_sample_holds_every_kind_of_token() {
 
 #[test]
 fn declaration_start_reads_a_keyword_then_a_word_or_string() {
-    for keyword in KEYWORDS {
+    for keyword in [
+        "type", "data", "enum", "const", "external", "provide", "function", "api", "test", "main",
+        "mcp",
+    ] {
         assert_eq!(
             declaration_start(&format!("{keyword} x")),
             Start::DeclarationLine,
