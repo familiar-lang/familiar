@@ -7,16 +7,17 @@ use crate::syntax::{NodeId, NodeKind, Parse, Token, TokenKind, Visit};
 #[cfg(test)]
 mod tests;
 
-struct Function<'a> {
+/// A function or a test.
+struct Declaration<'a> {
     parse: &'a Parse,
     id: NodeId,
     signature: Signature<'a>,
-    /// Whether a `}` that may be the one that ends its body stands between it and the next function.
+    /// Whether a `}` that may be the one that ends its body stands between it and the next function or test.
     may_end_below: bool,
 }
 
-/// A function with the token of its name.
-type Named<'a> = (&'a Function<'a>, &'a Token);
+/// A function with the token of its name. Never a test, since a call can only mean a function.
+type Named<'a> = (&'a Declaration<'a>, &'a Token);
 
 /// The project's functions by name and group, never `All`. `None` when no call to the function can be judged: two may have the name in the group, or the only one may have parameters that weren't read.
 type Functions<'a> = BTreeMap<(&'a str, Group<'a>), Option<Named<'a>>>;
@@ -81,10 +82,18 @@ struct Parameter<'a> {
 
 impl<'a> Signature<'a> {
     /// `unknown` gains the problems of types `fam` doesn't know, which stand only when every declaration is known.
-    fn read(parse: &'a Parse, function: NodeId, unknown: &mut Vec<Problem>) -> Self {
+    fn read(parse: &'a Parse, declaration: NodeId, unknown: &mut Vec<Problem>) -> Self {
         let tree = &parse.tree;
+        if tree.kind(declaration) == NodeKind::Test {
+            return Self {
+                parameters: Vec::new(),
+                returns: Gives::Nothing,
+                broken: false,
+                called_by_name: false,
+            };
+        }
         let mut parameters = Vec::new();
-        let list = tree.child(function, NodeKind::Parameters);
+        let list = tree.child(declaration, NodeKind::Parameters);
         for &id in list.into_iter().flat_map(|list| tree.children(list)) {
             let has_type =
                 tree.type_name(id).is_some() || tree.child(id, NodeKind::Unread).is_some();
@@ -93,12 +102,12 @@ impl<'a> Signature<'a> {
                 kind: read_type(parse, id, unknown),
             });
         }
-        let children = tree.children(function).iter();
+        let children = tree.children(declaration).iter();
         let mut first_lines = children.take_while(|&&id| tree.kind(id) != NodeKind::Body);
         let closing = list.and_then(|list| tree.closing(list, TokenKind::CloseParen));
         let broken = closing.is_none() || first_lines.any(|&id| tree.kind(id) == NodeKind::Skipped);
-        let header_lines = tree.child(function, NodeKind::Unread);
-        let returns = match tree.child(function, NodeKind::ReturnType) {
+        let header_lines = tree.child(declaration, NodeKind::Unread);
+        let returns = match tree.child(declaration, NodeKind::ReturnType) {
             Some(id) => Gives::Value(read_type(parse, id, unknown)),
             // The `->` may be in the text that wasn't read.
             None if broken || header_lines.is_some_and(|id| tree.holds(id, TokenKind::Arrow)) => {
@@ -123,28 +132,30 @@ impl<'a> Signature<'a> {
 /// `parses` must be sorted by the path's bytes, since a clash is at the later of two functions. `all_read` says whether `parses` holds every source of the project.
 pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
     let mut unknown_types = Vec::new();
-    let functions = read_functions(parses, &mut unknown_types);
+    let declarations = read_declarations(parses, &mut unknown_types);
     let all_known = all_read && parses.iter().all(knows_every_declaration);
     let mut problems = if all_known { unknown_types } else { Vec::new() };
-    let by_name = by_name(&functions, &mut problems);
-    for function in &functions {
-        problems.extend(check_body(function, &by_name, all_known));
+    let by_name = by_name(&declarations, &mut problems);
+    for declaration in &declarations {
+        problems.extend(check_body(declaration, &by_name, all_known));
     }
     problems
 }
 
 /// In the order of `parses`, then of the text.
-fn read_functions<'a>(parses: &'a [Parse], unknown_types: &mut Vec<Problem>) -> Vec<Function<'a>> {
-    let mut functions = Vec::new();
+fn read_declarations<'a>(
+    parses: &'a [Parse],
+    unknown_types: &mut Vec<Problem>,
+) -> Vec<Declaration<'a>> {
+    let mut declarations = Vec::new();
     for parse in parses {
         let tree = &parse.tree;
+        let is_read = |id| matches!(tree.kind(id), NodeKind::Function | NodeKind::Test);
         let mut nodes = tree.children(tree.root()).iter();
         while let Some(&id) = nodes.next() {
-            if tree.kind(id) == NodeKind::Function {
-                let mut below = nodes
-                    .clone()
-                    .take_while(|&&id| tree.kind(id) != NodeKind::Function);
-                functions.push(Function {
+            if is_read(id) {
+                let mut below = nodes.clone().take_while(|&&id| !is_read(id));
+                declarations.push(Declaration {
                     parse,
                     id,
                     signature: Signature::read(parse, id, unknown_types),
@@ -153,42 +164,44 @@ fn read_functions<'a>(parses: &'a [Parse], unknown_types: &mut Vec<Problem>) -> 
             }
         }
     }
-    functions
+    declarations
 }
 
 fn knows_every_declaration(parse: &Parse) -> bool {
     let tree = &parse.tree;
     let mut declarations = tree.children(tree.root()).iter();
-    // Only a function has `Parameters`, and only when its name is known.
-    declarations.all(|&id| tree.child(id, NodeKind::Parameters).is_some())
+    // No code uses a test's name. Only a function has `Parameters`, and only when its name is known.
+    declarations.all(|&id| {
+        tree.kind(id) == NodeKind::Test || tree.child(id, NodeKind::Parameters).is_some()
+    })
 }
 
-/// `problems` gains the clashes and the problems of a function name's style.
-fn by_name<'a>(functions: &'a [Function<'a>], problems: &mut Vec<Problem>) -> Functions<'a> {
+/// A test has no `declared_word`, so it is in no group. `problems` gains the clashes and the problems of a function name's style.
+fn by_name<'a>(declarations: &'a [Declaration<'a>], problems: &mut Vec<Problem>) -> Functions<'a> {
     // A problem names the first function of a group, so only that one is kept, and none is searched for.
     let mut first: BTreeMap<(&str, Group), (usize, &Parse, &Token)> = BTreeMap::new();
     let mut first_called_by_name = BTreeMap::new();
     let mut by_name = Functions::new();
-    for (order, function) in functions.iter().enumerate() {
-        let parse = function.parse;
+    for (order, declaration) in declarations.iter().enumerate() {
+        let parse = declaration.parse;
         // For each function in these two groups, one folder can call both it and this one.
-        let (own, other) = if parse.tree.is_private(function.id) {
+        let (own, other) = if parse.tree.is_private(declaration.id) {
             (private_in(parse), Group::Visible)
         } else {
             (Group::Visible, Group::All)
         };
-        if let Some(word) = parse.tree.declared_word(function.id) {
+        if let Some(word) = parse.tree.declared_word(declaration.id) {
             by_name
                 .entry((word.text.as_str(), own))
                 .and_modify(|only| *only = None)
-                .or_insert((!function.signature.broken).then_some((function, word)));
+                .or_insert((!declaration.signature.broken).then_some((declaration, word)));
         }
-        let Some(token) = parse.tree.declared_name(function.id) else {
+        let Some(token) = parse.tree.declared_name(declaration.id) else {
             continue;
         };
         problems.extend(check_style(parse, token));
         let name = token.text.as_str();
-        let clashing = if function.signature.called_by_name {
+        let clashing = if declaration.signature.called_by_name {
             &first
         } else {
             &first_called_by_name
@@ -207,7 +220,7 @@ fn by_name<'a>(functions: &'a [Function<'a>], problems: &mut Vec<Problem>) -> Fu
         }
         for group in [own, Group::All] {
             first.entry((name, group)).or_insert((order, parse, token));
-            if function.signature.called_by_name {
+            if declaration.signature.called_by_name {
                 first_called_by_name
                     .entry((name, group))
                     .or_insert((order, parse, token));
@@ -236,11 +249,11 @@ fn read_type(parse: &Parse, id: NodeId, unknown: &mut Vec<Problem>) -> Option<Ty
     known
 }
 
-fn check_body(function: &Function, functions: &Functions, all_known: bool) -> Vec<Problem> {
-    let parse = function.parse;
+fn check_body(declaration: &Declaration, functions: &Functions, all_known: bool) -> Vec<Problem> {
+    let parse = declaration.parse;
     let tree = &parse.tree;
-    let mut body = Body::new(function, functions, all_known);
-    let Some(node) = tree.child(function.id, NodeKind::Body) else {
+    let mut body = Body::new(declaration, functions, all_known);
+    let Some(node) = tree.child(declaration.id, NodeKind::Body) else {
         // The parameters' names are judged already.
         return body.problems;
     };
@@ -256,9 +269,9 @@ fn check_body(function: &Function, functions: &Functions, all_known: bool) -> Ve
         let unknown = body.kept_uses.into_values().flatten();
         problems.extend(unknown.map(|name| unknown_name(parse, name, &BUILT_IN_FAILURES, reason)));
     }
-    if let Gives::Value(Some(wanted)) = function.signature.returns
+    if let Gives::Value(Some(wanted)) = declaration.signature.returns
         && !body.block.ends
-        && !function.may_end_below
+        && !declaration.may_end_below
         && let Some(brace) = tree.closing(node, TokenKind::CloseBrace)
     {
         let reason = format!(
@@ -297,7 +310,7 @@ struct Block<'a> {
     /// The byte offset of its `{`, or 0 for the body.
     start: usize,
     declared: Vec<&'a str>,
-    /// Whether any name may be declared above in this function: in text that wasn't read, or in a block that may have ended too early.
+    /// Whether any name may be declared above in this declaration: in text that wasn't read, or in a block that may have ended too early.
     may_declare_any: bool,
     /// Whether every path from its start to here has ended, or may have, in text that wasn't read.
     ends: bool,
@@ -319,7 +332,7 @@ impl Block<'_> {
 
 /// Judges the parameters' names, then each node once: a new value's name as the walk enters the node, and anything else as the walk leaves it.
 struct Body<'a> {
-    function: &'a Function<'a>,
+    declaration: &'a Declaration<'a>,
     parse: &'a Parse,
     functions: &'a Functions<'a>,
     /// Whether every declaration of the project is known.
@@ -338,20 +351,24 @@ struct Body<'a> {
 }
 
 impl<'a> Body<'a> {
-    fn new(function: &'a Function<'a>, functions: &'a Functions<'a>, all_known: bool) -> Self {
+    fn new(
+        declaration: &'a Declaration<'a>,
+        functions: &'a Functions<'a>,
+        all_known: bool,
+    ) -> Self {
         let mut body = Self {
-            function,
-            parse: function.parse,
+            declaration,
+            parse: declaration.parse,
             functions,
             all_known,
             names: BTreeMap::new(),
             problems: Vec::new(),
             kept_uses: BTreeMap::new(),
-            block: Block::new(0, function.signature.broken),
+            block: Block::new(0, declaration.signature.broken),
             around: Vec::new(),
             unread: None,
         };
-        for parameter in &function.signature.parameters {
+        for parameter in &declaration.signature.parameters {
             if let Some(name) = parameter.name {
                 body.declare(name, Gives::Value(parameter.kind));
             }
@@ -407,10 +424,17 @@ impl<'a> Body<'a> {
                     self.keep(name);
                 }
             }
+            NodeKind::Expect => {
+                for &value in tree.children(id) {
+                    let problem = self.check_condition(value, "An `expect` takes a");
+                    self.problems.extend(problem);
+                }
+            }
             NodeKind::Block | NodeKind::Else => self.end_block(),
             NodeKind::If => {
                 for &child in tree.children(id) {
-                    self.problems.extend(self.check_condition(child));
+                    let problem = self.check_condition(child, "An `if` condition is");
+                    self.problems.extend(problem);
                 }
                 let has_else = tree.child(id, NodeKind::Else).is_some();
                 // A block that is missing may be one that returns.
@@ -438,7 +462,7 @@ impl<'a> Body<'a> {
         let ended = replace(&mut self.block, around);
         self.block.ifs_blocks_end &= ended.ends;
         // When the function may end further down, so may `ended`, and its names with it.
-        self.block.may_declare_any |= self.function.may_end_below;
+        self.block.may_declare_any |= self.declaration.may_end_below;
         for name in ended.declared {
             if let Some(locals) = self.names.get_mut(name) {
                 locals.pop();
@@ -533,7 +557,7 @@ impl<'a> Body<'a> {
         let text = name.text.as_str();
         // It may mean a parameter: one that wasn't read, or one of a type `fam` doesn't know, which may be a function.
         let may_be_a_function = |local: &Local| matches!(local.gives, Gives::Value(None));
-        if self.function.signature.broken || self.local(name).is_some_and(may_be_a_function) {
+        if self.declaration.signature.broken || self.local(name).is_some_and(may_be_a_function) {
             return Called::Hidden;
         }
         let own = self.functions.get(&(text, private_in(self.parse)));
@@ -634,13 +658,10 @@ impl<'a> Body<'a> {
         Some(Problem::new(Code::WrongType, location, reason))
     }
 
-    /// Judges a child of an `if`, but not the names in it. Only a condition has a type.
-    fn check_condition(&self, id: NodeId) -> Option<Problem> {
+    /// Judges a child of an `if` or an `expect`, but not the names in it. Only a condition has a type. `takes` starts the reason.
+    fn check_condition(&self, id: NodeId, takes: &str) -> Option<Problem> {
         let found = self.type_of(id).filter(|&found| found != Type::Bool)?;
-        let reason = format!(
-            "An `if` condition is `Bool`, and this is `{}`.",
-            found.name()
-        );
+        let reason = format!("{takes} `Bool`, and this is `{}`.", found.name());
         Some(self.wrong_type(id, reason))
     }
 
@@ -648,7 +669,7 @@ impl<'a> Body<'a> {
         let tree = &self.parse.tree;
         let value = tree.children(id).first().copied();
         let given = value.map(|value| self.gives(value));
-        let reason = match (self.function.signature.returns, given) {
+        let reason = match (self.declaration.signature.returns, given) {
             (Gives::Value(Some(wanted)), None) => format!(
                 "This function returns `{}`, and this `return` has no value.",
                 wanted.name()

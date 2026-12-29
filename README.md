@@ -47,7 +47,7 @@ no problems
 
 If your editor saved `hello.fam` with CR LF line endings or without a final line break, `fam check` reports a format problem instead. Run `fam fmt`, which writes the file in the one format, then `fam check` again.
 
-`fam` doesn't read most of the language yet, so it can report problems in code the spec allows. So far it reads functions with parameters, `let`, `if` and `else`, `return`, calls and comparisons, and the types `Bool`, `Int` and `String`, but not every form of them.
+`fam` doesn't read most of the language yet, so it can report problems in code the spec allows. So far it reads functions with parameters, tests of functions, `let`, `if` and `else`, `return`, `expect`, calls and comparisons, and the types `Bool`, `Int` and `String`, but not every form of them.
 
 `fam` also misses problems. For example, it doesn't check a value in a string yet: `"Hello, {name}"` gives no problem, even when nothing is named `name`.
 

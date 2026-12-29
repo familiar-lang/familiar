@@ -1,0 +1,42 @@
+---
+source: tests/fam/cases.rs
+expression: golden
+---
+FAM0012  wrong type                            case.fam:19:12
+         An `expect` takes a `Bool`, and this is `String`.
+
+FAM0012  wrong type                            case.fam:20:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0012  wrong type                            case.fam:21:16
+         `==` compares two values of one type, and these are `String` and `Int`.
+
+FAM0012  wrong type                            case.fam:22:17
+         `<` compares two `Int`s or two `String`s, never a `Bool`.
+
+FAM0015  used before its let                   case.fam:26:20
+         `later` is used before its `let`.
+
+see      case.fam:27:12
+
+FAM0012  wrong type                            case.fam:28:25
+         `same` takes `String` here, and this is `Int`.
+
+see      case.fam:3:10
+
+FAM0009  name style                            case.fam:29:12
+         `Shout` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
+
+FAM0011  unknown name                          case.fam:30:12
+         No parameter or local is named `missing` here. `let` declares a local.
+
+FAM0011  unknown name                          case.fam:31:12
+         No function is named `gone`.
+
+FAM0010  reserved word                         case.fam:36:19
+         `true` is a reserved word, so nothing can have it as its name.
+
+FAM0012  wrong type                            case.fam:40:17
+         `==` compares two values of one type, and these are `Bool` and `Int`.
+
+11 problems

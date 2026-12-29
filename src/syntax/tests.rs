@@ -353,6 +353,26 @@ fn check_ranges_fails_on_a_child_that_holds_no_token() {
 }
 
 #[test]
+#[should_panic(expected = "doesn't start its own declaration")]
+fn check_fails_on_a_declaration_line_inside_a_declaration() {
+    let nodes = vec![
+        node(NodeKind::File, 0..5, &[1]),
+        node(NodeKind::Unread, 0..5, &[]),
+    ];
+    hand_built("type\ntype b", nodes).check("type\ntype b");
+}
+
+#[test]
+#[should_panic(expected = "doesn't start its own declaration")]
+fn check_fails_on_a_declaration_line_in_skipped_text() {
+    let nodes = vec![
+        node(NodeKind::File, 0..3, &[1]),
+        node(NodeKind::Skipped, 0..3, &[]),
+    ];
+    hand_built("type a", nodes).check("type a");
+}
+
+#[test]
 #[should_panic(expected = "the tree prints back the text")]
 fn check_fails_on_another_text() {
     hand_built("say hello", vec![node(NodeKind::File, 0..3, &[])]).check("say jello");

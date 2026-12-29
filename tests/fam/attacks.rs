@@ -688,6 +688,28 @@ fn text_that_goes_on_over_many_lines_is_checked_in_time() {
 }
 
 #[test]
+fn a_test_of_many_lines_is_checked_in_time() {
+    let many = 30_000;
+    let test = |lines: &str| format!("test     \"a\" {{\n{lines}}}\n");
+    // It has no problem. A look from each `expect` to the end of the file is slow here.
+    let expects = test(&("    expect true\n\n".repeat(many) + "    expect true\n"));
+    let givens = test(&"    given say\n".repeat(many));
+    let mixed = test(&"    return\n    expect true\n".repeat(many));
+    // They are one problem.
+    let returns = test(&"    return\n".repeat(100_000));
+    attack_sources(
+        &[
+            ("expects.fam", &expects),
+            ("givens.fam", &givens),
+            ("mixed.fam", &mixed),
+            ("returns.fam", &returns),
+        ],
+        &[("FAM0005", 2 * many + 1)],
+        &[],
+    );
+}
+
+#[test]
 fn broken_project_files_never_crash_fam() {
     let whole = "\u{feff}// a\r\nlanguage 0.1\r\n".as_bytes();
     let odd: [&[u8]; 5] = [

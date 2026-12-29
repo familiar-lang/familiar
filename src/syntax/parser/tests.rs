@@ -1,8 +1,8 @@
 use crate::problems::Code::{NotADeclaration, Syntax};
 use crate::problems::{Code, Position, Problem};
 use crate::syntax::NodeKind::{
-    self, Block, Body, Bool, Call, Comparison, Else, Function, If, Incomplete, Int, Let, Name,
-    Parameter, Parameters, Reassignment, Return, ReturnType, Skipped, Unread,
+    self, Block, Body, Bool, Call, Comparison, Else, Expect, Function, If, Incomplete, Int, Let,
+    Name, Parameter, Parameters, Reassignment, Return, ReturnType, Skipped, Test, Unread,
 };
 use crate::syntax::tests::RESERVED;
 use crate::syntax::{Parse, parse};
@@ -3075,7 +3075,7 @@ fn a_keyword_alone_after_a_function_starts_a_declaration() {
 #[test]
 fn other_declaration_kinds_are_unread() {
     for keyword in [
-        "type", "data", "enum", "const", "external", "provide", "api", "test",
+        "type", "data", "enum", "const", "external", "provide", "api",
     ] {
         let reason = format!("`fam` doesn't read `{keyword}` declarations yet.");
         for (prefix, rest) in [
@@ -3101,6 +3101,79 @@ fn other_declaration_kinds_are_unread() {
             &[(1, Unread, &text)],
             &[(at(1, 1), &reason)],
         );
+    }
+}
+
+#[test]
+fn a_test_holds_its_lines() {
+    let lines =
+        "{\n    let b = 1\n    expect b == 1\n    expect b\n    expect GET \"/a\" answers 404\n}";
+    let text = format!("test \"a\" {lines}");
+    assert_parses(
+        &format!("{text}\n"),
+        &[
+            (1, Test, &text),
+            (2, Body, lines),
+            (3, Let, "let b = 1"),
+            (4, Int, "1"),
+            (3, Expect, "expect b == 1"),
+            (4, Comparison, "b == 1"),
+            (5, Name, "b"),
+            (5, Int, "1"),
+            (3, Expect, "expect b"),
+            (4, Name, "b"),
+            (3, Expect, "expect GET \"/a\" answers 404"),
+            (4, Unread, "GET \"/a\" answers 404"),
+        ],
+        &[(at(5, 12), "`fam` doesn't read route tests yet.")],
+    );
+}
+
+#[test]
+fn a_test_that_breaks_off_is_one_problem() {
+    for (text, position, reason) in [
+        (
+            "test",
+            at(1, 5),
+            "Expected the test's name in double quotes, found the end of the file.",
+        ),
+        (
+            "test\n",
+            at(1, 5),
+            "Expected the test's name in double quotes, found the end of the line.",
+        ),
+        (
+            "test \"a\"\n",
+            at(2, 1),
+            "Expected `{`, found the end of the file.",
+        ),
+        (
+            "test \"a\"\nfunction f() {}\n",
+            at(2, 1),
+            "Expected `{`, found a declaration line.",
+        ),
+        (
+            "test \"a\" {\n",
+            at(1, 10),
+            "Expected `}` to close the body, found the end of the file.",
+        ),
+        (
+            "test \"a\" {\n    expect\n}\n",
+            at(2, 11),
+            "Expected a value, found the end of the line.",
+        ),
+        (
+            "test \"a\" { expect }\n",
+            at(1, 19),
+            "Expected a value, found `}`.",
+        ),
+    ] {
+        let (_, problems) = outline(text);
+        let found: Vec<_> = problems
+            .iter()
+            .map(|problem| (problem.position().unwrap(), problem.reason()))
+            .collect();
+        assert_eq!(found, [(position, reason)], "{text:?}");
     }
 }
 
@@ -3634,6 +3707,34 @@ fn a_declaration_line_inside_a_body_starts_a_new_declaration() {
         &[unclosed],
         None,
     );
+    assert_cut_off(
+        "function f()\n{\n    return g(\n",
+        &[
+            (2, Parameters, "()"),
+            (2, Body, "{\n    return g("),
+            (3, Return, "return g("),
+            (4, Incomplete, "g("),
+        ],
+        &[unclosed],
+        Some("a value"),
+    );
+}
+
+#[test]
+fn every_declaration_keyword_ends_the_declaration_above_it() {
+    for keyword in [
+        "type", "data", "enum", "const", "external", "provide", "function", "api", "test", "main",
+        "mcp",
+    ] {
+        let line = format!("{keyword} \"x\"");
+        let (nodes, _) = outline(&format!("function f()\n{{\n{line}\n"));
+        let declarations: Vec<_> = nodes
+            .iter()
+            .filter(|(depth, ..)| *depth == 1)
+            .map(|(.., text)| text.as_str())
+            .collect();
+        assert_eq!(declarations, ["function f()\n{", &line]);
+    }
 }
 
 #[test]

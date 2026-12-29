@@ -9,6 +9,13 @@ mod tests;
 
 const INDENT: &str = "    ";
 
+const DECLARATION_KEYWORD_WIDTH: usize = 8;
+
+const BLOCK_KEYWORD_WIDTH: usize = 6;
+
+/// As many spaces as the widest keyword is long.
+const PADDING: &str = "        ";
+
 /// `None` when the source has a problem from parsing.
 /// A text stops at the end of the line that takes it over the limit on size, so it is still over it, and `project::write` refuses it.
 fn format(parse: &Parse) -> Option<String> {
@@ -62,7 +69,7 @@ pub(crate) fn trim_comment(text: &str) -> &str {
 struct Line<'a> {
     depth: usize,
     blank_above: bool,
-    /// Each is a token's text or one space.
+    /// Each is a token's text, one space, or the spaces that pad the line's first word.
     pieces: Vec<&'a str>,
 }
 
@@ -141,11 +148,15 @@ impl<'a> Layout<'a> {
                 }
                 line.pieces.push(text);
             }
-            _ => self.lines.push(Line {
-                depth: self.depth,
-                blank_above: self.blank_above(kind),
-                pieces: vec![text],
-            }),
+            _ => {
+                let mut pieces = vec![text];
+                pieces.extend(PADDING.get(text.len()..self.keyword_width(kind)));
+                self.lines.push(Line {
+                    depth: self.depth,
+                    blank_above: self.blank_above(kind),
+                    pieces,
+                });
+            }
         }
         if matches!(kind, TokenKind::OpenParen | TokenKind::OpenBrace) {
             self.depth += 1;
@@ -162,8 +173,19 @@ impl<'a> Layout<'a> {
             (_, TokenKind::Comment) => self.breaks > 0,
             (Some(TokenKind::OpenBrace), TokenKind::CloseBrace) => false,
             (Some(TokenKind::Comment), _) | (_, TokenKind::CloseBrace) => true,
-            (_, TokenKind::OpenBrace) => self.open_nodes.last() == Some(&NodeKind::Body),
+            (_, TokenKind::OpenBrace) => self
+                .open_nodes
+                .ends_with(&[NodeKind::Function, NodeKind::Body]),
             _ => self.starts_item,
+        }
+    }
+
+    /// The width that a token of `kind` is padded to when it starts a line, or 0 when it isn't padded.
+    fn keyword_width(&self, kind: TokenKind) -> usize {
+        match self.open_nodes.as_slice() {
+            [.., NodeKind::Test] if kind != TokenKind::Comment => DECLARATION_KEYWORD_WIDTH,
+            [.., NodeKind::Test, NodeKind::Body, _] => BLOCK_KEYWORD_WIDTH,
+            _ => 0,
         }
     }
 

@@ -58,6 +58,26 @@ fn fmt_writes_a_source_with_a_problem_from_checking() {
 }
 
 #[test]
+fn fmt_writes_a_test_unless_it_has_a_problem_from_parsing() {
+    let dir = project(&[("a.fam", b"test \"a\"\n{\n  expect  1\n}\n")]);
+    let run = fam(dir.path(), &["fmt"]);
+    assert_eq!(
+        (run.code, run.stdout.as_str(), run.stderr.as_str()),
+        (0, "wrote a.fam\n", "")
+    );
+    assert_eq!(
+        bytes(&dir.path().join("a.fam")),
+        b"test     \"a\" {\n    expect 1\n}\n"
+    );
+    for left in ["test \"a\"\n{\n  return\n}\n", "private test \"a\"\n{}\n"] {
+        let dir = project(&[("a.fam", left.as_bytes())]);
+        let run = fam(dir.path(), &["fmt"]);
+        assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{left}");
+        assert_eq!(bytes(&dir.path().join("a.fam")), left.as_bytes(), "{left}");
+    }
+}
+
+#[test]
 fn fmt_leaves_a_file_with_a_syntax_problem_and_exits_1() {
     let a = "// Greets.\r\nfunction greet( -> String\r\n";
     let b = "say hello\r\n";

@@ -13,14 +13,17 @@ const PATH: &str = "fuzz.fam";
 /// - An entry uses the names that the others declare, so that the checker knows most of them.
 /// - A line that parses only with the one right after it shares its entry. Many entries break a line where the one format doesn't, so a checker that goes by the layout is found. A comment before such a break would keep it in the one format too.
 /// - A `}` that starts an entry ends a block, and the entry is left out when no block is open. A `{` that ends an entry opens one. So no entry opens two, and no comment follows that `{` or ends in one.
-/// - All that is open is closed before a declaration line, and at the end. So a function's entry ends in its `{`, below any header line. A declaration that holds no statements, such as a constant or a `data`, shares its entry with a function below it.
+/// - All that is open is closed before a declaration line, and at the end. So the entry of a function or a test ends in its `{`, below any header line. A declaration that holds no statements, such as a constant or a `data`, shares its entry with a function below it.
+/// - An entry is left out when the declaration above can't hold its first line: a `given` or an `expect` in a function, and in a test anything but those, a `let`, a comment and a blank line.
 ///
 /// Nothing fails when an entry breaks one of these rules. Fewer sources parse, or the target finds less.
-const LINES: [&str; 28] = [
+const LINES: [&str; 32] = [
     "function f(a: Int, b: Bool) -> Int\n{",
     "function g(b:\nInt,\na: String) -> Bool\n{",
     "private function h(a: Date)\n{",
     "function k() {",
+    "test \"a\" {",
+    "test \"b\"\n{",
     "if a\n{",
     "if a == b // c\n{",
     "if b { return a } else { return b }",
@@ -43,15 +46,18 @@ const LINES: [&str; 28] = [
     "return a(b)",
     "return Int(a)",
     "return b >= true",
+    "expect a",
+    "expect f(a, b) ==\n1",
     "// c",
     "",
 ];
 
-/// Like `LINES`, for entries that give a problem from parsing.
-const RARE_LINES: [&str; 11] = [
+/// Like `LINES`, for entries that give a problem from parsing. A declaration line below another line breaks off the declaration above it.
+const RARE_LINES: [&str; 16] = [
     "private function h(a: Date)\naccess   public\n{",
     "private function h(a: Date)\nuses     Clock,\n{",
     "function k {",
+    "private test \"c\"\nuses     Clock\n{",
     "data D\n{",
     "if a",
     "if a && b {",
@@ -60,6 +66,10 @@ const RARE_LINES: [&str; 11] = [
     "for a in b {",
     "let c =",
     "let a = 1; return a",
+    "given k() returns a",
+    "expect f(a, b)\nfails NotFound",
+    "return g(a,\nfunction k() {",
+    "let c =\ntest \"d\" {",
 ];
 
 /// Runs one file's bytes through all that `fam check` does with one source, from decoding to rendering.
@@ -137,13 +147,27 @@ fn built(bytes: &[u8]) -> String {
     let picked = bytes
         .iter()
         .filter_map(|&byte| entries.clone().nth(byte.into()));
+    let is_declaration = |line: &&str| declaration_start(line) == Start::DeclarationLine;
     let mut source = String::new();
     let mut open = 0;
+    let mut in_test = false;
     for entry in LINES.iter().take(1).chain(picked) {
         let first_line = entry.lines().next().unwrap_or_default();
-        if declaration_start(first_line) == Start::DeclarationLine {
+        if is_declaration(&first_line) {
             source.push_str(&"}\n".repeat(open));
+        } else {
+            let is_held = match first_line.split(' ').next() {
+                Some("let" | "//" | "") => true,
+                Some("given" | "expect") => in_test,
+                _ => !in_test,
+            };
+            if !is_held {
+                continue;
+            }
+        }
+        if let Some(line) = entry.lines().rfind(is_declaration) {
             open = 0;
+            in_test = line.contains("test");
         }
         if entry.starts_with('}') {
             // The outermost `{` is the declaration's own.

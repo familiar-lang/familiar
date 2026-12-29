@@ -12,6 +12,8 @@ const HEADER_WORDS: [&str; 4] = ["uses", "fails", "requires", "ensures"];
 /// The first release's header words that no function has. A later one, such as `limit`, is a likely name too, so it isn't here.
 const OTHER_HEADER_WORDS: [&str; 5] = ["audit", "where", "access", "caller", "gives"];
 
+const TEST_LINE_WORDS: [&str; 3] = ["let", "given", "expect"];
+
 /// The problems are in the order found.
 pub(super) fn parse_file(
     path: &str,
@@ -157,11 +159,17 @@ impl Parser<'_> {
     fn declaration(&mut self, start: usize) {
         self.place = Place::Declaration;
         self.reserved_names.clear();
+        let first = self.next_token_index;
         if self.next_word() == Some("private") {
             self.advance();
+            if self.next_word() == Some("test") {
+                let reason = "A test is never `private`.".to_owned();
+                self.report(first, Code::Syntax, reason);
+            }
         }
         let node = match self.next_word() {
             Some("function") => self.function(start),
+            Some("test") => self.test(start),
             _ => self.unread_declaration(start),
         };
         if self.require_end(ends_line).is_err() {
@@ -232,6 +240,36 @@ impl Parser<'_> {
         }
     }
 
+    /// The next token is the keyword.
+    fn test(&mut self, start: usize) -> NodeId {
+        let node = self.tree.add(self.tree.root(), NodeKind::Test, start);
+        self.advance();
+        if self.test_first_lines(node).is_err() {
+            // Nothing above a test's body holds a `{` of its own, so the first one opens the body.
+            self.skip(node, is_open_brace);
+        }
+        if self.peek() == Some(TokenKind::OpenBrace) {
+            self.body(node);
+        }
+        node
+    }
+
+    /// Reads from the test's name up to the `{` of its body.
+    fn test_first_lines(&mut self, test: NodeId) -> Result<(), Unexpected> {
+        self.require(TokenKind::String, "the test's name in double quotes")?;
+        self.take_until(is_code);
+        if let Some(word) = self.next_token().filter(|token| starts_header_line(token)) {
+            let reason = format!("A test has no `{}` line.", word.text);
+            self.report(self.next_token_index, Code::HeaderLine, reason);
+            self.take_header_lines(test);
+        }
+        if self.peek() == Some(TokenKind::OpenBrace) {
+            Ok(())
+        } else {
+            Err(self.expected("`{`"))
+        }
+    }
+
     /// The next token is the first line's word. Only that line gives a problem, since the lines under it aren't read.
     fn header_lines(&mut self, function: NodeId) {
         let start = self.next_token_index;
@@ -244,7 +282,12 @@ impl Parser<'_> {
             }
             _ => self.report_unread(start, "header lines"),
         }
-        let node = self.start(function, NodeKind::Unread);
+        self.take_header_lines(function);
+    }
+
+    /// The next token is the first line's word.
+    fn take_header_lines(&mut self, declaration: NodeId) {
+        let node = self.start(declaration, NodeKind::Unread);
         self.take_until(header_lines_end());
         self.end(node);
     }
@@ -390,9 +433,10 @@ impl Parser<'_> {
     }
 
     /// The next token is the `{`. A body with no `}` runs to the end of the text to read, and so does each block open there.
-    fn body(&mut self, function: NodeId) {
+    fn body(&mut self, declaration: NodeId) {
+        let is_test = self.tree.kind(declaration) == NodeKind::Test;
         let open = self.next_token_index;
-        let body = self.start(function, NodeKind::Body);
+        let body = self.start(declaration, NodeKind::Body);
         self.advance();
         // The innermost last.
         let mut blocks: Vec<OpenBlock> = Vec::new();
@@ -411,6 +455,8 @@ impl Parser<'_> {
                 };
                 self.end_block(&block);
                 blocks.extend(self.after_block(&block));
+            } else if is_test {
+                self.test_line(body);
             } else {
                 blocks.extend(self.statement(innermost));
             }
@@ -495,9 +541,6 @@ impl Parser<'_> {
                 return self.condition(node);
             }
             Some("return") => self.return_statement(parent),
-            Some("let") if self.after_next().is_some_and(|token| token.text == "_") => {
-                self.unread(start, parent, "`let _`", statement_end(0));
-            }
             Some("let") => self.let_statement(parent),
             Some(_) if self.gives_new_value() => self.reassignment(parent),
             Some("else" | "in" | "true" | "false" | "none") | None => {
@@ -507,6 +550,60 @@ impl Parser<'_> {
             Some(_) => self.unread(start, parent, "this statement", statement_end(0)),
         }
         None
+    }
+
+    fn test_line(&mut self, body: NodeId) {
+        let start = self.next_token_index;
+        match self.next_word() {
+            Some("let") => self.let_statement(body),
+            Some("expect") => self.expect_line(body),
+            Some("given") => self.unread(start, body, "`given` lines", test_line_end()),
+            _ => {
+                let words = listed(&TEST_LINE_WORDS, "and");
+                let reason = format!("A test holds {words} lines, and nothing else.");
+                self.report(start, Code::Syntax, reason);
+                self.skip(body, test_line_end());
+            }
+        }
+    }
+
+    /// The next token is the `expect`.
+    fn expect_line(&mut self, body: NodeId) {
+        let node = self.start(body, NodeKind::Expect);
+        self.advance();
+        if let Some(tests) = self.other_test() {
+            self.unread(self.next_token_index, node, tests, test_line_end());
+        } else if self.expression(node, |_| test_line_end())
+            && (self.expect_goes_on() || self.value_goes_on("a line of the test"))
+        {
+            self.rest_of_value(node, test_line_end());
+        }
+        self.end(node);
+    }
+
+    /// The kind of test that starts at the next token, right after an `expect`, when `fam` doesn't read that kind yet.
+    fn other_test(&self) -> Option<&'static str> {
+        match (self.next_word()?, self.after_next()?.kind) {
+            (
+                "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "QUERY" | "OPTIONS",
+                TokenKind::String,
+            ) => Some("route tests"),
+            ("tool", TokenKind::Name) => Some("tool tests"),
+            ("run", TokenKind::Name) => Some("run tests"),
+            _ => None,
+        }
+    }
+
+    /// Whether a word that isn't read goes on from the value of an `expect`: any at the next token, or a `fails` or a `within` as the next code. Goes to it and reports it.
+    fn expect_goes_on(&mut self) -> bool {
+        self.take_to_code(|token| matches!(token.text.as_str(), "fails" | "within"));
+        let Some(word @ ("fails" | "succeeds" | "called" | "not" | "within")) = self.next_word()
+        else {
+            return false;
+        };
+        let form = format!("`{word}` after an `expect`");
+        self.report_unread(self.next_token_index, &form);
+        true
     }
 
     /// Whether the next token is a name with a `=` after it on its line.
@@ -527,6 +624,10 @@ impl Parser<'_> {
 
     /// The next token is the `let`. When it breaks off before its `=`, all of it is skipped.
     fn let_statement(&mut self, parent: NodeId) {
+        if self.after_next().is_some_and(|token| token.text == "_") {
+            self.unread(self.next_token_index, parent, "`let _`", statement_end(0));
+            return;
+        }
         let node = self.start(parent, NodeKind::Let);
         self.advance();
         if self.local(node).is_err() {
@@ -577,12 +678,21 @@ impl Parser<'_> {
 
     /// Reads the expression a statement ends with, to the end of the statement.
     fn last_expression(&mut self, parent: NodeId) {
-        if self.expression(parent, statement_end) {
-            if self.require_end(statement_end(0)).is_ok() && self.take_to_code(goes_on_from_value) {
-                self.expected("a statement");
-            }
+        if self.expression(parent, statement_end) && self.value_goes_on("a statement") {
             self.rest_of_value(parent, statement_end(0));
         }
+    }
+
+    /// Whether text goes on from the value just read, on its line or below it. Goes to it and reports it. `below` is what was expected on the line below.
+    fn value_goes_on(&mut self, below: &str) -> bool {
+        if self.require_end(statement_end(0)).is_err() {
+            return true;
+        }
+        let goes_on = self.take_to_code(goes_on_from_value);
+        if goes_on {
+            self.expected(below);
+        }
+        goes_on
     }
 
     /// Reads one expression into a node, `parent`'s last child, and reports what is wrong with it. A comment between the code before it and its first token counts as one inside it.
@@ -1097,16 +1207,27 @@ fn expressions_end(mut ends: impl FnMut(&Token) -> bool) -> impl FnMut(&Token) -
     })
 }
 
-/// What ends a function's header lines: the `{` of its body. One that starts a line is always the body's, so a header line that breaks off doesn't take it.
+/// What ends a declaration's header lines: the `{` of its body. One that starts a line is always the body's, so a header line that breaks off doesn't take it.
 fn header_lines_end() -> impl FnMut(&Token) -> bool {
-    let mut starts_line = false;
-    expressions_end(move |token| {
-        let opens = starts_line && is_open_brace(token);
+    expressions_end(starts_line(is_open_brace))
+}
+
+/// What ends text of a test that isn't read: the `}` of the body, or a line that starts with one of `TEST_LINE_WORDS`, also inside an open bracket. Its own blocks are taken whole.
+fn test_line_end() -> impl FnMut(&Token) -> bool {
+    let mut starts_test_line = starts_line(|token| TEST_LINE_WORDS.contains(&token.text.as_str()));
+    outside_braces(move |token| starts_test_line(token) || token.kind == TokenKind::CloseBrace)
+}
+
+/// Says of each token in turn whether it is `wanted` and starts a line. The first one starts none.
+fn starts_line(wanted: fn(&Token) -> bool) -> impl FnMut(&Token) -> bool {
+    let mut at_start = false;
+    move |token| {
+        let found = at_start && wanted(token);
         if token.kind != TokenKind::Space {
-            starts_line = token.kind == TokenKind::Newline;
+            at_start = token.kind == TokenKind::Newline;
         }
-        opens
-    })
+        found
+    }
 }
 
 /// What ends the text of a parameter's type: the `,` or `)` after the parameter, the `{` of the body, or an `->` that isn't right after a `)`.
