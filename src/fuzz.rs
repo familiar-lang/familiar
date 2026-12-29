@@ -62,21 +62,20 @@ const RARE_LINES: [&str; 11] = [
     "let a = 1; return a",
 ];
 
-/// Runs one file's bytes through decoding, parsing, the format check, the checker and rendering, as `fam check` does.
+/// Runs one file's bytes through all that `fam check` does with one source, from decoding to rendering.
 ///
 /// # Panics
 ///
 /// Only when `Tree::check` fails, or the formatter finds a source with no problem from parsing that closes what it didn't open.
 pub fn source(bytes: &[u8]) {
-    let problems = match project::decode(PATH, bytes) {
+    let mut problems = Vec::new();
+    match project::decode(PATH, bytes) {
         Ok(text) => {
-            let mut problems = Vec::new();
             let parse = cli::parse(PATH, text, &mut problems);
             problems.extend(checked(text, &parse));
-            problems
         }
-        Err(problem) => vec![*problem],
-    };
+        Err(problem) => problems.push(*problem),
+    }
     let report = Report::new(problems);
     report.text();
     report.json();

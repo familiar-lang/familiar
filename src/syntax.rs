@@ -90,7 +90,7 @@ pub(crate) struct Parse {
 }
 
 impl Parse {
-    /// Whether parsing found no problem. It stays so once `problems` are taken out.
+    /// Whether parsing found no problem, also once `problems` were taken out.
     pub(crate) fn is_whole(&self) -> bool {
         self.is_whole
     }

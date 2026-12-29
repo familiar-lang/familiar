@@ -212,13 +212,10 @@ fn run_fmt(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, Too
         return Ok(0);
     }
     let root = find_project(cwd, "fmt")?;
-    let project::Project {
-        sources,
-        mut problems,
-        all_read: _,
-    } = project::read(&root)?;
+    let project = project::read(&root)?;
+    let mut problems = project.problems;
     let mut wrote = false;
-    for source in &sources {
+    for source in &project.sources {
         let parse = syntax::parse(source.path(), source.text());
         if let Some(text) = fmt::rewrite(source.text(), &parse) {
             if let Some(problem) = project::write(&root, source, &text)? {

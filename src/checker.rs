@@ -118,7 +118,7 @@ impl<'a> Signature<'a> {
 }
 
 /// What a problem hides is unknown, and a check that meets something unknown finds nothing wrong.
-/// `parses` must be sorted by path as text, since a clash is at the later of two functions. `all_read` says whether they are of every source of the project.
+/// `parses` must be sorted by the path's bytes, since a clash is at the later of two functions. `all_read` says whether `parses` holds every source of the project.
 pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
     let mut unknown_types = Vec::new();
     let functions = read_functions(parses, &mut unknown_types);
@@ -131,7 +131,7 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
     problems
 }
 
-/// In the order of the paths and of the text.
+/// In the order of `parses`, then of the text.
 fn read_functions<'a>(parses: &'a [Parse], unknown_types: &mut Vec<Problem>) -> Vec<Function<'a>> {
     let mut functions = Vec::new();
     for parse in parses {
