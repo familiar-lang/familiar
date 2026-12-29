@@ -6,7 +6,7 @@ use tempfile::TempDir;
 use super::{
     Source, check_project_file, find, is_source, list, read, read_at_most, refuse_hard_links, write,
 };
-use crate::problems::{Code, Position};
+use crate::problems::{Code, Position, Problem};
 use crate::tests::files::{
     FILE_LIMIT, bytes, link_file, link_folder, make_read_only, project, set_read_only,
 };
@@ -288,16 +288,9 @@ fn a_name_is_a_source_by_its_exact_extension() {
 #[test]
 fn the_walk_takes_names_in_byte_order_so_capitals_come_first() {
     let dir = project(&[("a/x.fam", b"\xff"), ("B/x.fam", b"\xff")]);
-    let project = read(dir.path()).unwrap();
-    let problems: Vec<_> = project
-        .problems
-        .iter()
-        .map(|problem| (problem.code(), problem.path()))
-        .collect();
-    assert_eq!(
-        problems,
-        [(Code::NotUtf8, "B/x.fam"), (Code::NotUtf8, "a/x.fam")]
-    );
+    let problems = read(dir.path()).unwrap().problems;
+    let paths: Vec<_> = problems.iter().map(Problem::path).collect();
+    assert_eq!(paths, ["B/x.fam", "a/x.fam"]);
 }
 
 #[test]
@@ -430,6 +423,7 @@ fn reading_gives_each_utf8_source_in_path_order() {
     let dir = project(&[
         ("b.fam", b"// b\n"),
         ("a/x.fam", b"// x\r\n"),
+        ("a-b.fam", b"// a-b\n"),
         ("a/bad.fam", b"\xff"),
     ]);
     let project = read(dir.path()).unwrap();
@@ -438,7 +432,14 @@ fn reading_gives_each_utf8_source_in_path_order() {
         .iter()
         .map(|source| (source.path.as_str(), source.text.as_str()))
         .collect();
-    assert_eq!(sources, [("a/x.fam", "// x\r\n"), ("b.fam", "// b\n")]);
+    assert_eq!(
+        sources,
+        [
+            ("a-b.fam", "// a-b\n"),
+            ("a/x.fam", "// x\r\n"),
+            ("b.fam", "// b\n")
+        ]
+    );
     let problems: Vec<_> = project
         .problems
         .iter()

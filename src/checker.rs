@@ -162,7 +162,7 @@ fn knows_every_declaration(parse: &Parse) -> bool {
     declarations.all(|&id| tree.child(id, NodeKind::Parameters).is_some())
 }
 
-/// `problems` gains the clashes and the problems of a name's style.
+/// `problems` gains the clashes and the problems of a function name's style.
 fn by_name<'a>(functions: &'a [Function<'a>], problems: &mut Vec<Problem>) -> Functions<'a> {
     // A problem names the first function of a group, so only that one is kept, and none is searched for.
     let mut first: BTreeMap<(&str, Group), (usize, &Parse, &Token)> = BTreeMap::new();
