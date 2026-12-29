@@ -45,7 +45,7 @@ struct Parser<'a> {
     /// The index after the last token of code that `advance` took.
     code_end: usize,
     place: Place,
-    /// The reserved words that are names in scope in the declaration being read. One in the skipped text of its first lines counts too, since it may be a name. Each is there once, in the order given.
+    /// The reserved words that are names in scope in the declaration being read. One in the skipped text of a function's first lines counts too, since it may be a name. Each is there once, in the order given.
     reserved_names: Vec<String>,
 }
 
@@ -159,12 +159,12 @@ impl Parser<'_> {
     fn declaration(&mut self, start: usize) {
         self.place = Place::Declaration;
         self.reserved_names.clear();
-        let first = self.next_token_index;
         if self.next_word() == Some("private") {
+            let private = self.next_token_index;
             self.advance();
             if self.next_word() == Some("test") {
                 let reason = "A test is never `private`.".to_owned();
-                self.report(first, Code::Syntax, reason);
+                self.report(private, Code::Syntax, reason);
             }
         }
         let node = match self.next_word() {
@@ -229,22 +229,15 @@ impl Parser<'_> {
         }) {
             return Err(self.expected("`->` and a type, or `{`"));
         }
-        self.take_until(is_code);
-        if self.next_token().is_some_and(starts_header_line) {
-            self.header_lines(function);
-        }
-        if self.peek() == Some(TokenKind::OpenBrace) {
-            Ok(())
-        } else {
-            Err(self.expected("`{`"))
-        }
+        self.header_lines(function)
     }
 
     /// The next token is the keyword.
     fn test(&mut self, start: usize) -> NodeId {
         let node = self.tree.add(self.tree.root(), NodeKind::Test, start);
         self.advance();
-        if self.test_first_lines(node).is_err() {
+        let name = self.require(TokenKind::String, "the test's name in double quotes");
+        if name.and_then(|()| self.header_lines(node)).is_err() {
             // Nothing above a test's body holds a `{` of its own, so the first one opens the body.
             self.skip(node, is_open_brace);
         }
@@ -254,42 +247,34 @@ impl Parser<'_> {
         node
     }
 
-    /// Reads from the test's name up to the `{` of its body.
-    fn test_first_lines(&mut self, test: NodeId) -> Result<(), Unexpected> {
-        self.require(TokenKind::String, "the test's name in double quotes")?;
+    /// Reads from the end of a declaration's first line up to the `{` of its body. Only the first header line gives a problem, since the lines under it aren't read.
+    fn header_lines(&mut self, declaration: NodeId) -> Result<(), Unexpected> {
         self.take_until(is_code);
-        if let Some(word) = self.next_token().filter(|token| starts_header_line(token)) {
-            let reason = format!("A test has no `{}` line.", word.text);
-            self.report(self.next_token_index, Code::HeaderLine, reason);
-            self.take_header_lines(test);
+        if self.next_token().is_some_and(starts_header_line) {
+            let is_test = self.tree.kind(declaration) == NodeKind::Test;
+            let start = self.next_token_index;
+            match self.next_word() {
+                Some(word) if is_test => {
+                    let reason = format!("A test has no `{word}` line.");
+                    self.report(start, Code::HeaderLine, reason);
+                }
+                Some(word) if OTHER_HEADER_WORDS.contains(&word) => {
+                    let own = listed(&HEADER_WORDS, "and");
+                    let reason =
+                        format!("A function has no `{word}` line. Its header lines are {own}.");
+                    self.report(start, Code::HeaderLine, reason);
+                }
+                _ => self.report_unread(start, "header lines"),
+            }
+            let node = self.start(declaration, NodeKind::Unread);
+            self.take_until(header_lines_end());
+            self.end(node);
         }
         if self.peek() == Some(TokenKind::OpenBrace) {
             Ok(())
         } else {
             Err(self.expected("`{`"))
         }
-    }
-
-    /// The next token is the first line's word. Only that line gives a problem, since the lines under it aren't read.
-    fn header_lines(&mut self, function: NodeId) {
-        let start = self.next_token_index;
-        match self.next_word() {
-            Some(word) if OTHER_HEADER_WORDS.contains(&word) => {
-                let own = listed(&HEADER_WORDS, "and");
-                let reason =
-                    format!("A function has no `{word}` line. Its header lines are {own}.");
-                self.report(start, Code::HeaderLine, reason);
-            }
-            _ => self.report_unread(start, "header lines"),
-        }
-        self.take_header_lines(function);
-    }
-
-    /// The next token is the first line's word.
-    fn take_header_lines(&mut self, declaration: NodeId) {
-        let node = self.start(declaration, NodeKind::Unread);
-        self.take_until(header_lines_end());
-        self.end(node);
     }
 
     /// Takes the name a declaration, a parameter or a local gives. With `may_be_below`, what follows the name may stand on a line below, and the line breaks and comments before it are taken too.
@@ -594,7 +579,7 @@ impl Parser<'_> {
         }
     }
 
-    /// Whether a word that isn't read goes on from the value of an `expect`: any at the next token, or a `fails` or a `within` as the next code. Goes to it and reports it.
+    /// Whether one of the words that go on from the value of an `expect` comes after the value just read: each of them as the next token, and `fails` and `within` as the next code too. Goes to it and reports it, since `fam` reads none of them yet.
     fn expect_goes_on(&mut self) -> bool {
         self.take_to_code(|token| matches!(token.text.as_str(), "fails" | "within"));
         let Some(word @ ("fails" | "succeeds" | "called" | "not" | "within")) = self.next_word()

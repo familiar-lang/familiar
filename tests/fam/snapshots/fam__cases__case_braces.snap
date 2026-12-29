@@ -8,63 +8,69 @@ FAM0013  missing return                        case.fam:6:1
 FAM0004  not a declaration                     case.fam:8:1
          A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
 
-FAM0005  syntax problem                        case.fam:18:23
+FAM0013  missing return                        case.fam:14:2
+         This function returns `Int`, and its body can end here without a `return`.
+
+FAM0004  not a declaration                     case.fam:19:1
+         A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
+
+FAM0005  syntax problem                        case.fam:26:23
          Expected `{`, found a comment.
 
-FAM0004  not a declaration                     case.fam:23:5
+FAM0004  not a declaration                     case.fam:31:5
          A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
 
-FAM0005  syntax problem                        case.fam:29:22
+FAM0005  syntax problem                        case.fam:37:22
          Expected `{`, found `:`.
 
-FAM0004  not a declaration                     case.fam:36:5
+FAM0004  not a declaration                     case.fam:44:5
          A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
 
-FAM0005  syntax problem                        case.fam:42:9
+FAM0005  syntax problem                        case.fam:50:9
          `fam` doesn't read this statement yet.
-
-FAM0004  not a declaration                     case.fam:47:5
-         A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
 
 FAM0004  not a declaration                     case.fam:55:5
          A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
 
-FAM0005  syntax problem                        case.fam:61:23
-         Expected `{`, found a comment.
-
-FAM0004  not a declaration                     case.fam:66:5
+FAM0004  not a declaration                     case.fam:63:5
          A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
 
-FAM0005  syntax problem                        case.fam:67:5
-         `fam` doesn't read `const` declarations yet.
-
-FAM0015  used before its let                   case.fam:76:21
-         `size` is used before its `let`.
-
-see      case.fam:83:13
-
-FAM0005  syntax problem                        case.fam:78:27
+FAM0005  syntax problem                        case.fam:69:23
          Expected `{`, found a comment.
 
-FAM0014  argument count                        case.fam:83:20
+FAM0004  not a declaration                     case.fam:74:5
+         A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
+
+FAM0005  syntax problem                        case.fam:75:5
+         `fam` doesn't read `const` declarations yet.
+
+FAM0015  used before its let                   case.fam:84:21
+         `size` is used before its `let`.
+
+see      case.fam:91:13
+
+FAM0005  syntax problem                        case.fam:86:27
+         Expected `{`, found a comment.
+
+FAM0014  argument count                        case.fam:91:20
          `noReturn` takes 0 arguments, and this call passes 1.
 
 see      case.fam:3:10
 
-FAM0016  reassigned                            case.fam:84:9
+FAM0016  reassigned                            case.fam:92:9
          `count` can't change. Give the new value its own `let` with another name, or inside an `if`, `return` it there, which skips the lines below.
 
-see      case.fam:73:57
+see      case.fam:81:57
 
-FAM0012  wrong type                            case.fam:87:16
+FAM0012  wrong type                            case.fam:95:16
          This function returns `Int`, and this is `Bool`.
 
-FAM0004  not a declaration                     case.fam:90:5
+FAM0004  not a declaration                     case.fam:98:5
          A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
 
-FAM0015  used before its let                   case.fam:99:17
+FAM0015  used before its let                   case.fam:107:17
          `size` is used before its `let`.
 
-see      case.fam:100:9
+see      case.fam:108:9
 
-19 problems
+21 problems

@@ -52,7 +52,7 @@ const LINES: [&str; 32] = [
     "",
 ];
 
-/// Like `LINES`, for entries that give a problem from parsing. A declaration line below another line breaks off the declaration above it.
+/// Like `LINES`, for entries that give a problem from parsing. Nothing is closed before a declaration line that isn't the first of its entry, so it breaks off the declaration above it.
 const RARE_LINES: [&str; 16] = [
     "private function h(a: Date)\naccess   public\n{",
     "private function h(a: Date)\nuses     Clock,\n{",
@@ -153,17 +153,13 @@ fn built(bytes: &[u8]) -> String {
     let mut in_test = false;
     for entry in LINES.iter().take(1).chain(picked) {
         let first_line = entry.lines().next().unwrap_or_default();
+        let first_word = first_line.split(' ').next().unwrap_or_default();
+        let in_either = matches!(first_word, "let" | "//" | "");
+        let only_in_a_test = matches!(first_word, "given" | "expect");
         if is_declaration(&first_line) {
             source.push_str(&"}\n".repeat(open));
-        } else {
-            let is_held = match first_line.split(' ').next() {
-                Some("let" | "//" | "") => true,
-                Some("given" | "expect") => in_test,
-                _ => !in_test,
-            };
-            if !is_held {
-                continue;
-            }
+        } else if !in_either && only_in_a_test != in_test {
+            continue;
         }
         if let Some(line) = entry.lines().rfind(is_declaration) {
             open = 0;

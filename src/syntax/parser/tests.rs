@@ -4,7 +4,7 @@ use crate::syntax::NodeKind::{
     self, Block, Body, Bool, Call, Comparison, Else, Expect, Function, If, Incomplete, Int, Let,
     Name, Parameter, Parameters, Reassignment, Return, ReturnType, Skipped, Test, Unread,
 };
-use crate::syntax::tests::RESERVED;
+use crate::syntax::tests::{KEYWORDS, RESERVED};
 use crate::syntax::{Parse, parse};
 use crate::tests::files::FORMATTED;
 use crate::tests::{PATH, at};
@@ -59,7 +59,11 @@ fn assert_nodes(text: &str, nodes: &[(usize, NodeKind, &str)]) -> Vec<Problem> {
 
 /// Asserts `nodes` as `assert_nodes` does, and that `problems` is every problem, in order of position, each a FAM0005 given as its position and its reason.
 fn assert_parses(text: &str, nodes: &[(usize, NodeKind, &str)], problems: &[(Position, &str)]) {
-    let found = assert_nodes(text, nodes);
+    assert_problems(text, &assert_nodes(text, nodes), problems);
+}
+
+/// Asserts that `found`, the problems of `text`, are `problems`, given as for `assert_parses`.
+fn assert_problems(text: &str, found: &[Problem], problems: &[(Position, &str)]) {
     let found: Vec<_> = found
         .iter()
         .map(|problem| {
@@ -3168,12 +3172,7 @@ fn a_test_that_breaks_off_is_one_problem() {
             "Expected a value, found `}`.",
         ),
     ] {
-        let (_, problems) = outline(text);
-        let found: Vec<_> = problems
-            .iter()
-            .map(|problem| (problem.position().unwrap(), problem.reason()))
-            .collect();
-        assert_eq!(found, [(position, reason)], "{text:?}");
+        assert_problems(text, &outline(text).1, &[(position, reason)]);
     }
 }
 
@@ -3722,10 +3721,7 @@ fn a_declaration_line_inside_a_body_starts_a_new_declaration() {
 
 #[test]
 fn every_declaration_keyword_ends_the_declaration_above_it() {
-    for keyword in [
-        "type", "data", "enum", "const", "external", "provide", "function", "api", "test", "main",
-        "mcp",
-    ] {
+    for keyword in KEYWORDS {
         let line = format!("{keyword} \"x\"");
         let (nodes, _) = outline(&format!("function f()\n{{\n{line}\n"));
         let declarations: Vec<_> = nodes

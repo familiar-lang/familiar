@@ -1,3 +1,5 @@
+use std::iter::repeat_n;
+
 use crate::problems::{BYTE_ORDER_MARK, Location, Problem};
 use crate::project::is_over_limit;
 use crate::syntax::{NodeKind, Parse, Step, TokenKind};
@@ -12,9 +14,6 @@ const INDENT: &str = "    ";
 const DECLARATION_KEYWORD_WIDTH: usize = 8;
 
 const BLOCK_KEYWORD_WIDTH: usize = 6;
-
-/// As many spaces as the widest keyword is long.
-const PADDING: &str = "        ";
 
 /// `None` when the source has a problem from parsing.
 /// A text stops at the end of the line that takes it over the limit on size, so it is still over it, and `project::write` refuses it.
@@ -69,7 +68,7 @@ pub(crate) fn trim_comment(text: &str) -> &str {
 struct Line<'a> {
     depth: usize,
     blank_above: bool,
-    /// Each is a token's text, one space, or the spaces that pad the line's first word.
+    /// Each is a token's text or one space.
     pieces: Vec<&'a str>,
 }
 
@@ -87,7 +86,7 @@ struct Layout<'a> {
     last: Option<TokenKind>,
     /// Counted since `last`.
     breaks: usize,
-    /// Whether a declaration or a statement started after `last`.
+    /// Whether a declaration, a statement or a line of a test started after `last`.
     starts_item: bool,
 }
 
@@ -117,7 +116,7 @@ impl<'a> Layout<'a> {
         }
     }
 
-    /// Whether the innermost node holds declarations or statements.
+    /// Whether the innermost node holds declarations, statements or the lines of a test.
     fn holds_items(&self) -> bool {
         matches!(
             self.open_nodes.last(),
@@ -149,8 +148,9 @@ impl<'a> Layout<'a> {
                 line.pieces.push(text);
             }
             _ => {
+                let padding = self.keyword_width(kind).saturating_sub(text.len());
                 let mut pieces = vec![text];
-                pieces.extend(PADDING.get(text.len()..self.keyword_width(kind)));
+                pieces.extend(repeat_n(" ", padding));
                 self.lines.push(Line {
                     depth: self.depth,
                     blank_above: self.blank_above(kind),

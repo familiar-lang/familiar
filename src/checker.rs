@@ -16,7 +16,7 @@ struct Declaration<'a> {
     may_end_below: bool,
 }
 
-/// A function with the token of its name. Never a test, since a call can only mean a function.
+/// A function with the token of its name.
 type Named<'a> = (&'a Declaration<'a>, &'a Token);
 
 /// The project's functions by name and group, never `All`. `None` when no call to the function can be judged: two may have the name in the group, or the only one may have parameters that weren't read.
@@ -425,17 +425,13 @@ impl<'a> Body<'a> {
                 }
             }
             NodeKind::Expect => {
-                for &value in tree.children(id) {
-                    let problem = self.check_condition(value, "An `expect` takes a");
-                    self.problems.extend(problem);
-                }
+                let problems = self.check_condition(id, "An `expect` takes a");
+                self.problems.extend(problems);
             }
             NodeKind::Block | NodeKind::Else => self.end_block(),
             NodeKind::If => {
-                for &child in tree.children(id) {
-                    let problem = self.check_condition(child, "An `if` condition is");
-                    self.problems.extend(problem);
-                }
+                let problems = self.check_condition(id, "An `if` condition is");
+                self.problems.extend(problems);
                 let has_else = tree.child(id, NodeKind::Else).is_some();
                 // A block that is missing may be one that returns.
                 self.block.ends |= tree.lacks_block(id) || has_else && self.block.ifs_blocks_end;
@@ -658,11 +654,18 @@ impl<'a> Body<'a> {
         Some(Problem::new(Code::WrongType, location, reason))
     }
 
-    /// Judges a child of an `if` or an `expect`, but not the names in it. Only a condition has a type. `takes` starts the reason.
-    fn check_condition(&self, id: NodeId, takes: &str) -> Option<Problem> {
-        let found = self.type_of(id).filter(|&found| found != Type::Bool)?;
-        let reason = format!("{takes} `Bool`, and this is `{}`.", found.name());
-        Some(self.wrong_type(id, reason))
+    /// Judges each condition of an `if`, or the value of an `expect`, but not the names in it. No other child of theirs has a type. `takes` starts the reason.
+    fn check_condition(&self, id: NodeId, takes: &str) -> Vec<Problem> {
+        let mut problems = Vec::new();
+        for &child in self.parse.tree.children(id) {
+            if let Some(found) = self.type_of(child)
+                && found != Type::Bool
+            {
+                let reason = format!("{takes} `Bool`, and this is `{}`.", found.name());
+                problems.push(self.wrong_type(child, reason));
+            }
+        }
+        problems
     }
 
     fn check_return(&self, id: NodeId) -> Option<Problem> {
