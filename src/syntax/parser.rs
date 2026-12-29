@@ -239,7 +239,7 @@ impl Parser<'_> {
         let name = self.require(TokenKind::String, "the test's name in double quotes");
         if name.and_then(|()| self.header_lines(node)).is_err() {
             // When the `{` of the body is what is missing, the text skipped is the body, and may hold blocks of its own.
-            self.skip(node, header_lines_end());
+            self.skip(node, expressions_end(|_| false));
         }
         if self.peek() == Some(TokenKind::OpenBrace) {
             self.body(node);
@@ -1148,7 +1148,7 @@ fn ends_line(token: &Token) -> bool {
     matches!(token.kind, TokenKind::Newline | TokenKind::Comment)
 }
 
-/// What opens a function's body or the block after a condition in text that isn't read: a `{`, unless it is right after an open bracket or an operator, where it starts a value or a type.
+/// What opens a declaration's body or the block after a condition in text that isn't read: a `{`, unless it is right after an open bracket or an operator, where it starts a value or a type.
 /// `may_open` says whether a `{` can open it before any other code.
 fn opens_body(mut may_open: bool) -> impl FnMut(&Token) -> bool {
     move |token| {

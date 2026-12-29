@@ -12,6 +12,7 @@ test     "forms that aren't read" {
     given  clock() returns 1 // FAM0005
     given  clock() returns 2 // FAM0005
     let    Late = 1 // FAM0009
+    let    _ = greet() // FAM0005
     expect load(1) fails NotFound // FAM0005
     return
     expect reset() succeeds // FAM0005

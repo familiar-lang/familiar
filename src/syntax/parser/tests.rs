@@ -4,7 +4,7 @@ use crate::syntax::NodeKind::{
     self, Block, Body, Bool, Call, Comparison, Else, Expect, Function, If, Incomplete, Int, Let,
     Name, Parameter, Parameters, Reassignment, Return, ReturnType, Skipped, Test, Unread,
 };
-use crate::syntax::tests::RESERVED;
+use crate::syntax::tests::{KEYWORDS, RESERVED};
 use crate::syntax::{Parse, parse};
 use crate::tests::files::FORMATTED;
 use crate::tests::{PATH, at};
@@ -3141,11 +3141,11 @@ fn a_test_that_breaks_off_is_one_problem() {
             at(1, 5),
             "Expected the test's name in double quotes, found the end of the line.",
         ),
-        // The `{` below is a block's in the body, and not the body's own.
+        // Neither `{` below is the body's own.
         (
-            "test \"a\"\n    let b = c.map(d => {\n        return d\n    })\n    expect b\n}\n",
+            "test \"a\"\n    expect match b\n    {\n        1 => c\n    }\n    let d = b.map(e => {\n        return e\n    })\n    expect d\n}\n",
             at(2, 5),
-            "Expected `{`, found a reserved word.",
+            "Expected `{`, found a name.",
         ),
         (
             "test \"a\" {\n",
@@ -3703,6 +3703,16 @@ fn a_declaration_line_inside_a_body_starts_a_new_declaration() {
         &[unclosed],
         Some("a value"),
     );
+}
+
+#[test]
+fn every_declaration_keyword_ends_the_declaration_above_it() {
+    for keyword in KEYWORDS {
+        let line = format!("{keyword} x");
+        let (nodes, _) = outline(&format!("function f()\n{{\n    return g(\n{line}\n"));
+        let last = nodes.iter().rfind(|(depth, ..)| *depth == 1);
+        assert_eq!(last.map(|(.., text)| text.as_str()), Some(&*line));
+    }
 }
 
 #[test]
