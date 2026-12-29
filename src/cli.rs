@@ -2,8 +2,9 @@ use std::ffi::{OsStr, OsString};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use crate::problems::{Report, ToolError, escape, listed};
-use crate::{checker, fmt, project, syntax};
+use crate::problems::{Problem, Report, ToolError, escape, listed};
+use crate::syntax::{self, Parse};
+use crate::{checker, fmt, project};
 
 #[cfg(test)]
 mod tests;
@@ -212,12 +213,10 @@ fn run_fmt(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, Too
     }
     let root = find_project(cwd, "fmt")?;
     let project::Project {
-        mut sources,
+        sources,
         mut problems,
         all_read: _,
     } = project::read(&root)?;
-    // As text, not as paths, so the files are written in the order their problems print.
-    sources.sort_by(|a, b| a.path().cmp(b.path()));
     let mut wrote = false;
     for source in &sources {
         let parse = syntax::parse(source.path(), source.text());
@@ -309,19 +308,23 @@ fn print(stdout: &mut dyn Write, text: &str) -> Result<(), ToolError> {
         })
 }
 
-/// `fuzz::source` runs the same steps on one source, so a step added here goes there too.
 pub(crate) fn check(root: &Path) -> Result<Report, ToolError> {
     let project = project::read(root)?;
     let mut problems = project.problems;
     let mut parses = Vec::new();
     for source in project.sources {
-        let parse = syntax::parse(source.path(), source.text());
-        problems.extend(fmt::check(source.text(), &parse));
-        parses.push(parse);
+        parses.push(parse(source.path(), source.text(), &mut problems));
     }
     problems.extend(checker::check(&parses, project.all_read));
-    problems.extend(parses.into_iter().flat_map(|parse| parse.problems));
     Ok(Report::new(problems))
+}
+
+/// Runs the steps of a check that need one source alone. `problems` gains what they find, and the parse keeps none of it.
+pub(crate) fn parse(path: &str, text: &str, problems: &mut Vec<Problem>) -> Parse {
+    let mut parse = syntax::parse(path, text);
+    problems.append(&mut parse.problems);
+    problems.extend(fmt::check(text, &parse));
+    parse
 }
 
 fn read_word(arg: &OsStr) -> Result<&str, ToolError> {

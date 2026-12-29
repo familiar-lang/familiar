@@ -287,14 +287,17 @@ fn a_name_is_a_source_by_its_exact_extension() {
 
 #[test]
 fn the_walk_takes_names_in_byte_order_so_capitals_come_first() {
-    let dir = project(&[("a/x.fam", b"// a\n"), ("B/x.fam", b"// b\n")]);
-    let paths: Vec<_> = read(dir.path())
-        .unwrap()
-        .sources
-        .into_iter()
-        .map(|source| source.path)
+    let dir = project(&[("a/x.fam", b"\xff"), ("B/x.fam", b"\xff")]);
+    let project = read(dir.path()).unwrap();
+    let problems: Vec<_> = project
+        .problems
+        .iter()
+        .map(|problem| (problem.code(), problem.path()))
         .collect();
-    assert_eq!(paths, ["B/x.fam", "a/x.fam"]);
+    assert_eq!(
+        problems,
+        [(Code::NotUtf8, "B/x.fam"), (Code::NotUtf8, "a/x.fam")]
+    );
 }
 
 #[test]
@@ -423,7 +426,7 @@ fn a_source_that_isnt_utf8_is_a_problem_at_its_first_bad_byte() {
 }
 
 #[test]
-fn reading_gives_each_utf8_source_in_walk_order() {
+fn reading_gives_each_utf8_source_in_path_order() {
     let dir = project(&[
         ("b.fam", b"// b\n"),
         ("a/x.fam", b"// x\r\n"),
@@ -435,7 +438,7 @@ fn reading_gives_each_utf8_source_in_walk_order() {
         .iter()
         .map(|source| (source.path.as_str(), source.text.as_str()))
         .collect();
-    assert_eq!(sources, [("b.fam", "// b\n"), ("a/x.fam", "// x\r\n")]);
+    assert_eq!(sources, [("a/x.fam", "// x\r\n"), ("b.fam", "// b\n")]);
     let problems: Vec<_> = project
         .problems
         .iter()

@@ -110,7 +110,7 @@ fn private_functions_clash_only_where_one_folder_can_call_both() {
 /// Each function but the one with a `)` on its next line takes three lines, so the second is at line 4 and the third at line 7.
 #[test]
 fn functions_clash_unless_each_may_be_a_dot_function() {
-    let rows: [(&[&str], &[&str]); 22] = [
+    let rows: [(&[&str], &[&str]); 23] = [
         (&["function f()", "function f()"], &["x.fam:4 sees x.fam:1"]),
         (
             &["function f()", "function f(a: Order)"],
@@ -159,6 +159,10 @@ fn functions_clash_unless_each_may_be_a_dot_function() {
             &["x.fam:7 sees x.fam:1"],
         ),
         (
+            &["function f()", "function f(a: Int)", "function f(a: Order)"],
+            &["x.fam:4 sees x.fam:1", "x.fam:7 sees x.fam:1"],
+        ),
+        (
             &["function f(a: Int)", "function f(a: String)"],
             &["x.fam:4 sees x.fam:1"],
         ),
@@ -189,14 +193,6 @@ fn functions_clash_unless_each_may_be_a_dot_function() {
         let text = functions.join("\n{}\n\n") + "\n{}\n";
         assert_eq!(clashes(&[("x.fam", &text)]), expected, "{text}");
     }
-}
-
-#[test]
-fn a_clash_is_at_the_later_function_in_the_order_of_paths() {
-    assert_eq!(
-        clashes(&[("b.fam", F), ("a.fam", &format!("{F}\n{F}"))]),
-        ["a.fam:4 sees a.fam:1", "b.fam:1 sees a.fam:1"]
-    );
 }
 
 #[test]

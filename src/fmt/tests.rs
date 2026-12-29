@@ -189,6 +189,15 @@ fn a_source_with_a_problem_from_parsing_has_no_format() {
 }
 
 #[test]
+fn a_parse_whose_problems_were_taken_out_still_has_no_format() {
+    for text in ["function f( -> Int\n{}\n", "function f()\n{}\n}\n"] {
+        let mut parsed = parse(PATH, text);
+        parsed.problems.clear();
+        assert_eq!(format(&parsed), None, "{text:?}");
+    }
+}
+
+#[test]
 fn the_properties_refuse_a_text_with_a_problem_from_parsing() {
     for text in ["say hello\r\n", "function f( {}\r\n"] {
         assert!(!check(text), "{text:?}");

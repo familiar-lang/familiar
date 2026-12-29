@@ -12,7 +12,7 @@ const INDENT: &str = "    ";
 /// `None` when the source has a problem from parsing.
 /// A text stops at the end of the line that takes it over the limit on size, so it is still over it, and `project::write` refuses it.
 fn format(parse: &Parse) -> Option<String> {
-    if !parse.problems.is_empty() {
+    if !parse.is_whole() {
         return None;
     }
     let mut layout = Layout::default();

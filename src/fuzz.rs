@@ -3,7 +3,7 @@
 use crate::fmt::{self, properties};
 use crate::problems::{Problem, Report};
 use crate::syntax::{self, Parse, Start, declaration_start};
-use crate::{checker, project};
+use crate::{checker, cli, project};
 
 const PATH: &str = "fuzz.fam";
 
@@ -70,9 +70,9 @@ const RARE_LINES: [&str; 11] = [
 pub fn source(bytes: &[u8]) {
     let problems = match project::decode(PATH, bytes) {
         Ok(text) => {
-            let (parse, mut problems) = checked(text);
-            problems.extend(fmt::check(text, &parse));
-            problems.extend(parse.problems);
+            let mut problems = Vec::new();
+            let parse = cli::parse(PATH, text, &mut problems);
+            problems.extend(checked(text, &parse));
             problems
         }
         Err(problem) => vec![*problem],
@@ -102,13 +102,15 @@ pub fn format(bytes: &[u8]) {
 /// Only when `source` would, or when the two texts don't give the same problems.
 pub fn check(bytes: &[u8]) {
     let source = built(bytes);
-    let (parse, before) = checked(&source);
+    let parse = syntax::parse(PATH, &source);
+    let before = checked(&source, &parse);
     let Some(formatted) =
         fmt::rewrite(&source, &parse).filter(|text| !project::is_over_limit(text))
     else {
         return;
     };
-    let (parse, mut after) = checked(&formatted);
+    let parse = syntax::parse(PATH, &formatted);
+    let mut after = checked(&formatted, &parse);
     // The source has none from parsing, or it would have no formatted text.
     after.extend(parse.problems);
     let said = |problem: &Problem| (problem.code(), problem.words());
@@ -119,12 +121,10 @@ pub fn check(bytes: &[u8]) {
     );
 }
 
-/// The parse and the problems from checking it as a whole project. Asserts that the tree is sound.
-fn checked(text: &str) -> (Parse, Vec<Problem>) {
-    let parse = syntax::parse(PATH, text);
+/// The problems from checking `parse`, the parse of `text`, as a whole project. Asserts that its tree is sound.
+fn checked(text: &str, parse: &Parse) -> Vec<Problem> {
     parse.tree.check(text);
-    let problems = checker::check(std::slice::from_ref(&parse), true);
-    (parse, problems)
+    checker::check(std::slice::from_ref(parse), true)
 }
 
 /// The source that `bytes` pick, as `LINES` says.

@@ -82,6 +82,17 @@ fn check_reports_problems_from_every_file_in_path_order() {
 }
 
 #[test]
+fn a_clash_over_two_sources_is_at_the_later_path() {
+    let f = b"function f()\n{}\n";
+    let dir = project(&[("b.fam", f), ("a/x.fam", f)]);
+    let run = fam(dir.path(), &["check", "--json"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    let report = run.report();
+    assert_eq!(problems(&report), [("FAM0008", "b.fam", Some(1))]);
+    assert_eq!(report["problems"][0]["see"]["path"], "a/x.fam");
+}
+
+#[test]
 fn check_escapes_del_and_c1_in_a_printed_path() {
     let dir = project(&[("\u{7f}\u{9b}.fam", b"\xff")]);
     let run = fam(dir.path(), &["check"]);
