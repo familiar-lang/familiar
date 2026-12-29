@@ -15,11 +15,13 @@ struct Function<'a> {
     may_end_below: bool,
 }
 
-/// The project's functions by name and group, which is `Visible` or `PrivateIn` and never `All`, each with the token of its name. `None` when a call that means such a function can't be judged: there may be two of them, or the only one may have parameters that weren't read.
-type Functions<'a> = BTreeMap<(&'a str, Group<'a>), Option<(&'a Function<'a>, &'a Token)>>;
+/// A function with the token of its name.
+type Named<'a> = (&'a Function<'a>, &'a Token);
+
+/// The project's functions by name and group, never `All`. `None` when no call to the function can be judged: two may have the name in the group, or the only one may have parameters that weren't read.
+type Functions<'a> = BTreeMap<(&'a str, Group<'a>), Option<Named<'a>>>;
 
 /// Some of the functions of one name.
-/// The order matters, since `Body::called` takes the first folder that has a name: `Visible` comes before the folders, and the folders go by name.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Group<'a> {
     All,
@@ -171,7 +173,7 @@ fn by_name<'a>(functions: &'a [Function<'a>], problems: &mut Vec<Problem>) -> Fu
         let parse = function.parse;
         // For each function in these two groups, one folder can call both it and this one.
         let (own, other) = if parse.tree.is_private(function.id) {
-            (Group::PrivateIn(top_folder(&parse.path)), Group::Visible)
+            (private_in(parse), Group::Visible)
         } else {
             (Group::Visible, Group::All)
         };
@@ -274,11 +276,10 @@ fn check_body(function: &Function, functions: &Functions, all_known: bool) -> Ve
 
 /// What a call means.
 enum Called<'a> {
-    /// The function, with the token of its name.
-    Function(&'a Function<'a>, &'a Token),
-    /// The first by folder of the other folders' `private` functions, when only those have the name.
-    Elsewhere(&'a Function<'a>, &'a Token),
-    /// A function that nothing declares, or a built-in one, also when another folder has a `private` function of its name.
+    Function(Named<'a>),
+    /// Only other folders have a function of the name, each `private`. This is the one of the first folder by name.
+    Elsewhere(Named<'a>),
+    /// A function that nothing declares, or a built-in one.
     Unknown,
     /// It isn't known, so nothing is said about the call.
     Hidden,
@@ -507,7 +508,7 @@ impl<'a> Body<'a> {
                 None => Gives::Value(None),
             },
             NodeKind::Call => match tree.name(expression).map(|name| self.called(name)) {
-                Some(Called::Function(function, _)) => function.signature.returns,
+                Some(Called::Function((function, _))) => function.signature.returns,
                 Some(Called::Elsewhere(..) | Called::Unknown | Called::Hidden) | None => {
                     Gives::Hidden
                 }
@@ -535,21 +536,26 @@ impl<'a> Body<'a> {
         if self.function.signature.broken || self.local(name).is_some_and(may_be_a_function) {
             return Called::Hidden;
         }
-        let own = (text, Group::PrivateIn(top_folder(&self.parse.path)));
-        let visible = (text, Group::Visible);
-        match (self.functions.get(&own), self.functions.get(&visible)) {
-            (Some(&Some((function, declared))), None)
-            | (None, Some(&Some((function, declared)))) => Called::Function(function, declared),
-            (Some(_), _) | (_, Some(_)) => Called::Hidden,
+        let own = self.functions.get(&(text, private_in(self.parse)));
+        let visible = self.functions.get(&(text, Group::Visible));
+        match (own, visible) {
+            (Some(_), Some(_)) => Called::Hidden,
+            (Some(only), None) | (None, Some(only)) => {
+                only.map_or(Called::Hidden, Called::Function)
+            }
             (None, None) if BUILT_IN_FUNCTIONS.contains(&text) => Called::Unknown,
-            // This folder may have a private function of the name in what wasn't read.
+            // What wasn't read may declare the function that the call means.
             (None, None) if !self.all_known => Called::Hidden,
-            (None, None) => match self.functions.range(visible..).next() {
-                Some((&(first, _), _)) if first != text => Called::Unknown,
-                Some((_, &Some((function, declared)))) => Called::Elsewhere(function, declared),
-                Some((_, None)) => Called::Hidden,
-                None => Called::Unknown,
-            },
+            (None, None) => {
+                // In the order of the folders' names. The project folder's is empty, so it comes first.
+                let mut folders = self.functions.range((text, Group::PrivateIn(""))..);
+                match folders.next() {
+                    Some((&(found, _), first)) if found == text => {
+                        first.map_or(Called::Hidden, Called::Elsewhere)
+                    }
+                    _ => Called::Unknown,
+                }
+            }
         }
     }
 
@@ -561,9 +567,7 @@ impl<'a> Body<'a> {
         };
         let called = self.called(name);
         let (function, declared) = match called {
-            Called::Function(function, declared) | Called::Elsewhere(function, declared) => {
-                (function, declared)
-            }
+            Called::Function(named) | Called::Elsewhere(named) => named,
             Called::Unknown => return vec![unknown_function(self.parse, name)],
             Called::Hidden => return Vec::new(),
         };
@@ -704,7 +708,7 @@ fn check_style(parse: &Parse, name: &Token) -> Option<Problem> {
     Some(Problem::new(Code::NameStyle, parse.location(name), reason).naming(text))
 }
 
-/// Empty for a source directly in the project folder.
-fn top_folder(path: &str) -> &str {
-    path.split_once('/').map_or("", |(folder, _)| folder)
+/// The group of the `private` functions in the source's top folder, whose name is empty for a source directly in the project folder.
+fn private_in(parse: &Parse) -> Group<'_> {
+    Group::PrivateIn(parse.path.split_once('/').map_or("", |(folder, _)| folder))
 }

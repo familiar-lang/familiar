@@ -4,7 +4,7 @@ use tempfile::TempDir;
 use crate::cli;
 use crate::fmt::properties;
 use crate::problems::Code;
-use crate::tests::files::{FILE_LIMIT, FORMATTED, link_file, project};
+use crate::tests::files::{FILE_LIMIT, FORMATTED, calling_private, link_file, project};
 use crate::tests::language_line;
 
 /// Builds the example's project, or gives `None` when it needs a file link that can't be made.
@@ -83,16 +83,6 @@ fn starting(first: &str, second: &str) -> TempDir {
 fn returning(call: &str) -> TempDir {
     let text = format!("{FORMATTED}\nfunction greet() -> String\n{{\n    return {call}\n}}\n");
     project(&[("hello.fam", text.as_bytes())])
-}
-
-/// A project with a `private` `hello` in the folder `shop`, and a function at `path` that calls it.
-fn calling_private(path: &str) -> TempDir {
-    let hello = FORMATTED.replace("function", "private function");
-    let greet = "function greet() -> String\n{\n    return hello()\n}\n";
-    project(&[
-        ("shop/hello.fam", hello.as_bytes()),
-        (path, greet.as_bytes()),
-    ])
 }
 
 /// A project that triggers nothing, or `None` while the corrected example is owed.

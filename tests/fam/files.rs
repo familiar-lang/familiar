@@ -29,6 +29,13 @@ pub(crate) fn fill(dir: &Path, files: &[(&str, &[u8])]) {
     }
 }
 
+/// A project with a `private` `hello` in the folder `shop`, and a function in the source at `path` that calls it.
+pub(crate) fn calling_private(path: &str) -> TempDir {
+    let hello = FORMATTED.replace("function", "private function");
+    let greet = b"function greet() -> String\n{\n    return hello()\n}\n";
+    project(&[("shop/hello.fam", hello.as_bytes()), (path, greet)])
+}
+
 #[expect(
     clippy::disallowed_methods,
     reason = "the test reads back what `fam` left in the file"

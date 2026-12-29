@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::common::{Run, UNFORMATTED, codes, fam, problems};
-use crate::files::{FILE_LIMIT, FORMATTED, bytes, link_file, link_folder, project};
+use crate::files::{FILE_LIMIT, bytes, calling_private, link_file, link_folder, project};
 
 #[test]
 fn a_bad_project_file_prints_its_problem_and_exits_1() {
@@ -94,12 +94,7 @@ fn a_clash_over_two_sources_is_at_the_later_path() {
 
 #[test]
 fn a_call_to_another_folders_private_function_prints_its_problem_and_exits_1() {
-    let hello = FORMATTED.replace("function", "private function");
-    let greet = b"function greet() -> String\n{\n    return hello()\n}\n";
-    let dir = project(&[
-        ("shop/hello.fam", hello.as_bytes()),
-        ("greetings/other.fam", greet),
-    ]);
+    let dir = calling_private("greetings/other.fam");
     let run = fam(dir.path(), &["check"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
     insta::assert_snapshot!("check_private_name", run.stdout);
