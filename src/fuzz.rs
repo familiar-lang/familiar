@@ -66,7 +66,7 @@ const RARE_LINES: [&str; 11] = [
 ///
 /// # Panics
 ///
-/// Only when `Tree::check` fails, or the formatter finds a source with no problem from parsing that closes what it didn't open.
+/// Only when the syntax tree isn't sound, or the formatter finds a source with no problem from parsing that closes what it didn't open.
 pub fn source(bytes: &[u8]) {
     let mut problems = Vec::new();
     match project::decode(PATH, bytes) {

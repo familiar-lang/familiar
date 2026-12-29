@@ -424,6 +424,7 @@ fn reading_gives_each_utf8_source_in_path_order() {
         ("b.fam", b"// b\n"),
         ("a/x.fam", b"// x\r\n"),
         ("a-b.fam", b"// a-b\n"),
+        ("Z.fam", b"// z\n"),
         ("a/bad.fam", b"\xff"),
     ]);
     let project = read(dir.path()).unwrap();
@@ -435,6 +436,7 @@ fn reading_gives_each_utf8_source_in_path_order() {
     assert_eq!(
         sources,
         [
+            ("Z.fam", "// z\n"),
             ("a-b.fam", "// a-b\n"),
             ("a/x.fam", "// x\r\n"),
             ("b.fam", "// b\n")
