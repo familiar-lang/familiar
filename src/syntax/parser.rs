@@ -1108,7 +1108,7 @@ impl Parser<'_> {
 
     /// `offset` counts bytes from the start of the source, and may be inside a token.
     fn report_at(&mut self, offset: usize, code: Code, reason: impl Into<String>) {
-        let location = Location::at(self.path, self.lines, offset);
+        let location = Location::of(self.path, self.lines.position(offset));
         self.problems.push(Problem::new(code, location, reason));
     }
 }

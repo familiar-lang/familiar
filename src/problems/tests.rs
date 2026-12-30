@@ -65,6 +65,12 @@ fn codes_print_as_fam_and_four_digits() {
 }
 
 #[test]
+fn only_a_format_problem_lets_a_run_go_on() {
+    let codes: Vec<_> = Code::iter().filter(|code| code.is_format()).collect();
+    assert_eq!(codes, [Code::Format]);
+}
+
+#[test]
 fn every_code_has_a_distinct_lowercase_title() {
     let titles: Vec<_> = Code::iter().map(Code::title).collect();
     for (i, title) in titles.iter().enumerate() {

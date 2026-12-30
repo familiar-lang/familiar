@@ -2,9 +2,12 @@ use std::ffi::{OsStr, OsString};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use crate::checker::{self, CheckedDeclaration};
+use crate::compiler::{self, Unsupported};
 use crate::problems::{Problem, Report, ToolError, escape, listed};
+use crate::runner::{self, TestResult};
 use crate::syntax::{self, Parse};
-use crate::{checker, fmt, project};
+use crate::{fmt, project};
 
 #[cfg(test)]
 mod tests;
@@ -13,6 +16,7 @@ mod tests;
 enum Command {
     Check,
     Fmt,
+    Test,
 }
 
 /// A name, what it stands for and its help line. Help and messages list a table's rows in its order.
@@ -20,10 +24,12 @@ type Row<T> = (&'static str, T, &'static str);
 
 const CHECK_ABOUT: &str = "Reports every problem";
 const FMT_ABOUT: &str = "Writes every file in the one format";
+const TEST_ABOUT: &str = "Runs the project's tests";
 
-const COMMANDS: [Row<Command>; 2] = [
+const COMMANDS: [Row<Command>; 3] = [
     ("check", Command::Check, CHECK_ABOUT),
     ("fmt", Command::Fmt, FMT_ABOUT),
+    ("test", Command::Test, TEST_ABOUT),
 ];
 
 const HELP: &str = "--help";
@@ -58,6 +64,13 @@ enum FmtOption {
 }
 
 const FMT_OPTIONS: [Row<FmtOption>; 1] = [(HELP, FmtOption::Help, HELP_ABOUT)];
+
+#[derive(Clone, Copy)]
+enum TestOption {
+    Help,
+}
+
+const TEST_OPTIONS: [Row<TestOption>; 1] = [(HELP, TestOption::Help, HELP_ABOUT)];
 
 /// `args` are the arguments after the program name. Returns the exit code.
 pub(crate) fn run(args: &[OsString], cwd: &Path, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
@@ -162,6 +175,7 @@ fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
     match command {
         Command::Check => run_check(rest, cwd, out),
         Command::Fmt => run_fmt(rest, cwd, out),
+        Command::Test => run_test(rest, cwd, out),
     }
 }
 
@@ -237,6 +251,57 @@ fn run_fmt(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, Too
     Ok(report.exit_code())
 }
 
+fn run_test(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, ToolError> {
+    if let Some(arg) = args.first() {
+        let word = read_word(arg)?;
+        if !is_option(word) {
+            return Err(takes_no_arguments("test", word, ""));
+        }
+        let TestOption::Help = lookup_option(
+            word,
+            &TEST_OPTIONS,
+            Some("test"),
+            "Run `fam test` alone or with an option",
+        )?;
+        print(out, &command_help("test", TEST_ABOUT, &TEST_OPTIONS))?;
+        return Ok(0);
+    }
+    let root = find_project(cwd, "test")?;
+    let (parses, problems, all_read) = parse_project(&root)?;
+    let (report, declarations) = check_parses(&parses, problems, all_read);
+    if !report.has_only_format_problems() {
+        let stopped = report.text() + "no test ran, since a problem above stops them\n";
+        print(out, &stopped)?;
+        return Ok(report.exit_code());
+    }
+    let tests: Vec<usize> = declarations
+        .iter()
+        .enumerate()
+        .filter(|(_, declaration)| declaration.test_name.is_some())
+        .map(|(index, _)| index)
+        .collect();
+    let program = compiler::compile(&declarations, &tests).map_err(cant_run)?;
+    if !report.is_empty() {
+        print(out, &format!("{}\n", report.text()))?;
+    }
+    let mut results = Vec::new();
+    for test in &program.tests {
+        let result = runner::run(test);
+        print(out, &result.text())?;
+        results.push(result);
+    }
+    print(out, &runner::summary(&results))?;
+    let passed = report.is_empty() && !results.is_empty() && results.iter().all(TestResult::passed);
+    Ok(u8::from(!passed))
+}
+
+fn cant_run(unsupported: Unsupported) -> ToolError {
+    let Unsupported { form, at, root } = unsupported;
+    ToolError::new(format!(
+        "can't run {form} yet, at {at}, which the test at {root} reaches, so no test ran. Comment that test out to run the others."
+    ))
+}
+
 /// Any word that starts with `-`, `-` alone included.
 fn is_option(word: &str) -> bool {
     word.starts_with('-')
@@ -306,14 +371,31 @@ fn print(stdout: &mut dyn Write, text: &str) -> Result<(), ToolError> {
 }
 
 pub(crate) fn check(root: &Path) -> Result<Report, ToolError> {
+    let (parses, problems, all_read) = parse_project(root)?;
+    let (report, _) = check_parses(&parses, problems, all_read);
+    Ok(report)
+}
+
+/// The parse of each source, the problems that need no other source, and whether every source was read.
+fn parse_project(root: &Path) -> Result<(Vec<Parse>, Vec<Problem>, bool), ToolError> {
     let project = project::read(root)?;
     let mut problems = project.problems;
     let mut parses = Vec::new();
     for source in project.sources {
         parses.push(parse(source.path(), source.text(), &mut problems));
     }
-    problems.extend(checker::check(&parses, project.all_read));
-    Ok(Report::new(problems))
+    Ok((parses, problems, project.all_read))
+}
+
+/// The rest of a check, on the three that `parse_project` gives.
+fn check_parses(
+    parses: &[Parse],
+    mut problems: Vec<Problem>,
+    all_read: bool,
+) -> (Report, Vec<CheckedDeclaration<'_>>) {
+    let checked = checker::check(parses, all_read);
+    problems.extend(checked.problems);
+    (Report::new(problems), checked.declarations)
 }
 
 /// Runs the steps of a check that need one source alone. `problems` gains what they find, and the parse keeps none of it.

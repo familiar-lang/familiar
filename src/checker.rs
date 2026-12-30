@@ -7,12 +7,25 @@ use crate::syntax::{NodeId, NodeKind, Parse, Token, TokenKind, Visit, string_val
 #[cfg(test)]
 mod tests;
 
+pub(crate) struct Checked<'a> {
+    pub(crate) problems: Vec<Problem>,
+    /// Every function and test, by path and then in the order of the text.
+    pub(crate) declarations: Vec<CheckedDeclaration<'a>>,
+}
+
+pub(crate) struct CheckedDeclaration<'a> {
+    pub(crate) parse: &'a Parse,
+    pub(crate) id: NodeId,
+    /// What a test's name says. `None` for a function, and for a test whose name wasn't read or has a `\` that starts no escape.
+    pub(crate) test_name: Option<String>,
+}
+
 /// A function or a test.
 struct Declaration<'a> {
     parse: &'a Parse,
     id: NodeId,
     signature: Signature<'a>,
-    /// What a test's name says. `None` for a function, and for a test whose name wasn't read or has a `\` that starts no escape.
+    /// As for a `CheckedDeclaration`.
     test_name: Option<String>,
     /// Whether a `}` that may be the one that ends its body stands between it and the next function or test.
     may_end_below: bool,
@@ -132,7 +145,7 @@ impl<'a> Signature<'a> {
 
 /// What a problem hides is unknown, and a check that meets something unknown finds nothing wrong.
 /// `parses` must be sorted by the path's bytes, since a clash is at the later of two functions. `all_read` says whether `parses` holds every source of the project.
-pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
+pub(crate) fn check(parses: &[Parse], all_read: bool) -> Checked<'_> {
     let mut unknown_types = Vec::new();
     let declarations = read_declarations(parses, &mut unknown_types);
     let all_known = all_read && parses.iter().all(knows_every_declaration);
@@ -142,7 +155,18 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
     for declaration in &declarations {
         problems.extend(check_body(declaration, &by_name, all_known));
     }
-    problems
+    let declarations = declarations
+        .into_iter()
+        .map(|declaration| CheckedDeclaration {
+            parse: declaration.parse,
+            id: declaration.id,
+            test_name: declaration.test_name,
+        })
+        .collect();
+    Checked {
+        problems,
+        declarations,
+    }
 }
 
 /// In the order of `parses`, then of the text.

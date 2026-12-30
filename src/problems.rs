@@ -91,6 +91,11 @@ impl Code {
             Code::UnhandledFailure => "unhandled failure",
         }
     }
+
+    /// Whether a command that runs the project's code goes on with a problem of this code.
+    fn is_format(self) -> bool {
+        self == Code::Format
+    }
 }
 
 /// `FAM` and the number in four digits, as in `FAM0031`.
@@ -183,19 +188,16 @@ impl Location {
         }
     }
 
-    /// Column 1 of `line`, which counts from 1.
-    pub(crate) fn line(path: &str, line: usize) -> Self {
+    pub(crate) fn of(path: &str, position: Position) -> Self {
         Self {
             path: path.to_owned(),
-            position: Some(Position { line, column: 1 }),
+            position: Some(position),
         }
     }
 
-    pub(crate) fn at(path: &str, lines: &LineStarts, offset: usize) -> Self {
-        Self {
-            path: path.to_owned(),
-            position: Some(lines.position(offset)),
-        }
+    /// Column 1 of `line`, which counts from 1.
+    pub(crate) fn line(path: &str, line: usize) -> Self {
+        Self::of(path, Position { line, column: 1 })
     }
 }
 
@@ -372,6 +374,11 @@ impl Report {
 
     pub(crate) fn is_empty(&self) -> bool {
         self.problems.is_empty()
+    }
+
+    /// True for a report with no problem too.
+    pub(crate) fn has_only_format_problems(&self) -> bool {
+        self.problems.iter().all(|problem| problem.code.is_format())
     }
 
     pub(crate) fn exit_code(&self) -> u8 {

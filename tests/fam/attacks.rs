@@ -7,10 +7,16 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 use crate::common::{Run, UNFORMATTED, fam, fam_command};
-use crate::files::{FORMATTED, bytes, fill, link_file, link_folder};
+use crate::files::{FORMATTED, bytes, fill, link_file, link_folder, project};
 
 /// What `attack` runs on each hostile project.
 const COMMANDS: [&[&str]; 3] = [&["check"], &["check", "--json"], &["fmt"]];
+
+/// The commands that `attack` doesn't run.
+const LEFT_OUT: [&str; 1] = [
+    // It runs the project's code, and nothing yet stops a test that never ends.
+    "test",
+];
 
 /// The time bound on each run of `fam`, in the jail and out of it.
 const BOUND: Duration = Duration::from_secs(10);
@@ -721,6 +727,22 @@ fn many_tests_and_many_late_lets_are_checked_in_time() {
 }
 
 #[test]
+fn many_tests_and_a_test_of_many_lines_run_in_time() {
+    let many = 40_000;
+    let expect = "    expect \"a\" == \"a\"\n";
+    // A walk through the whole file for each test is slow here.
+    let tests: Vec<_> = (0..many).map(|n| test_of(&n.to_string(), expect)).collect();
+    // A search through the test at each `expect` is slow here.
+    let lines = test_of("lines", &expect.repeat(many));
+    let dir = project(&[
+        ("lines.fam", lines.as_bytes()),
+        ("tests.fam", tests.join("\n").as_bytes()),
+    ]);
+    let run = run(dir.path(), &["test"]);
+    assert_eq!((run.code, run.stderr.as_str()), (0, ""));
+}
+
+#[test]
 fn broken_project_files_never_crash_fam() {
     let whole = "\u{feff}// a\r\nlanguage 0.1\r\n".as_bytes();
     let odd: [&[u8]; 5] = [
@@ -746,15 +768,17 @@ fn broken_project_files_never_crash_fam() {
 }
 
 #[test]
-fn every_command_is_attacked() {
+fn every_command_is_attacked_or_left_out() {
     let dir = tempfile::tempdir().unwrap();
     let run = fam(dir.path(), &[]);
     assert_eq!(run.code, 2);
     let (_, list) = run.stderr.rsplit_once(": ").unwrap();
     // Each name stands between two backticks.
     let listed: BTreeSet<&str> = list.split('`').skip(1).step_by(2).collect();
-    let attacked = COMMANDS.iter().map(|command| command[0]).collect();
-    assert_eq!(listed, attacked);
+    let attacked: BTreeSet<&str> = COMMANDS.iter().map(|command| command[0]).collect();
+    let left_out = BTreeSet::from(LEFT_OUT);
+    assert!(attacked.is_disjoint(&left_out), "{attacked:?} {left_out:?}");
+    assert_eq!(listed, &attacked | &left_out);
 }
 
 #[test]

@@ -1,7 +1,7 @@
 use std::iter::Peekable;
 use std::ops::Range;
 
-use crate::problems::{LineStarts, Location, Problem};
+use crate::problems::{LineStarts, Location, Position, Problem};
 pub(crate) use lexer::{Token, TokenKind};
 
 mod lexer;
@@ -96,8 +96,13 @@ impl Parse {
     }
 
     /// `token` is one of its tree's.
+    pub(crate) fn position(&self, token: &Token) -> Position {
+        self.lines.position(token.byte_offset)
+    }
+
+    /// `token` is one of its tree's.
     pub(crate) fn location(&self, token: &Token) -> Location {
-        Location::at(&self.path, &self.lines, token.byte_offset)
+        Location::of(&self.path, self.position(token))
     }
 }
 
@@ -565,7 +570,7 @@ impl<'a> Iterator for Walk<'a> {
     }
 }
 
-/// What a string says when it is a test's name, where a `{` is a character and only `\"` and `\\` are escapes. `text` is its token's, from quote to quote. The error holds the byte offset in `text` of each `\` that starts no escape.
+/// What a string says when a `{` in it is a character and only `\"` and `\\` are escapes, as in a test's name. `text` is its token's, from quote to quote. The error holds the byte offset in `text` of each `\` that starts no escape.
 pub(crate) fn string_value(text: &str) -> Result<String, Vec<usize>> {
     let mut value = String::new();
     let mut unknown = Vec::new();

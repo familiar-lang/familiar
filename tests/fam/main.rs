@@ -7,3 +7,4 @@ mod cli;
 mod common;
 mod files;
 mod fmt;
+mod test;

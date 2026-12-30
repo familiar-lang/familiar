@@ -135,7 +135,7 @@ pub fn check(bytes: &[u8]) {
 /// The problems from checking `parse`, the parse of `text`, as a whole project. Asserts that its tree is sound.
 fn checked(text: &str, parse: &Parse) -> Vec<Problem> {
     parse.tree.check(text);
-    checker::check(std::slice::from_ref(parse), true)
+    checker::check(std::slice::from_ref(parse), true).problems
 }
 
 /// The source that `bytes` pick, as `LINES` says.
