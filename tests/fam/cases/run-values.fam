@@ -25,6 +25,10 @@ test     "fails on two equal sides" {
     expect true != true
 }
 
+test     "fails on two Bools" {
+    expect true == false
+}
+
 test     "passes below one that fails" {
     expect true
 }

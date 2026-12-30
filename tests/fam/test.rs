@@ -7,6 +7,7 @@ fn tests_run_in_the_order_of_path_and_text_and_exit_0() {
     expect true
 }
 
+// The place of a test is that of its name.
 test     "last" {
     expect true
 }

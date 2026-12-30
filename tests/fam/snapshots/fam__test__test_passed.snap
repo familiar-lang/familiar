@@ -3,7 +3,7 @@ source: tests/fam/test.rs
 expression: run.stdout
 ---
 pass  a/x.fam:1  a {name} and a "quote"
-pass  a/x.fam:5  last
+pass  a/x.fam:6  last
 pass  b.fam:1  passes
 
 3 tests: 3 passed, 0 failed

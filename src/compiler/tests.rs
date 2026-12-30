@@ -16,7 +16,7 @@ fn a_form_that_cant_run_yet_is_named_with_its_place() {
         ("expect f(true)", "this"),
         ("let    a = true", "this"),
         (r#"expect "{a}\n" == "a""#, brace),
-        (r#"expect "\n{a}\n" == "a""#, escape),
+        (r#"expect "\{a}\n" == "a""#, escape),
         (r#"expect "a" < "a{b}""#, brace),
         (r#"expect f("a" < "b")"#, "this comparison"),
     ] {
@@ -26,6 +26,7 @@ fn a_form_that_cant_run_yet_is_named_with_its_place() {
     return isSame
 }}
 
+// The place of a test is that of its name.
 test     "first" {{
     {line}
     expect 1 == 1
@@ -45,7 +46,7 @@ test     "second" {{
         let found = compile(&checked.declarations, &[1, 2]).err().expect(line);
         assert_eq!(
             (found.form, found.at.to_string(), found.root.to_string()),
-            (form, "a.fam:7".to_owned(), "a.fam:6".to_owned()),
+            (form, "a.fam:8".to_owned(), "a.fam:7".to_owned()),
             "{line}"
         );
     }

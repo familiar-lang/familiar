@@ -268,6 +268,7 @@ fn help_and_version_answer_when_read_and_later_words_are_not_read() {
     let fam_help = fam(dir.path(), &["--help"]).stdout;
     let check_help = fam(dir.path(), &["check", "--help"]).stdout;
     let fmt_help = fam(dir.path(), &["fmt", "--help"]).stdout;
+    let test_help = fam(dir.path(), &["test", "--help"]).stdout;
     let version = fam(dir.path(), &["--version"]).stdout;
     for (args, expected) in [
         (vec!["check", "--json", "--help"], &check_help),
@@ -275,6 +276,7 @@ fn help_and_version_answer_when_read_and_later_words_are_not_read() {
         (vec!["check", "--help", "--frobnicate"], &check_help),
         (vec!["check", "-h", "--json"], &check_help),
         (vec!["fmt", "--help", "extra"], &fmt_help),
+        (vec!["test", "--help", "extra"], &test_help),
         (vec!["--help", "check"], &fam_help),
         (vec!["--help", "--frobnicate"], &fam_help),
         (vec!["-h", "chekc"], &fam_help),
