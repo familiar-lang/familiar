@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use crate::checker::{CheckedDeclaration, Meaning};
 use crate::machine::{Code, Instruction, Operator, Program, Test};
@@ -155,7 +156,7 @@ fn code(
         }
     }
     Ok(Code {
-        path: parse.path.clone(),
+        path: Rc::clone(&parse.path),
         instructions,
     })
 }

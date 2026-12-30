@@ -1,4 +1,5 @@
 use std::mem::replace;
+use std::rc::Rc;
 use std::slice::Iter;
 
 use crate::problems::Position;
@@ -24,7 +25,7 @@ pub(crate) struct Test {
 }
 
 pub(crate) struct Code {
-    pub(crate) path: String,
+    pub(crate) path: Rc<str>,
     /// One that takes values stands below those that give them.
     pub(crate) instructions: Vec<(Instruction, Position)>,
 }
@@ -88,7 +89,7 @@ pub(crate) enum Cause<'a> {
         right: Value<'a>,
     },
     /// Its reason is a sentence that doesn't say that it is a fault.
-    Fault(&'static str),
+    Fault(String),
 }
 
 /// A call that is open, or the test.
@@ -145,10 +146,14 @@ pub(crate) fn run<'a>(program: &'a Program, test: &'a Test) -> Option<Failure<'a
                 arguments,
             } => {
                 if around.len() >= CALL_LIMIT {
-                    return failure(Cause::Fault("More than 10,000 calls are open at once."));
+                    let limit = with_commas(CALL_LIMIT);
+                    let reason = format!("More than {limit} calls are open at once.");
+                    return failure(Cause::Fault(reason));
                 }
                 if values.len() > VALUE_LIMIT {
-                    return failure(Cause::Fault("More than 1,000,000 values are held at once."));
+                    let limit = with_commas(VALUE_LIMIT);
+                    let reason = format!("More than {limit} values are held at once.");
+                    return failure(Cause::Fault(reason));
                 }
                 let code = program.functions.get(*function);
                 let code = code.expect("a call has the place of its function");
@@ -181,6 +186,14 @@ pub(crate) fn run<'a>(program: &'a Program, test: &'a Test) -> Option<Failure<'a
         }
     }
     None
+}
+
+/// As a sentence writes it, such as 10,000.
+fn with_commas(number: usize) -> String {
+    if number < 1_000 {
+        return number.to_string();
+    }
+    format!("{},{:03}", with_commas(number / 1_000), number % 1_000)
 }
 
 #[expect(

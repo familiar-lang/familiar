@@ -165,6 +165,36 @@ fail  tests.fam:5  one more
 }
 
 #[test]
+fn a_place_is_in_the_file_of_its_line() {
+    let calls =
+        |name, called| format!("function {name}() -> Bool\n{{\n    return {called}()\n}}\n");
+    let same = "function same(text: String) -> String\n{\n    return text\n}\n";
+    let tests = r#"test     "differ" {
+    expect same("a") == "b"
+}
+
+test     "never ends" {
+    expect ping()
+}
+"#;
+    let dir = project(&[
+        ("a.fam", calls("ping", "pong").as_bytes()),
+        ("b.fam", calls("pong", "ping").as_bytes()),
+        ("c.fam", same.as_bytes()),
+        ("d.fam", tests.as_bytes()),
+    ]);
+    let run = fam(dir.path(), &["test"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    let results = r#"fail  d.fam:1  differ
+      d.fam:2  The two sides differ.
+      actual    "a"
+      expected  "b"
+fail  d.fam:5  never ends
+      b.fam:3  Fault: "#;
+    assert!(run.stdout.starts_with(results), "{}", run.stdout);
+}
+
+#[test]
 fn a_fault_over_two_lines_is_at_its_call() {
     let source = b"function f() -> Bool\n{\n    let last =\n        f()\n    return last\n}\n\ntest     \"fails\" {\n    expect f()\n}\n";
     let dir = project(&[("a.fam", source)]);

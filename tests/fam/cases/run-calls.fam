@@ -33,6 +33,13 @@ function keeps(text: String) -> String
     return second(given, text)
 }
 
+function keepsLocal(text: String) -> Bool
+{
+    let first = "local"
+    let given = local(text)
+    return given == first
+}
+
 function numbered() -> Int
 {
     return 1
@@ -76,6 +83,7 @@ test     "a caller keeps its values over a call" {
     expect given == "local"
     expect below == "below"
     expect keeps("a") == "a"
+    expect keepsLocal("a")
 }
 
 test     "a local has the name of a function" {
