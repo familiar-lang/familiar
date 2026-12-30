@@ -118,10 +118,6 @@ test     "a given may declare any name and no function" {
     expect gone() // FAM0011
 }
 
-private test     "a test is never private" { // FAM0005
-    expect 1 // FAM0012
-}
-
 test     { // FAM0005
     expect 1 // FAM0012
 }

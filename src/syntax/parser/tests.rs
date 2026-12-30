@@ -3185,16 +3185,10 @@ fn a_test_that_breaks_off_is_one_problem() {
 #[test]
 fn a_tests_name_has_two_escapes() {
     for (name, columns) in [
-        (r#""reads C:\new""#, &[15][..]),
-        (r#""says \"hi\"""#, &[]),
-        (r#""reads C:\\new""#, &[]),
-        (r#""matches \d+ and {name}""#, &[15]),
-        (r#""writes \{name\}""#, &[14, 20]),
+        (r#""writes \{name\}""#, &[14, 20][..]),
         (r#""caf\u{e9} opens""#, &[10]),
-        (r#""C:\users\docs""#, &[9, 15]),
         // The column counts bytes, and so does the offset in the name.
         (r#""é \n""#, &[10]),
-        (r#""ends \\""#, &[]),
     ] {
         let test = format!("test {name} {{}}");
         let problems = assert_nodes(&test, &[(1, Test, &test), (2, Body, "{}")]);

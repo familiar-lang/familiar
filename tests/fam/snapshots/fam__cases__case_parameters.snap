@@ -151,4 +151,10 @@ FAM0014  argument count                        case.fam:124:12
 
 see      case.fam:122:10
 
-47 problems
+FAM0005  syntax problem                        case.fam:127:26
+         A parameter has no default value. Pass the value at each call.
+
+FAM0012  wrong type                            case.fam:129:12
+         This function returns `String`, and this is `Int`.
+
+49 problems

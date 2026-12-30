@@ -259,7 +259,7 @@ impl Parser<'_> {
             && let Err(unknown) = string_value(&name.text)
         {
             let start = name.byte_offset;
-            let reason = r#"In a test's name a `\` stands only before a `"` or another `\`. Write `\\` for a `\`."#;
+            let reason = r#"In a test's name a `\` stands only before a `"` or another `\`. Take it out, or write `\\` for a `\`."#;
             for offset in unknown {
                 self.report_at(start + offset, Code::UnknownEscape, reason);
             }

@@ -483,7 +483,9 @@ impl<'a> Body<'a> {
                 self.block.ends |= tree.lacks_block(id) || has_else && self.block.ifs_blocks_end;
             }
             // Text that may declare a name may also end the block.
-            NodeKind::Unread | NodeKind::Skipped if tree.may_hold_statement(id) => {
+            NodeKind::Unread | NodeKind::Skipped
+                if tree.may_hold_statement(id, self.declaration.id) =>
+            {
                 self.block.may_declare_any = true;
                 self.block.ends = true;
             }

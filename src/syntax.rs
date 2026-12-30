@@ -355,13 +355,12 @@ impl Tree {
         blocks.count() <= elses.count()
     }
 
-    /// Whether text that isn't read may hold an `expect` or a statement that declares a local or ends a block: it stands where a statement starts, which is below the code before it or right after a `{`, it ends below its own first line, or it has the first word of one among its own tokens. A line break inside a block comment counts too.
-    pub(crate) fn may_hold_statement(&self, id: NodeId) -> bool {
-        let starts_statement = |token: &Token| {
-            matches!(
-                token.text.as_str(),
-                "let" | "var" | "return" | "fail" | "unreachable" | "expect"
-            )
+    /// Whether text of `declaration` that isn't read may hold a statement that declares a local or ends a block, or in a test an `expect`: it stands where a statement starts, which is below the code before it or right after a `{`, it ends below its own first line, or it has the first word of one among its own tokens. A line break inside a block comment counts too.
+    pub(crate) fn may_hold_statement(&self, id: NodeId, declaration: NodeId) -> bool {
+        let starts_statement = |token: &Token| match token.text.as_str() {
+            "let" | "var" | "return" | "fail" | "unreachable" => true,
+            "expect" => self.kind(declaration) == NodeKind::Test,
+            _ => false,
         };
         self.code_before(self.node(id).tokens.start)
             .is_none_or(|before| before.kind == TokenKind::OpenBrace)
@@ -560,7 +559,7 @@ impl<'a> Iterator for Walk<'a> {
     }
 }
 
-/// What a string says. `text` is its token's, from quote to quote. The error holds the byte offset in `text` of each `\` that starts no escape.
+/// What a string says when it is a test's name, where a `{` is a character and only `\"` and `\\` are escapes. `text` is its token's, from quote to quote. The error holds the byte offset in `text` of each `\` that starts no escape.
 pub(crate) fn string_value(text: &str) -> Result<String, Vec<usize>> {
     let mut value = String::new();
     let mut unknown = Vec::new();

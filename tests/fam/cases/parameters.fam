@@ -123,3 +123,8 @@ function double(count: Int = 1) -> Int // FAM0005
 {
     return double() // FAM0014
 }
+
+function half(count: Int = 1) -> String // FAM0005
+{
+    return count // FAM0012
+}

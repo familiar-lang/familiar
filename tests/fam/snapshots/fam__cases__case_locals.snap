@@ -355,4 +355,13 @@ FAM0011  unknown name                          case.fam:465:38
 FAM0011  unknown name                          case.fam:467:17
          No parameter or local is named `missing` here. `let` declares a local.
 
-105 problems
+FAM0005  syntax problem                        case.fam:477:17
+         `fam` doesn't read this expression yet.
+
+FAM0011  unknown name                          case.fam:478:18
+         No parameter or local is named `missing` here. `let` declares a local.
+
+FAM0013  missing return                        case.fam:479:1
+         This function returns `Int`, and its body can end here without a `return`.
+
+108 problems

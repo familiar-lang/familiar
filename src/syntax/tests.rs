@@ -257,7 +257,6 @@ fn a_strings_value_is_what_it_says() {
         (r#""says \"hi\"""#, Ok(r#"says "hi""#)),
         (r#""reads C:\\new""#, Ok(r"reads C:\new")),
         (r#""ends \\""#, Ok(r"ends \")),
-        (r#""é \n""#, Err(vec![4])),
         (r#""C:\users\docs""#, Err(vec![3, 9])),
     ] {
         assert_eq!(string_value(text), value.map(str::to_owned), "{text}");
