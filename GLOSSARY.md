@@ -15,6 +15,7 @@ Familiar's own words, from `dev/design.md`, which owns their full meaning. Use t
 | declaration line | A line that starts with a declaration keyword, after `private` or `export` if either is there, and then a word or a string. It starts a new declaration, even inside a broken one | |
 | header line | A line under a declaration's first line and before its body that says more about it, such as `uses Directory` or `access public` | |
 | signature | What a function says to the code that calls it: its name, its parameters, its result and its header lines | |
+| function test | A test that calls functions, and no route, tool or main | |
 | reserved word | A word that nothing can have as its name, such as `match`. `type` isn't one, since it is a keyword only where one is expected | |
 | link | A symbolic link or junction. `fam` never follows one | symlink |
 | hard link | Another name for the same file, in any folder. It isn't a link. `fam` never writes a source that has one | |

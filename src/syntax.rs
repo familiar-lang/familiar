@@ -1,5 +1,6 @@
 use std::iter::Peekable;
 use std::ops::Range;
+use std::rc::Rc;
 
 use crate::problems::{LineStarts, Location, Position, Problem};
 pub(crate) use lexer::{Token, TokenKind};
@@ -82,7 +83,7 @@ fn continues_name(c: char) -> bool {
 }
 
 pub(crate) struct Parse {
-    pub(crate) path: String,
+    pub(crate) path: Rc<str>,
     pub(crate) tree: Tree,
     pub(crate) problems: Vec<Problem>,
     is_whole: bool,
@@ -111,7 +112,7 @@ pub(crate) fn parse(path: &str, text: &str) -> Parse {
     let lines = LineStarts::new(text.as_bytes());
     let (tree, problems) = parser::parse_file(path, &lines, lexer::lex(text));
     Parse {
-        path: path.to_owned(),
+        path: path.into(),
         tree,
         is_whole: problems.is_empty(),
         problems,
@@ -126,7 +127,7 @@ pub(crate) struct Tree {
 }
 
 /// Made only by the tree that holds its node.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct NodeId(usize);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -40,7 +40,7 @@ They live in `fuzz/`, with their own lock file, and run with cargo-fuzz on a nig
 
 - `source` runs its bytes as one source through all that `fam check` does with one. It asserts that the syntax tree is sound.
 - `format` runs one of `SOURCES`, with other gaps between its tokens, through the parser and the formatter. It asserts the four properties of the formatter.
-- `check` builds a source from whole lines, so that most short ones have no problem from parsing, and runs the checker on it. When `fam fmt` would write the source's formatted text, it runs the checker on that too. It asserts that each syntax tree is sound, that the formatted text has no problem from parsing, and that the checker finds the same problems in both texts, in the same order. It compares their codes and their words, since formatting moves the places.
+- `check` builds a source from whole lines, so that most short ones have no problem from parsing, and runs the checker on it. When the source has no problem but its format, it compiles each of its functions and tests alone, and a form that can't run yet is an ordinary end there. When `fam fmt` would write the source's formatted text, it runs the checker on that too. It asserts that each syntax tree is sound, that no function that returns nothing compiles, that the formatted text has no problem from parsing, and that the checker finds the same problems in both texts, in the same order. It compares their codes and their words, since formatting moves the places.
 
 ## Tests that need a certain setup
 

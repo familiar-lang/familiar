@@ -18,6 +18,15 @@ pub(crate) struct CheckedDeclaration<'a> {
     pub(crate) id: NodeId,
     /// What a test's name says. `None` for a function, and for a test whose name wasn't read or has a `\` that starts no escape.
     pub(crate) test_name: Option<String>,
+    /// What each `Name` and each `Call` in its body means. One that a problem hides has none, and nothing reads the map then.
+    pub(crate) meanings: BTreeMap<NodeId, Meaning>,
+}
+
+pub(crate) enum Meaning {
+    /// The `Parameter` or the `Let` that a name reads.
+    Local(NodeId),
+    /// The function that a call runs, by its index in `Checked::declarations`.
+    Function(usize),
 }
 
 /// A function or a test.
@@ -31,8 +40,8 @@ struct Declaration<'a> {
     may_end_below: bool,
 }
 
-/// A function with the token of its name.
-type Named<'a> = (&'a Declaration<'a>, &'a Token);
+/// A function with its index among the declarations and the token of its name.
+type Named<'a> = (usize, &'a Declaration<'a>, &'a Token);
 
 /// The project's functions by name and group, never `All`. `None` when no call to the function can be judged: two may have the name in the group, or the only one may have parameters that weren't read.
 type Functions<'a> = BTreeMap<(&'a str, Group<'a>), Option<Named<'a>>>;
@@ -90,6 +99,7 @@ struct Signature<'a> {
 }
 
 struct Parameter<'a> {
+    id: NodeId,
     /// `None` for a reserved word, and when no type follows, since the word may then be the type, as in `(String name)`.
     name: Option<&'a Token>,
     kind: Option<Type>,
@@ -113,6 +123,7 @@ impl<'a> Signature<'a> {
             let has_type =
                 tree.type_name(id).is_some() || tree.child(id, NodeKind::Unread).is_some();
             parameters.push(Parameter {
+                id,
                 name: tree.declared_name(id).filter(|_| has_type),
                 kind: read_type(parse, id, unknown),
             });
@@ -152,20 +163,20 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Checked<'_> {
     let mut problems = if all_known { unknown_types } else { Vec::new() };
     let by_name = by_name(&declarations, &mut problems);
     problems.extend(check_test_names(&declarations));
+    let mut checked = Vec::new();
     for declaration in &declarations {
-        problems.extend(check_body(declaration, &by_name, all_known));
-    }
-    let declarations = declarations
-        .into_iter()
-        .map(|declaration| CheckedDeclaration {
+        let (found, meanings) = check_body(declaration, &by_name, all_known);
+        problems.extend(found);
+        checked.push(CheckedDeclaration {
             parse: declaration.parse,
             id: declaration.id,
-            test_name: declaration.test_name,
-        })
-        .collect();
+            test_name: declaration.test_name.clone(),
+            meanings,
+        });
+    }
     Checked {
         problems,
-        declarations,
+        declarations: checked,
     }
 }
 
@@ -208,7 +219,7 @@ fn knows_every_declaration(parse: &Parse) -> bool {
 /// A test has no `declared_word`, so it is in no group. `problems` gains the clashes and the problems of a function name's style.
 fn by_name<'a>(declarations: &'a [Declaration<'a>], problems: &mut Vec<Problem>) -> Functions<'a> {
     // A problem names the first function of a group, so only that one is kept, and none is searched for.
-    let mut first: BTreeMap<(&str, Group), (usize, &Parse, &Token)> = BTreeMap::new();
+    let mut first: BTreeMap<(&str, Group), Named> = BTreeMap::new();
     let mut first_called_by_name = BTreeMap::new();
     let mut by_name = Functions::new();
     for (order, declaration) in declarations.iter().enumerate() {
@@ -219,17 +230,19 @@ fn by_name<'a>(declarations: &'a [Declaration<'a>], problems: &mut Vec<Problem>)
         } else {
             (Group::Visible, Group::All)
         };
-        if let Some(word) = parse.tree.declared_word(declaration.id) {
-            by_name
-                .entry((word.text.as_str(), own))
-                .and_modify(|only| *only = None)
-                .or_insert((!declaration.signature.broken).then_some((declaration, word)));
-        }
-        let Some(token) = parse.tree.declared_name(declaration.id) else {
+        let Some(word) = parse.tree.declared_word(declaration.id) else {
             continue;
         };
-        problems.extend(check_style(parse, token));
-        let name = token.text.as_str();
+        let name = word.text.as_str();
+        let named = (order, declaration, word);
+        by_name
+            .entry((name, own))
+            .and_modify(|only| *only = None)
+            .or_insert((!declaration.signature.broken).then_some(named));
+        if parse.tree.declared_name(declaration.id).is_none() {
+            continue;
+        }
+        problems.extend(check_style(parse, word));
         let clashing = if declaration.signature.called_by_name {
             &first
         } else {
@@ -239,20 +252,18 @@ fn by_name<'a>(declarations: &'a [Declaration<'a>], problems: &mut Vec<Problem>)
             .into_iter()
             .filter_map(|group| clashing.get(&(name, group)))
             .min_by_key(|&&(order, ..)| order);
-        if let Some(&(_, earlier_parse, earlier)) = clash {
+        if let Some(&(_, function, earlier)) = clash {
             let reason = "Another function is named `{0}`. Give one of the two another name.";
             problems.push(
-                Problem::new(Code::NameClash, parse.location(token), reason)
+                Problem::new(Code::NameClash, parse.location(word), reason)
                     .naming(name)
-                    .seeing(earlier_parse.location(earlier)),
+                    .seeing(function.parse.location(earlier)),
             );
         }
         for group in [own, Group::All] {
-            first.entry((name, group)).or_insert((order, parse, token));
+            first.entry((name, group)).or_insert(named);
             if declaration.signature.called_by_name {
-                first_called_by_name
-                    .entry((name, group))
-                    .or_insert((order, parse, token));
+                first_called_by_name.entry((name, group)).or_insert(named);
             }
         }
     }
@@ -301,13 +312,18 @@ fn read_type(parse: &Parse, id: NodeId, unknown: &mut Vec<Problem>) -> Option<Ty
     known
 }
 
-fn check_body(declaration: &Declaration, functions: &Functions, all_known: bool) -> Vec<Problem> {
+/// The problems of the body, and what its names and calls mean.
+fn check_body(
+    declaration: &Declaration,
+    functions: &Functions,
+    all_known: bool,
+) -> (Vec<Problem>, BTreeMap<NodeId, Meaning>) {
     let parse = declaration.parse;
     let tree = &parse.tree;
     let mut body = Body::new(declaration, functions, all_known);
     let Some(node) = tree.child(declaration.id, NodeKind::Body) else {
         // The parameters' names are judged already.
-        return body.problems;
+        return (body.problems, body.meanings);
     };
     for visit in tree.visits(node) {
         match visit {
@@ -345,10 +361,10 @@ fn check_body(declaration: &Declaration, functions: &Functions, all_known: bool)
             problems.push(Problem::new(Code::TestLines, parse.location(name), reason));
         }
     }
-    problems
+    (problems, body.meanings)
 }
 
-/// What a call means.
+/// What the checker finds for a call. Only a `Function` is kept, as a `Meaning`.
 enum Called<'a> {
     Function(Named<'a>),
     /// Only other folders have a function of the name, each `private`. This is the one of the first folder by name.
@@ -360,9 +376,9 @@ enum Called<'a> {
 }
 
 /// A local or a parameter that is in scope.
-struct Local<'a> {
-    /// Its name, where it is declared.
-    declared: &'a Token,
+struct Local {
+    /// Its `Let` or its `Parameter`.
+    id: NodeId,
     gives: Gives,
 }
 
@@ -399,8 +415,10 @@ struct Body<'a> {
     /// Whether every declaration of the project is known.
     all_known: bool,
     /// What each name in scope was declared as, the latest last. That one holds.
-    names: BTreeMap<&'a str, Vec<Local<'a>>>,
+    names: BTreeMap<&'a str, Vec<Local>>,
     problems: Vec<Problem>,
+    /// As for a `CheckedDeclaration`.
+    meanings: BTreeMap<NodeId, Meaning>,
     /// Each use of a name that isn't in scope, by the name and in order, until a `let` further down in its block or one around it declares the name, or the body ends.
     kept_uses: BTreeMap<&'a str, Vec<&'a Token>>,
     /// The innermost.
@@ -428,6 +446,7 @@ impl<'a> Body<'a> {
             all_known,
             names: BTreeMap::new(),
             problems: Vec::new(),
+            meanings: BTreeMap::new(),
             kept_uses: BTreeMap::new(),
             block: Block::new(0, declaration.signature.broken),
             around: Vec::new(),
@@ -437,7 +456,7 @@ impl<'a> Body<'a> {
         };
         for parameter in &declaration.signature.parameters {
             if let Some(name) = parameter.name {
-                body.declare(name, Gives::Value(parameter.kind));
+                body.declare(parameter.id, name, Gives::Value(parameter.kind));
             }
         }
         body
@@ -479,7 +498,7 @@ impl<'a> Body<'a> {
                 // What hides the type is most often a problem already, so nothing is said where the local is used.
                 let gives = kind.map_or(Gives::Hidden, |kind| Gives::Value(Some(kind)));
                 if let Some(name) = tree.declared_name(id) {
-                    self.declare(name, gives);
+                    self.declare(id, name, gives);
                 }
                 if let Some(expect) = self.first_expect {
                     let reason = "Every `let` of a test stands above its first `expect`.";
@@ -489,13 +508,23 @@ impl<'a> Body<'a> {
                         .push(problem.seeing(self.parse.location(expect)));
                 }
             }
-            NodeKind::Call => self.problems.extend(self.check_call(id)),
+            NodeKind::Call => {
+                if let Some(name) = tree.name(id) {
+                    let called = self.called(name);
+                    if let Called::Function((index, ..)) = called {
+                        self.meanings.insert(id, Meaning::Function(index));
+                    }
+                    self.problems.extend(self.check_call(id, name, &called));
+                }
+            }
             NodeKind::Comparison => self.problems.extend(self.compare(id)),
             NodeKind::Name => {
-                if let Some(name) = tree.name(id)
-                    && self.local(name).is_none()
-                {
-                    self.keep(name);
+                if let Some(name) = tree.name(id) {
+                    if let Some(local) = self.local(name) {
+                        self.meanings.insert(id, Meaning::Local(local.id));
+                    } else {
+                        self.keep(name);
+                    }
                 }
             }
             NodeKind::Expect => {
@@ -545,7 +574,7 @@ impl<'a> Body<'a> {
 
     /// The name is in scope from here to the end of its block. Any use of it kept since the start of that block is above its `let`.
     /// `gives` is `Value(None)` only for a parameter, which `called` then takes for one that may be a function.
-    fn declare(&mut self, name: &'a Token, gives: Gives) {
+    fn declare(&mut self, id: NodeId, name: &'a Token, gives: Gives) {
         let parse = self.parse;
         self.problems.extend(check_style(parse, name));
         if let Some(uses) = self.kept_uses.get_mut(name.text.as_str()) {
@@ -558,17 +587,16 @@ impl<'a> Body<'a> {
                 );
             }
         }
-        let local = Local {
-            declared: name,
-            gives,
-        };
-        self.names.entry(&name.text).or_default().push(local);
+        let locals = self.names.entry(&name.text).or_default();
+        locals.push(Local { id, gives });
         self.block.declared.push(&name.text);
     }
 
     /// Judges the name that gets a new value.
     fn reassign(&mut self, name: &'a Token) {
-        let Some(declared) = self.local(name).map(|local| local.declared) else {
+        let tree = &self.parse.tree;
+        let local = self.local(name);
+        let Some(declared) = local.and_then(|local| tree.declared_name(local.id)) else {
             self.keep(name);
             return;
         };
@@ -588,7 +616,7 @@ impl<'a> Body<'a> {
     }
 
     /// The local or the parameter that `name` means here, or `None` when none in scope has the name.
-    fn local(&self, name: &Token) -> Option<&Local<'a>> {
+    fn local(&self, name: &Token) -> Option<&Local> {
         self.names.get(name.text.as_str())?.last()
     }
 
@@ -605,7 +633,7 @@ impl<'a> Body<'a> {
                 None => Gives::Value(None),
             },
             NodeKind::Call => match tree.name(expression).map(|name| self.called(name)) {
-                Some(Called::Function((function, _))) => function.signature.returns,
+                Some(Called::Function((_, function, _))) => function.signature.returns,
                 Some(Called::Elsewhere(..) | Called::Unknown | Called::Hidden) | None => {
                     Gives::Hidden
                 }
@@ -657,14 +685,10 @@ impl<'a> Body<'a> {
         }
     }
 
-    /// Judges a call, but not the names in its arguments.
-    fn check_call(&self, id: NodeId) -> Vec<Problem> {
+    /// Judges a call to `name`, which means `called`, but not the names in its arguments.
+    fn check_call(&self, id: NodeId, name: &Token, called: &Called) -> Vec<Problem> {
         let tree = &self.parse.tree;
-        let Some(name) = tree.name(id) else {
-            return Vec::new();
-        };
-        let called = self.called(name);
-        let (function, declared) = match called {
+        let (_, function, declared) = match *called {
             Called::Function(named) | Called::Elsewhere(named) => named,
             Called::Unknown => return vec![unknown_function(self.parse, name)],
             Called::Hidden => return Vec::new(),

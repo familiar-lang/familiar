@@ -1,9 +1,10 @@
 //! The entry points of the fuzz targets, which only the fuzz build has.
 
+use crate::checker::{self, Checked};
 use crate::fmt::{self, properties};
 use crate::problems::{Problem, Report};
-use crate::syntax::{self, Parse, Start, declaration_start};
-use crate::{checker, cli, project};
+use crate::syntax::{self, NodeKind, Parse, Start, declaration_start};
+use crate::{cli, compiler, project};
 
 const PATH: &str = "fuzz.fam";
 
@@ -17,7 +18,7 @@ const PATH: &str = "fuzz.fam";
 /// - An entry is left out when the declaration above can't hold its first line: a `given` or an `expect` in a function, and in a test anything but those, a `let`, a comment and a blank line.
 ///
 /// Nothing fails when an entry breaks one of these rules. Fewer sources parse, or the target finds less.
-const LINES: [&str; 32] = [
+const LINES: [&str; 35] = [
     "function f(a: Int, b: Bool) -> Int\n{",
     "function g(b:\nInt,\na: String) -> Bool\n{",
     "private function h(a: Date)\n{",
@@ -35,6 +36,7 @@ const LINES: [&str; 32] = [
     "let b =\nf(a, b)",
     "let c = a <\n2",
     "let C_c = \"a\"",
+    "let d = \"a\\\\\"",
     "a =\nb",
     "c = max(a, c)",
     "return",
@@ -46,8 +48,10 @@ const LINES: [&str; 32] = [
     "return a(b)",
     "return Int(a)",
     "return b >= true",
+    "return d != \"b\"",
     "expect a",
     "expect f(a, b) ==\n1",
+    "expect d == \"a\"",
     "// c",
     "",
 ];
@@ -84,7 +88,7 @@ pub fn source(bytes: &[u8]) {
     match project::decode(PATH, bytes) {
         Ok(text) => {
             let parse = cli::parse(PATH, text, &mut problems);
-            problems.extend(checked(text, &parse));
+            problems.extend(checked(text, &parse).problems);
         }
         Err(problem) => problems.push(*problem),
     }
@@ -107,35 +111,48 @@ pub fn format(bytes: &[u8]) {
 }
 
 /// Runs the checker on the source that the bytes build, and again on the text that `fam fmt` would write for it, unless that is over the limit on size.
+/// When the source has no problem but its format, the compiler runs on each of its functions and tests alone, so a form that can't run yet in one hides nothing in the others.
 ///
 /// # Panics
 ///
-/// Only when `source` would, or when the two texts don't give the same problems.
+/// Only when `source` would, when the two texts don't give the same problems, or when the compiler finds a name or a call with no meaning or compiles a function that returns nothing.
 pub fn check(bytes: &[u8]) {
     let source = built(bytes);
     let parse = syntax::parse(PATH, &source);
     let before = checked(&source, &parse);
+    if parse.is_whole() && before.problems.is_empty() {
+        for (root, declaration) in before.declarations.iter().enumerate() {
+            let tree = &declaration.parse.tree;
+            let returns_nothing = tree.kind(declaration.id) == NodeKind::Function
+                && tree.child(declaration.id, NodeKind::ReturnType).is_none();
+            let compiles = compiler::compile(&before.declarations, &[root]).is_ok();
+            assert!(
+                !(returns_nothing && compiles),
+                "a function that returns nothing compiles\n\nThe source:\n{source}"
+            );
+        }
+    }
     let Some(formatted) =
         fmt::rewrite(&source, &parse).filter(|text| !project::is_over_limit(text))
     else {
         return;
     };
     let parse = syntax::parse(PATH, &formatted);
-    let mut after = checked(&formatted, &parse);
+    let mut after = checked(&formatted, &parse).problems;
     // The source has none from parsing, or it would have no formatted text.
     after.extend(parse.problems);
     let said = |problem: &Problem| (problem.code(), problem.words());
     assert_eq!(
-        before.iter().map(said).collect::<Vec<_>>(),
+        before.problems.iter().map(said).collect::<Vec<_>>(),
         after.iter().map(said).collect::<Vec<_>>(),
         "the problems of the source are on the left, and those of its formatted text on the right\n\nThe source:\n{source}\nIts formatted text:\n{formatted}"
     );
 }
 
-/// The problems from checking `parse`, the parse of `text`, as a whole project. Asserts that its tree is sound.
-fn checked(text: &str, parse: &Parse) -> Vec<Problem> {
+/// Checks `parse`, the parse of `text`, as a whole project. Asserts that its tree is sound.
+fn checked<'a>(text: &str, parse: &'a Parse) -> Checked<'a> {
     parse.tree.check(text);
-    checker::check(std::slice::from_ref(parse), true).problems
+    checker::check(std::slice::from_ref(parse), true)
 }
 
 /// The source that `bytes` pick, as `LINES` says.

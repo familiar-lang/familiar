@@ -1,0 +1,20 @@
+---
+source: tests/fam/test.rs
+expression: run.stdout
+---
+FAM0006  format problem                        greeting.fam:11
+         Run `fam fmt`, which writes every file in the one format.
+
+fmt          return text
+
+1 problem
+
+fail  greeting.fam:14  greets the world
+      greeting.fam:15  The two sides differ.
+      actual    "Hello, world"
+      expected  "Hello, World"
+pass  greeting.fam:18  gives back its argument
+
+2 tests: 1 passed, 1 failed
+caller refusals: 0 of 0 covered, 0 on routes and 0 in caller functions
+checks of the caller: 0 of 0 make a difference

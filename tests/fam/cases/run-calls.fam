@@ -1,0 +1,104 @@
+// Tests that call functions. A test whose name starts with `fails` fails.
+
+function same(text: String) -> String
+{
+    return text
+}
+
+function isSame(left: String, right: String) -> Bool
+{
+    return left == right
+}
+
+function gives(value: Bool) -> Bool
+{
+    return value
+}
+
+function second(first: String, last: String) -> String
+{
+    return last
+}
+
+function local(text: String) -> String
+{
+    let first = "local"
+    let copy = first
+    return copy
+}
+
+function keeps(text: String) -> String
+{
+    let given = local("argument")
+    return second(given, text)
+}
+
+function keepsLocal(text: String) -> Bool
+{
+    let first = "local"
+    let given = local(text)
+    return given == first
+}
+
+function numbered() -> Int
+{
+    return 1
+}
+
+function early() -> String
+{
+    return "early"
+    let number = numbered()
+}
+
+function endless(text: String) -> String
+{
+    return endless(text)
+}
+
+function otherEndless(text: String) -> String
+{
+    return otherEndless(text)
+}
+
+test     "a comparison gives a Bool" {
+    let    differ = "a" != "b"
+    expect differ
+    expect isSame("a", "a")
+    expect isSame("a", "b") == false
+    expect gives("a" == "a")
+    expect gives("a" != "a") == false
+}
+
+test     "arguments keep their order" {
+    expect second("a", "b") == "b"
+    expect second(second("a", "b"), "c") == "c"
+}
+
+test     "a caller keeps its values over a call" {
+    let    above = "above"
+    let    given = local("argument")
+    let    below = "below"
+    expect above == "above"
+    expect given == "local"
+    expect below == "below"
+    expect keeps("a") == "a"
+    expect keepsLocal("a")
+}
+
+test     "a local has the name of a function" {
+    let    same = same("a")
+    expect same("b") != same
+}
+
+test     "a function ends at its first return" {
+    expect early() == "early"
+}
+
+test     "fails on two calls that differ" {
+    expect same("a") == second("a", "b")
+}
+
+test     "fails on the first of two calls without end" {
+    expect second(endless("a"), otherEndless("b")) == "b"
+}
