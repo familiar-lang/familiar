@@ -86,7 +86,6 @@ test     "a value that isn't read hides nothing" { // FAM0019
 test     "lines that aren't read still have an order" {
     expect load(1) fails NotFound // FAM0005
     let    text = people.name // FAM0005 FAM0019
-    let    _ = same("a") // FAM0005
 }
 
 test     "\d and text after the name" 1 { // FAM0020 FAM0005
@@ -98,4 +97,9 @@ test     "no closing brace" { // FAM0005
 
 test     "a test below it" {
     expect true
+}
+
+test     "a let with no name isn't read" {
+    expect true
+    let    _ = same("a") // FAM0005
 }

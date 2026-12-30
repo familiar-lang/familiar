@@ -91,16 +91,16 @@ see      case.fam:87:5
 FAM0005  syntax problem                        case.fam:88:19
          `fam` doesn't read this expression yet.
 
-FAM0005  syntax problem                        case.fam:89:5
-         `fam` doesn't read `let _` yet.
-
-FAM0020  unknown escape                        case.fam:92:11
+FAM0020  unknown escape                        case.fam:91:11
          In a test's name a `\` stands only before a `"` or another `\`. Take it out, or write `\\` for a `\`.
 
-FAM0005  syntax problem                        case.fam:92:39
+FAM0005  syntax problem                        case.fam:91:39
          Expected `{`, found a number.
 
-FAM0005  syntax problem                        case.fam:96:29
+FAM0005  syntax problem                        case.fam:95:29
          Expected `}` to close the body, found a declaration line.
+
+FAM0005  syntax problem                        case.fam:104:5
+         `fam` doesn't read `let _` yet.
 
 31 problems
