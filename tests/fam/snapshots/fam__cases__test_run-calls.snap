@@ -1,0 +1,19 @@
+---
+source: tests/fam/cases.rs
+expression: run.stdout
+---
+pass  case.fam:47  a comparison gives a Bool
+pass  case.fam:56  arguments keep their order
+pass  case.fam:61  a caller keeps its values over a call
+pass  case.fam:70  a local has the name of a function
+pass  case.fam:76  a function ends at its first return
+fail  case.fam:80  fails on two calls that differ
+      case.fam:81  The two sides differ.
+      actual    "a"
+      expected  "b"
+fail  case.fam:84  fails on the first of two calls without end
+      case.fam:39  Fault: More than 10,000 calls are open at once.
+
+7 tests: 5 passed, 2 failed
+caller refusals: 0 of 0 covered, 0 on routes and 0 in caller functions
+checks of the caller: 0 of 0 make a difference

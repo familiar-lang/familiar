@@ -18,6 +18,15 @@ pub(crate) struct CheckedDeclaration<'a> {
     pub(crate) id: NodeId,
     /// What a test's name says. `None` for a function, and for a test whose name wasn't read or has a `\` that starts no escape.
     pub(crate) test_name: Option<String>,
+    /// What each `Name` and each `Call` in its body means. One that a problem hides has none, and nothing reads the map then.
+    pub(crate) meanings: BTreeMap<NodeId, Meaning>,
+}
+
+pub(crate) enum Meaning {
+    /// The `Parameter` or the `Let` that a name reads.
+    Local(NodeId),
+    /// The function that a call runs, by its place in `Checked::declarations`.
+    Function(usize),
 }
 
 /// A function or a test.
@@ -31,8 +40,8 @@ struct Declaration<'a> {
     may_end_below: bool,
 }
 
-/// A function with the token of its name.
-type Named<'a> = (&'a Declaration<'a>, &'a Token);
+/// A function with its place among the declarations and the token of its name.
+type Named<'a> = (usize, &'a Declaration<'a>, &'a Token);
 
 /// The project's functions by name and group, never `All`. `None` when no call to the function can be judged: two may have the name in the group, or the only one may have parameters that weren't read.
 type Functions<'a> = BTreeMap<(&'a str, Group<'a>), Option<Named<'a>>>;
@@ -90,6 +99,7 @@ struct Signature<'a> {
 }
 
 struct Parameter<'a> {
+    id: NodeId,
     /// `None` for a reserved word, and when no type follows, since the word may then be the type, as in `(String name)`.
     name: Option<&'a Token>,
     kind: Option<Type>,
@@ -113,6 +123,7 @@ impl<'a> Signature<'a> {
             let has_type =
                 tree.type_name(id).is_some() || tree.child(id, NodeKind::Unread).is_some();
             parameters.push(Parameter {
+                id,
                 name: tree.declared_name(id).filter(|_| has_type),
                 kind: read_type(parse, id, unknown),
             });
@@ -152,20 +163,20 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Checked<'_> {
     let mut problems = if all_known { unknown_types } else { Vec::new() };
     let by_name = by_name(&declarations, &mut problems);
     problems.extend(check_test_names(&declarations));
+    let mut checked = Vec::new();
     for declaration in &declarations {
-        problems.extend(check_body(declaration, &by_name, all_known));
-    }
-    let declarations = declarations
-        .into_iter()
-        .map(|declaration| CheckedDeclaration {
+        let (found, meanings) = check_body(declaration, &by_name, all_known);
+        problems.extend(found);
+        checked.push(CheckedDeclaration {
             parse: declaration.parse,
             id: declaration.id,
-            test_name: declaration.test_name,
-        })
-        .collect();
+            test_name: declaration.test_name.clone(),
+            meanings,
+        });
+    }
     Checked {
         problems,
-        declarations,
+        declarations: checked,
     }
 }
 
@@ -223,7 +234,7 @@ fn by_name<'a>(declarations: &'a [Declaration<'a>], problems: &mut Vec<Problem>)
             by_name
                 .entry((word.text.as_str(), own))
                 .and_modify(|only| *only = None)
-                .or_insert((!declaration.signature.broken).then_some((declaration, word)));
+                .or_insert((!declaration.signature.broken).then_some((order, declaration, word)));
         }
         let Some(token) = parse.tree.declared_name(declaration.id) else {
             continue;
@@ -301,13 +312,18 @@ fn read_type(parse: &Parse, id: NodeId, unknown: &mut Vec<Problem>) -> Option<Ty
     known
 }
 
-fn check_body(declaration: &Declaration, functions: &Functions, all_known: bool) -> Vec<Problem> {
+/// The problems of the body, and what its names and calls mean.
+fn check_body(
+    declaration: &Declaration,
+    functions: &Functions,
+    all_known: bool,
+) -> (Vec<Problem>, BTreeMap<NodeId, Meaning>) {
     let parse = declaration.parse;
     let tree = &parse.tree;
     let mut body = Body::new(declaration, functions, all_known);
     let Some(node) = tree.child(declaration.id, NodeKind::Body) else {
         // The parameters' names are judged already.
-        return body.problems;
+        return (body.problems, body.meanings);
     };
     for visit in tree.visits(node) {
         match visit {
@@ -345,7 +361,7 @@ fn check_body(declaration: &Declaration, functions: &Functions, all_known: bool)
             problems.push(Problem::new(Code::TestLines, parse.location(name), reason));
         }
     }
-    problems
+    (problems, body.meanings)
 }
 
 /// What a call means.
@@ -361,6 +377,8 @@ enum Called<'a> {
 
 /// A local or a parameter that is in scope.
 struct Local<'a> {
+    /// Its `Let` or its `Parameter`.
+    id: NodeId,
     /// Its name, where it is declared.
     declared: &'a Token,
     gives: Gives,
@@ -401,6 +419,8 @@ struct Body<'a> {
     /// What each name in scope was declared as, the latest last. That one holds.
     names: BTreeMap<&'a str, Vec<Local<'a>>>,
     problems: Vec<Problem>,
+    /// As for a `CheckedDeclaration`.
+    meanings: BTreeMap<NodeId, Meaning>,
     /// Each use of a name that isn't in scope, by the name and in order, until a `let` further down in its block or one around it declares the name, or the body ends.
     kept_uses: BTreeMap<&'a str, Vec<&'a Token>>,
     /// The innermost.
@@ -428,6 +448,7 @@ impl<'a> Body<'a> {
             all_known,
             names: BTreeMap::new(),
             problems: Vec::new(),
+            meanings: BTreeMap::new(),
             kept_uses: BTreeMap::new(),
             block: Block::new(0, declaration.signature.broken),
             around: Vec::new(),
@@ -437,7 +458,7 @@ impl<'a> Body<'a> {
         };
         for parameter in &declaration.signature.parameters {
             if let Some(name) = parameter.name {
-                body.declare(name, Gives::Value(parameter.kind));
+                body.declare(parameter.id, name, Gives::Value(parameter.kind));
             }
         }
         body
@@ -479,7 +500,7 @@ impl<'a> Body<'a> {
                 // What hides the type is most often a problem already, so nothing is said where the local is used.
                 let gives = kind.map_or(Gives::Hidden, |kind| Gives::Value(Some(kind)));
                 if let Some(name) = tree.declared_name(id) {
-                    self.declare(name, gives);
+                    self.declare(id, name, gives);
                 }
                 if let Some(expect) = self.first_expect {
                     let reason = "Every `let` of a test stands above its first `expect`.";
@@ -489,13 +510,23 @@ impl<'a> Body<'a> {
                         .push(problem.seeing(self.parse.location(expect)));
                 }
             }
-            NodeKind::Call => self.problems.extend(self.check_call(id)),
+            NodeKind::Call => {
+                if let Some(name) = tree.name(id) {
+                    let called = self.called(name);
+                    if let Called::Function((function, ..)) = called {
+                        self.meanings.insert(id, Meaning::Function(function));
+                    }
+                    self.problems.extend(self.check_call(id, name, &called));
+                }
+            }
             NodeKind::Comparison => self.problems.extend(self.compare(id)),
             NodeKind::Name => {
-                if let Some(name) = tree.name(id)
-                    && self.local(name).is_none()
-                {
-                    self.keep(name);
+                if let Some(name) = tree.name(id) {
+                    if let Some(local) = self.local(name) {
+                        self.meanings.insert(id, Meaning::Local(local.id));
+                    } else {
+                        self.keep(name);
+                    }
                 }
             }
             NodeKind::Expect => {
@@ -545,7 +576,7 @@ impl<'a> Body<'a> {
 
     /// The name is in scope from here to the end of its block. Any use of it kept since the start of that block is above its `let`.
     /// `gives` is `Value(None)` only for a parameter, which `called` then takes for one that may be a function.
-    fn declare(&mut self, name: &'a Token, gives: Gives) {
+    fn declare(&mut self, id: NodeId, name: &'a Token, gives: Gives) {
         let parse = self.parse;
         self.problems.extend(check_style(parse, name));
         if let Some(uses) = self.kept_uses.get_mut(name.text.as_str()) {
@@ -559,6 +590,7 @@ impl<'a> Body<'a> {
             }
         }
         let local = Local {
+            id,
             declared: name,
             gives,
         };
@@ -605,7 +637,7 @@ impl<'a> Body<'a> {
                 None => Gives::Value(None),
             },
             NodeKind::Call => match tree.name(expression).map(|name| self.called(name)) {
-                Some(Called::Function((function, _))) => function.signature.returns,
+                Some(Called::Function((_, function, _))) => function.signature.returns,
                 Some(Called::Elsewhere(..) | Called::Unknown | Called::Hidden) | None => {
                     Gives::Hidden
                 }
@@ -657,14 +689,10 @@ impl<'a> Body<'a> {
         }
     }
 
-    /// Judges a call, but not the names in its arguments.
-    fn check_call(&self, id: NodeId) -> Vec<Problem> {
+    /// Judges a call to `name`, which means `called`, but not the names in its arguments.
+    fn check_call(&self, id: NodeId, name: &Token, called: &Called) -> Vec<Problem> {
         let tree = &self.parse.tree;
-        let Some(name) = tree.name(id) else {
-            return Vec::new();
-        };
-        let called = self.called(name);
-        let (function, declared) = match called {
+        let (_, function, declared) = match *called {
             Called::Function(named) | Called::Elsewhere(named) => named,
             Called::Unknown => return vec![unknown_function(self.parse, name)],
             Called::Hidden => return Vec::new(),

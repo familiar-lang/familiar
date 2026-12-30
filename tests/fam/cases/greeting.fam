@@ -1,0 +1,20 @@
+// Two functions, each with a test that passes.
+
+// Says hello.
+function hello() -> String
+{
+    return "Hello, world"
+}
+
+function same(text: String) -> String
+{
+    return text
+}
+
+test     "greets the world" {
+    expect hello() == "Hello, world"
+}
+
+test     "gives back its argument" {
+    expect same("a") == "a"
+}

@@ -1,5 +1,5 @@
 use crate::common::{UNFORMATTED, fam};
-use crate::files::{FORMATTED, project};
+use crate::files::{FORMATTED, fill, project};
 
 #[test]
 fn tests_run_in_the_order_of_path_and_text_and_exit_0() {
@@ -107,4 +107,146 @@ test "holds a brace" {
     let run = fam(dir.path(), &["test"]);
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
     insta::assert_snapshot!("test_cant_run", run.stderr);
+}
+
+#[test]
+fn only_what_a_test_reaches_has_to_run() {
+    let pick = b"function pick(isSame: Bool) -> String\n{\n    if isSame {\n        return \"a\"\n    }\n    return \"b\"\n}\n";
+    let through = b"function through() -> String\n{\n    return pick(true)\n}\n";
+    let passes = b"test     \"passes\" {\n    expect true\n}\n";
+    let dir = project(&[("a.fam", pick), ("b.fam", through), ("c.fam", passes)]);
+    let run = fam(dir.path(), &["test"]);
+    assert_eq!((run.code, run.stderr.as_str()), (0, ""));
+
+    let reaches = r#"test     "reaches it" {
+    expect through() == "a"
+}
+
+test     "reaches it below" {
+    expect through() == "a"
+    expect 1 == 1
+}
+"#;
+    fill(dir.path(), &[("c.fam", reaches.as_bytes())]);
+    let run = fam(dir.path(), &["test"]);
+    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+    let named = "fam: can't run an `if` yet, at a.fam:3, which the test at c.fam:1 reaches, ";
+    assert!(run.stderr.starts_with(named), "{}", run.stderr);
+}
+
+#[test]
+fn ten_thousand_calls_may_be_open_and_no_more() {
+    let mut functions = vec!["function f0() -> Bool\n{\n    return true\n}\n".to_owned()];
+    functions.extend((1..=10_000).map(|n| {
+        let above = n - 1;
+        format!("\nfunction f{n}() -> Bool\n{{\n    return f{above}()\n}}\n")
+    }));
+    let tests = r#"test     "ten thousand" {
+    expect f9999()
+}
+
+test     "one more" {
+    expect f10000()
+}
+"#;
+    let dir = project(&[
+        ("f.fam", functions.concat().as_bytes()),
+        ("tests.fam", tests.as_bytes()),
+    ]);
+    let run = fam(dir.path(), &["test"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    let results = "pass  tests.fam:1  ten thousand
+fail  tests.fam:5  one more
+      f.fam:8  Fault: More than 10,000 calls are open at once.
+
+2 tests: 1 passed, 1 failed
+";
+    assert!(run.stdout.starts_with(results), "{}", run.stdout);
+}
+
+#[test]
+fn a_million_values_may_be_held_and_no_more() {
+    let lets = |start, count| {
+        let lets: Vec<_> = (0..count)
+            .map(|n| format!("    {start}a{n} = true\n"))
+            .collect();
+        lets.concat()
+    };
+    // Each call holds 100 values and the first test 99, so with its argument the 10,000th call starts with a million. The next one is past both limits.
+    let source = format!(
+        r#"function f(a: Bool) -> Bool
+{{
+{}    return f(a)
+}}
+
+test     "a million" {{
+{}    expect f(true)
+}}
+
+test     "one more" {{
+{}    expect f(true)
+}}
+"#,
+        lets("let ", 99),
+        lets("let    ", 99),
+        lets("let    ", 100)
+    );
+    let dir = project(&[("a.fam", source.as_bytes())]);
+    let run = fam(dir.path(), &["test"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    let results = "fail  a.fam:105  a million
+      a.fam:102  Fault: More than 10,000 calls are open at once.
+fail  a.fam:208  one more
+      a.fam:102  Fault: More than 1,000,000 values are held at once.
+";
+    assert!(run.stdout.starts_with(results), "{}", run.stdout);
+}
+
+#[test]
+fn a_test_calls_the_functions_of_its_own_folder() {
+    let labelled = |label| {
+        format!(
+            r#"private function label() -> String
+{{
+    return "{label}"
+}}
+
+test     "label" {{
+    expect label() == "{label}"
+}}
+"#
+        )
+    };
+    let dir = project(&[
+        ("a/x.fam", labelled("a").as_bytes()),
+        ("b/x.fam", labelled("b").as_bytes()),
+    ]);
+    let run = fam(dir.path(), &["test"]);
+    assert_eq!((run.code, run.stderr.as_str()), (0, ""), "{}", run.stdout);
+}
+
+#[test]
+fn a_function_is_tested_end_to_end() {
+    let greeting = include_str!("cases/greeting.fam");
+    let dir = project(&[("greeting.fam", greeting.as_bytes())]);
+    let run = fam(dir.path(), &["test"]);
+    let passed = "pass  greeting.fam:14  greets the world
+pass  greeting.fam:18  gives back its argument
+
+2 tests: 2 passed, 0 failed
+caller refusals: 0 of 0 covered, 0 on routes and 0 in caller functions
+checks of the caller: 0 of 0 make a difference
+";
+    assert_eq!(
+        (run.code, run.stdout.as_str(), run.stderr.as_str()),
+        (0, passed, "")
+    );
+
+    let changed = greeting
+        .replace("== \"Hello, world\"", "== \"Hello, World\"")
+        .replace("    return text", "  return text");
+    fill(dir.path(), &[("greeting.fam", changed.as_bytes())]);
+    let run = fam(dir.path(), &["test"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    insta::assert_snapshot!("test_end_to_end", run.stdout);
 }

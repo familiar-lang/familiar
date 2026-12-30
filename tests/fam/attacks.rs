@@ -743,6 +743,34 @@ fn many_tests_and_a_test_of_many_lines_run_in_time() {
 }
 
 #[test]
+fn a_deep_call_is_compiled_on_no_native_stack() {
+    let deep = 100_000;
+    let same = "function same(isSame: Bool) -> Bool\n{\n    return isSame\n}\n";
+    let (calls, ends) = ("same(".repeat(deep), ")".repeat(deep));
+    let test = test_of("deep", &format!("    expect {calls}true{ends}\n"));
+    let dir = project(&[("a.fam", format!("{same}\n{test}").as_bytes())]);
+    let run = run(dir.path(), &["test"]);
+    assert_eq!((run.code, run.stderr.as_str()), (0, ""));
+}
+
+#[test]
+fn a_function_that_calls_itself_without_end_ends_its_test() {
+    let lets: Vec<_> = (0..20_000)
+        .map(|n| format!("    let a{n} = true\n"))
+        .collect();
+    let endless = format!(
+        "function f() -> Bool\n{{\n{}    return f()\n}}\n",
+        lets.concat()
+    );
+    let test = test_of("endless", "    expect f()\n");
+    let dir = project(&[("a.fam", format!("{endless}\n{test}").as_bytes())]);
+    let run = run(dir.path(), &["test"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    let fault = "  Fault: More than 1,000,000 values are held at once.\n";
+    assert!(run.stdout.contains(fault), "{}", run.stdout);
+}
+
+#[test]
 fn broken_project_files_never_crash_fam() {
     let whole = "\u{feff}// a\r\nlanguage 0.1\r\n".as_bytes();
     let odd: [&[u8]; 5] = [

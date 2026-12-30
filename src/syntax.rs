@@ -126,7 +126,7 @@ pub(crate) struct Tree {
 }
 
 /// Made only by the tree that holds its node.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct NodeId(usize);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

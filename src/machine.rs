@@ -1,8 +1,19 @@
+use std::mem::replace;
+use std::slice::Iter;
+
 use crate::problems::Position;
+
+/// The most calls that may be open at once in a test, so that a function that calls itself without end is a fault.
+const CALL_LIMIT: usize = 10_000;
+
+/// The most values that may stand on the stack when a call starts. `CALL_LIMIT` alone doesn't bound memory, since one function can hold as many values as its source is long.
+const VALUE_LIMIT: usize = 1_000_000;
 
 /// Holds only what the machine can run.
 pub(crate) struct Program {
     pub(crate) tests: Vec<Test>,
+    /// The code of each ends in a `Return`.
+    pub(crate) functions: Vec<Code>,
 }
 
 pub(crate) struct Test {
@@ -18,10 +29,23 @@ pub(crate) struct Code {
     pub(crate) instructions: Vec<(Instruction, Position)>,
 }
 
-/// A `Bool` and a `String` give their value.
+/// A `Bool` and a `String` give their value. One that gives a value puts it on the stack, and one that takes a value takes it off.
 pub(crate) enum Instruction {
     Bool(bool),
     String(String),
+    /// Gives a parameter or a local, by its place among the values of its call, the parameters first.
+    Load(usize),
+    /// Takes the two sides, the left one given first, and gives a `Bool`.
+    Compare(Operator),
+    /// Runs a function. The arguments, which are the last values given, are the first of its call, and its `Return` puts the call's value in their place.
+    Call {
+        /// Its place in `Program::functions`.
+        function: usize,
+        /// How many there are.
+        arguments: usize,
+    },
+    /// Ends the call, whose value is the last one given.
+    Return,
     /// Takes the last value given.
     Expect,
     /// Takes the two sides of a comparison, the left one given first.
@@ -34,13 +58,22 @@ pub(crate) enum Operator {
     NotEqual,
 }
 
-#[derive(PartialEq)]
+impl Operator {
+    fn holds(self, left: &Value, right: &Value) -> bool {
+        match self {
+            Operator::Equal => left == right,
+            Operator::NotEqual => left != right,
+        }
+    }
+}
+
+#[derive(Clone, PartialEq)]
 pub(crate) enum Value<'a> {
     Bool(bool),
     String(&'a str),
 }
 
-/// The `expect` that doesn't hold, and why.
+/// The `expect` that doesn't hold or the call that is a fault, and why.
 pub(crate) struct Failure<'a> {
     pub(crate) path: &'a str,
     pub(crate) position: Position,
@@ -55,43 +88,98 @@ pub(crate) enum Cause<'a> {
         left: Value<'a>,
         right: Value<'a>,
     },
+    /// Its reason is a sentence that doesn't say that it is a fault.
+    Fault(&'static str),
 }
 
-/// `None` when the test passes.
-pub(crate) fn run(test: &Test) -> Option<Failure<'_>> {
-    let code = &test.code;
+/// A call that is open, or the test.
+struct Frame<'a> {
+    path: &'a str,
+    /// Those still to run.
+    instructions: Iter<'a, (Instruction, Position)>,
+    /// Where its values start on the stack.
+    start: usize,
+}
+
+impl<'a> Frame<'a> {
+    fn new(code: &'a Code, start: usize) -> Self {
+        Self {
+            path: &code.path,
+            instructions: code.instructions.iter(),
+            start,
+        }
+    }
+}
+
+/// `test` is one of `program`'s. `None` when it passes.
+#[expect(
+    clippy::expect_used,
+    reason = "the compiler gives each name and each call the place of what it means, and only a function a `Return`"
+)]
+pub(crate) fn run<'a>(program: &'a Program, test: &'a Test) -> Option<Failure<'a>> {
     let mut values = Vec::new();
-    for (instruction, position) in &code.instructions {
-        let cause = match instruction {
-            Instruction::Bool(value) => {
-                values.push(Value::Bool(*value));
-                None
+    let mut frame = Frame::new(&test.code, 0);
+    // The test and the open calls around `frame`, the innermost last.
+    let mut around = Vec::new();
+    while let Some((instruction, position)) = frame.instructions.next() {
+        let failure = |cause| {
+            Some(Failure {
+                path: frame.path,
+                position: *position,
+                cause,
+            })
+        };
+        match instruction {
+            Instruction::Bool(value) => values.push(Value::Bool(*value)),
+            Instruction::String(value) => values.push(Value::String(value)),
+            Instruction::Load(place) => {
+                let value = values.iter().skip(frame.start).nth(*place).cloned();
+                values.push(value.expect("a name stands below what gives its value"));
             }
-            Instruction::String(value) => {
-                values.push(Value::String(value));
-                None
+            Instruction::Compare(operator) => {
+                let right = pop(&mut values);
+                let left = pop(&mut values);
+                values.push(Value::Bool(operator.holds(&left, &right)));
             }
-            Instruction::Expect => (pop(&mut values) != Value::Bool(true)).then_some(Cause::False),
+            Instruction::Call {
+                function,
+                arguments,
+            } => {
+                if around.len() >= CALL_LIMIT {
+                    return failure(Cause::Fault("More than 10,000 calls are open at once."));
+                }
+                if values.len() > VALUE_LIMIT {
+                    return failure(Cause::Fault("More than 1,000,000 values are held at once."));
+                }
+                let code = program.functions.get(*function);
+                let start = values.len().checked_sub(*arguments);
+                let (code, start) = code
+                    .zip(start)
+                    .expect("a call has the place of its function and stands below its arguments");
+                around.push(replace(&mut frame, Frame::new(code, start)));
+            }
+            Instruction::Return => {
+                let value = pop(&mut values);
+                values.truncate(frame.start);
+                values.push(value);
+                frame = around.pop().expect("only a function has a `Return`");
+            }
+            Instruction::Expect => {
+                if pop(&mut values) != Value::Bool(true) {
+                    return failure(Cause::False);
+                }
+            }
             Instruction::ExpectCompared(operator) => {
                 let right = pop(&mut values);
                 let left = pop(&mut values);
-                let holds = match operator {
-                    Operator::Equal => left == right,
-                    Operator::NotEqual => left != right,
-                };
-                (!holds).then_some(Cause::Compared {
-                    operator: *operator,
-                    left,
-                    right,
-                })
+                if !operator.holds(&left, &right) {
+                    return failure(Cause::Compared {
+                        operator: *operator,
+                        left,
+                        right,
+                    });
+                }
             }
-        };
-        if let Some(cause) = cause {
-            return Some(Failure {
-                path: &code.path,
-                position: *position,
-                cause,
-            });
         }
     }
     None

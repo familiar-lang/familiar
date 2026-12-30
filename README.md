@@ -23,13 +23,17 @@ Make a folder for your project, with two files in it, both saved as UTF-8. `fam.
 language 0.1
 ```
 
-`hello.fam` is a source:
+`hello.fam` is a source, with a function and a test of it:
 
 ```text
 // Says hello.
 function hello() -> String
 {
     return "Hello, world"
+}
+
+test     "says hello" {
+    expect hello() == "Hello, world"
 }
 ```
 
@@ -47,7 +51,25 @@ no problems
 
 If your editor saved `hello.fam` with CR LF line endings or without a final line break, `fam check` reports a format problem instead. Run `fam fmt`, which writes the file in the one format, then `fam check` again.
 
+To run the test:
+
+```sh
+fam test
+```
+
+It prints:
+
+```text
+pass  hello.fam:7  says hello
+
+1 test: 1 passed, 0 failed
+caller refusals: 0 of 0 covered, 0 on routes and 0 in caller functions
+checks of the caller: 0 of 0 make a difference
+```
+
 `fam` doesn't read most of the language yet, so it can report problems in code the spec allows. So far it reads functions with parameters, tests of functions, `let`, `if` and `else`, `return`, `expect`, calls and comparisons, and the types `Bool`, `Int` and `String`, but not every form of them.
+
+`fam test` can't run all of these yet: when a test reaches a number, an `if`, a comparison with `<`, `<=`, `>` or `>=`, a string with a `{` in it, or a string with an escape other than `\"` or `\\`, it says so and runs no test.
 
 `fam` also misses problems. For example, it doesn't check a value in a string yet: `"Hello, {name}"` gives no problem, even when nothing is named `name`.
 

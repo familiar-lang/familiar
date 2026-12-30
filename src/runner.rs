@@ -1,4 +1,4 @@
-use crate::machine::{self, Cause, Failure, Operator, Test, Value};
+use crate::machine::{self, Cause, Failure, Operator, Program, Test, Value};
 use crate::problems::{Location, counted, escape};
 
 /// Keeps the values of a failed comparison, and not the lines that show them, which may be far longer than the source.
@@ -7,10 +7,11 @@ pub(crate) struct TestResult<'a> {
     failure: Option<Failure<'a>>,
 }
 
-pub(crate) fn run(test: &Test) -> TestResult<'_> {
+/// `test` is one of `program`'s.
+pub(crate) fn run<'a>(program: &'a Program, test: &'a Test) -> TestResult<'a> {
     TestResult {
         test,
-        failure: machine::run(test),
+        failure: machine::run(program, test),
     }
 }
 
@@ -32,7 +33,7 @@ impl TestResult<'_> {
 fn failure_text(failure: &Failure) -> String {
     let place = Location::of(failure.path, failure.position);
     let (reason, sides) = match &failure.cause {
-        Cause::False => ("The condition is `false`.", String::new()),
+        Cause::False => ("The condition is `false`.".to_owned(), String::new()),
         Cause::Compared {
             operator,
             left,
@@ -44,8 +45,9 @@ fn failure_text(failure: &Failure) -> String {
             };
             let (left, right) = (as_code(left), as_code(right));
             let sides = format!("      {left_name:<8}  {left}\n      {right_name:<8}  {right}\n");
-            (reason, sides)
+            (reason.to_owned(), sides)
         }
+        Cause::Fault(reason) => (format!("Fault: {reason}"), String::new()),
     };
     format!("      {place}  {reason}\n{sides}")
 }

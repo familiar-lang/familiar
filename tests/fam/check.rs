@@ -282,11 +282,15 @@ fn fam_in_root_and_notes(root: &Path, args: &[&str]) -> Run {
 
 #[test]
 fn check_reads_a_project_end_to_end() {
-    // The README's quick start has this source, the `language` line and what `fam check` prints for them. Change them together.
+    // The README's quick start has this source, the `language` line and what `fam check` and `fam test` print for them. Change them together.
     let hello = r#"// Says hello.
 function hello() -> String
 {
     return "Hello, world"
+}
+
+test     "says hello" {
+    expect hello() == "Hello, world"
 }
 "#;
     let dir = project(&[
@@ -302,6 +306,18 @@ function hello() -> String
     assert_eq!(
         (run.code, run.stdout.as_str(), run.stderr.as_str()),
         (0, "no problems\n", "")
+    );
+
+    let run = fam_in_root_and_notes(root, &["test"]);
+    let passed = "pass  hello.fam:7  says hello
+
+1 test: 1 passed, 0 failed
+caller refusals: 0 of 0 covered, 0 on routes and 0 in caller functions
+checks of the caller: 0 of 0 make a difference
+";
+    assert_eq!(
+        (run.code, run.stdout.as_str(), run.stderr.as_str()),
+        (0, passed, "")
     );
 
     let broken = r#"say hello

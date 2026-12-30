@@ -286,7 +286,7 @@ fn run_test(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
     }
     let mut results = Vec::new();
     for test in &program.tests {
-        let result = runner::run(test);
+        let result = runner::run(&program, test);
         print(out, &result.text())?;
         results.push(result);
     }
