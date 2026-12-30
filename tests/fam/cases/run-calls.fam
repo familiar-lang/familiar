@@ -27,10 +27,21 @@ function local(text: String) -> String
     return copy
 }
 
+function keeps(text: String) -> String
+{
+    let given = local("argument")
+    return second(given, text)
+}
+
+function numbered() -> Int
+{
+    return 1
+}
+
 function early() -> String
 {
     return "early"
-    let number = 1
+    let number = numbered()
 }
 
 function endless(text: String) -> String
@@ -64,6 +75,7 @@ test     "a caller keeps its values over a call" {
     expect above == "above"
     expect given == "local"
     expect below == "below"
+    expect keeps("a") == "a"
 }
 
 test     "a local has the name of a function" {

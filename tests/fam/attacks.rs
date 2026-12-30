@@ -762,12 +762,12 @@ fn many_calls_to_many_functions_run_in_time() {
 }
 
 #[test]
-fn many_lets_that_read_the_one_above_run_in_time() {
-    // A search through the locals so far at each name is slow here.
-    let lets: Vec<_> = (1..80_000)
-        .map(|n| format!("    let    a{n} = a{}\n", n - 1))
+fn many_lets_that_read_the_first_and_the_one_above_run_in_time() {
+    // A search through the locals so far at each name is slow here, from either end.
+    let lets: Vec<_> = (1..70_000)
+        .map(|n| format!("    let    a{n} = a0 == a{}\n", n - 1))
         .collect();
-    let lines = format!("    let    a0 = true\n{}    expect a79999\n", lets.concat());
+    let lines = format!("    let    a0 = true\n{}    expect a69999\n", lets.concat());
     let dir = project(&[("lets.fam", test_of("lets", &lines).as_bytes())]);
     let run = run(dir.path(), &["test"]);
     assert_eq!((run.code, run.stderr.as_str()), (0, ""));
