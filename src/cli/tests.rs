@@ -104,6 +104,7 @@ fn a_command_or_option_in_another_case_is_unknown() {
     }
 }
 
+/// The source stops the tests, and no other test sees that report fail to print.
 #[test]
 fn a_failed_write_exits_2() {
     let dir = project(&[("a.fam", b"say\n")]);

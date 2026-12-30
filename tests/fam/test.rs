@@ -60,6 +60,16 @@ fn a_project_with_no_tests_exits_1() {
 }
 
 #[test]
+fn a_failed_comparison_over_two_lines_is_at_its_expect() {
+    let source = b"test     \"fails\" {\n    expect \"a\" ==\n        \"b\"\n}\n";
+    let dir = project(&[("a.fam", source)]);
+    let run = fam(dir.path(), &["test"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    let failed = "\nfail  a.fam:1  fails\n      a.fam:2  The two sides differ.\n";
+    assert!(run.stdout.contains(failed), "{}", run.stdout);
+}
+
+#[test]
 fn composed_and_decomposed_forms_differ() {
     let source = "test     \"differ\" {\n    expect \"\u{e9}\" != \"e\u{301}\"\n}\n";
     let dir = project(&[("a.fam", source.as_bytes())]);

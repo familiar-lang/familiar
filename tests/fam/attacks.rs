@@ -7,7 +7,7 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 use crate::common::{Run, UNFORMATTED, fam, fam_command};
-use crate::files::{FORMATTED, bytes, fill, link_file, link_folder};
+use crate::files::{FORMATTED, bytes, fill, link_file, link_folder, project};
 
 /// What `attack` runs on each hostile project.
 const COMMANDS: [&[&str]; 3] = [&["check"], &["check", "--json"], &["fmt"]];
@@ -724,6 +724,22 @@ fn many_tests_and_many_late_lets_are_checked_in_time() {
     // A start from the name's first character at each one is slow here.
     let name = test_of(&r"\\".repeat(100_000), expect);
     attack_sources(&[("name.fam", &name)], &[], &[]);
+}
+
+#[test]
+fn many_tests_and_a_test_of_many_lines_run_in_time() {
+    let many = 40_000;
+    let expect = "    expect \"a\" == \"a\"\n";
+    // A walk through the whole file for each test is slow here.
+    let tests: Vec<_> = (0..many).map(|n| test_of(&n.to_string(), expect)).collect();
+    // A search through the test at each `expect` is slow here.
+    let lines = test_of("lines", &expect.repeat(many));
+    let dir = project(&[
+        ("lines.fam", lines.as_bytes()),
+        ("tests.fam", tests.join("\n").as_bytes()),
+    ]);
+    let run = run(dir.path(), &["test"]);
+    assert_eq!((run.code, run.stderr.as_str()), (0, ""));
 }
 
 #[test]
