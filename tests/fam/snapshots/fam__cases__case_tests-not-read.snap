@@ -1,0 +1,248 @@
+---
+source: tests/fam/cases.rs
+expression: golden
+---
+FAM0005  syntax problem                        case.fam:12:5
+         `fam` doesn't read `given` lines yet.
+
+FAM0005  syntax problem                        case.fam:13:5
+         `fam` doesn't read `given` lines yet.
+
+FAM0009  name style                            case.fam:14:12
+         `Late` isn't `camelCase`, which is a lowercase ASCII letter, then ASCII letters and digits.
+
+FAM0005  syntax problem                        case.fam:15:5
+         `fam` doesn't read `let _` yet.
+
+FAM0005  syntax problem                        case.fam:16:20
+         `fam` doesn't read `fails` after an `expect` yet.
+
+FAM0005  syntax problem                        case.fam:18:20
+         `fam` doesn't read `succeeds` after an `expect` yet.
+
+FAM0005  syntax problem                        case.fam:19:20
+         `fam` doesn't read `called` after an `expect` yet.
+
+FAM0005  syntax problem                        case.fam:20:20
+         `fam` doesn't read `not` after an `expect` yet.
+
+FAM0005  syntax problem                        case.fam:21:12
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:22:24
+         `fam` doesn't read `within` after an `expect` yet.
+
+FAM0005  syntax problem                        case.fam:25:9
+         `fam` doesn't read `fails` after an `expect` yet.
+
+FAM0005  syntax problem                        case.fam:28:9
+         `fam` doesn't read `within` after an `expect` yet.
+
+FAM0005  syntax problem                        case.fam:29:12
+         `fam` doesn't read route tests yet.
+
+FAM0005  syntax problem                        case.fam:30:12
+         `fam` doesn't read route tests yet.
+
+FAM0005  syntax problem                        case.fam:31:12
+         `fam` doesn't read route tests yet.
+
+FAM0005  syntax problem                        case.fam:32:12
+         `fam` doesn't read route tests yet.
+
+FAM0005  syntax problem                        case.fam:33:12
+         `fam` doesn't read route tests yet.
+
+FAM0005  syntax problem                        case.fam:34:12
+         `fam` doesn't read route tests yet.
+
+FAM0005  syntax problem                        case.fam:35:12
+         `fam` doesn't read route tests yet.
+
+FAM0005  syntax problem                        case.fam:36:12
+         `fam` doesn't read route tests yet.
+
+FAM0005  syntax problem                        case.fam:37:12
+         `fam` doesn't read tool tests yet.
+
+FAM0005  syntax problem                        case.fam:38:12
+         `fam` doesn't read run tests yet.
+
+FAM0012  wrong type                            case.fam:39:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0005  syntax problem                        case.fam:43:12
+         `fam` doesn't read this expression yet.
+
+FAM0012  wrong type                            case.fam:45:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0005  syntax problem                        case.fam:46:12
+         `fam` doesn't read this expression yet.
+
+FAM0012  wrong type                            case.fam:48:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0005  syntax problem                        case.fam:49:17
+         `fam` doesn't read this expression yet.
+
+FAM0012  wrong type                            case.fam:51:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0005  syntax problem                        case.fam:52:20
+         `fam` doesn't read this expression yet.
+
+FAM0012  wrong type                            case.fam:54:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0005  syntax problem                        case.fam:55:12
+         `fam` doesn't read this expression yet.
+
+FAM0012  wrong type                            case.fam:57:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0005  syntax problem                        case.fam:58:20
+         `fam` doesn't read this expression yet.
+
+FAM0012  wrong type                            case.fam:60:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0005  syntax problem                        case.fam:61:20
+         `fam` doesn't read `fails` after an `expect` yet.
+
+FAM0005  syntax problem                        case.fam:62:20
+         `fam` doesn't read `succeeds` after an `expect` yet.
+
+FAM0012  wrong type                            case.fam:63:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0012  wrong type                            case.fam:67:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0005  syntax problem                        case.fam:68:9
+         A test holds `let`, `given` and `expect` lines, and nothing else.
+
+FAM0012  wrong type                            case.fam:69:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0005  syntax problem                        case.fam:70:9
+         A test holds `let`, `given` and `expect` lines, and nothing else.
+
+FAM0012  wrong type                            case.fam:71:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0005  syntax problem                        case.fam:72:9
+         A test holds `let`, `given` and `expect` lines, and nothing else.
+
+FAM0012  wrong type                            case.fam:73:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0005  syntax problem                        case.fam:78:5
+         A test holds `let`, `given` and `expect` lines, and nothing else.
+
+FAM0012  wrong type                            case.fam:82:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0005  syntax problem                        case.fam:83:5
+         A test holds `let`, `given` and `expect` lines, and nothing else.
+
+FAM0012  wrong type                            case.fam:84:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0005  syntax problem                        case.fam:89:9
+         Expected a statement, found a comparison operator.
+
+FAM0005  syntax problem                        case.fam:91:9
+         Expected a line of the test, found a comparison operator.
+
+FAM0005  syntax problem                        case.fam:92:12
+         Expected a value, found a comment.
+
+FAM0012  wrong type                            case.fam:94:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0005  syntax problem                        case.fam:96:5
+         Expected `,` or `)`, found a name.
+
+FAM0012  wrong type                            case.fam:97:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0005  syntax problem                        case.fam:98:14
+         Expected the end of the line, found a name.
+
+FAM0005  syntax problem                        case.fam:100:5
+         `fam` doesn't read `given` lines yet.
+
+FAM0012  wrong type                            case.fam:101:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0012  wrong type                            case.fam:106:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0011  unknown name                          case.fam:107:12
+         No function is named `tool`.
+
+FAM0005  syntax problem                        case.fam:108:16
+         Expected the end of the line, found an unclosed string.
+
+FAM0011  unknown name                          case.fam:109:12
+         No parameter or local is named `GET` here. `let` declares a local.
+
+FAM0005  syntax problem                        case.fam:110:16
+         Expected the end of the line, found a name.
+
+FAM0005  syntax problem                        case.fam:111:17
+         Expected the end of the line, found a string.
+
+FAM0005  syntax problem                        case.fam:112:16
+         Expected the end of the line, found a string.
+
+FAM0005  syntax problem                        case.fam:116:5
+         `fam` doesn't read `given` lines yet.
+
+FAM0011  unknown name                          case.fam:118:12
+         No function is named `gone`.
+
+FAM0005  syntax problem                        case.fam:121:1
+         A test is never `private`.
+
+FAM0012  wrong type                            case.fam:122:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0005  syntax problem                        case.fam:125:10
+         Expected the test's name in double quotes, found `{`.
+
+FAM0012  wrong type                            case.fam:126:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0005  syntax problem                        case.fam:129:10
+         Expected the test's name in double quotes, found a name.
+
+FAM0012  wrong type                            case.fam:131:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0005  syntax problem                        case.fam:134:12
+         Expected `{`, found a string.
+
+FAM0012  wrong type                            case.fam:135:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0017  header line                           case.fam:139:1
+         A test has no `uses` line.
+
+FAM0012  wrong type                            case.fam:142:12
+         An `expect` takes a `Bool`, and this is `Int`.
+
+FAM0017  header line                           case.fam:146:1
+         A test has no `access` line.
+
+FAM0005  syntax problem                        case.fam:148:1
+         Expected `{`, found a declaration line.
+
+FAM0005  syntax problem                        case.fam:148:10
+         Expected the test's name in double quotes, found an unclosed string.
+
+FAM0012  wrong type                            case.fam:154:12
+         This function returns `String`, and this is `Int`.
+
+81 problems

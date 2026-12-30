@@ -130,16 +130,20 @@ pub(crate) enum NodeKind {
     /// Its children are its declarations, each from its description comments to its last line, and a `Skipped` node for each run of lines that aren't declarations.
     File,
     Function,
+    /// Its own tokens are a `private` that it can't have, its keyword and its name, as far as each is there.
+    Test,
     /// The parentheses after a function's name and what they hold.
     Parameters,
     /// A parameter's name, and its `:` and its type when it has them.
     Parameter,
     /// A function's `->` and the type after it.
     ReturnType,
-    /// A function's braces and the statements in them.
+    /// The braces of a function or a test, and the statements or the lines in them.
     Body,
     Return,
-    /// Its one child is its value, or an `Unread` node from the `:` on when it has a type. It has none when its block ends where the value goes.
+    /// Its first child is its value, as for a `Let`, or an `Unread` node from the word after `expect` on for another kind of test. The text below a value that breaks off is a `Skipped` node: a child of the call or the comparison that is open there, or else of this node.
+    Expect,
+    /// Its one child is its value, a `Skipped` node when the text there starts none, or an `Unread` node from the `:` on when it has a type. It has none when its block ends where the value goes.
     Let,
     /// A new value for a name. Its one child is the value, as for a `Let`.
     Reassignment,
@@ -159,9 +163,9 @@ pub(crate) enum NodeKind {
     Call,
     /// Its children are its two values and nothing else.
     Comparison,
-    /// An expression that breaks off, such as a string with no closing quote or a call that isn't read to its `)`. Also a call or a comparison in the last argument before a `)` that is missing, and a use of a reserved word that the function gave a parameter or a local as its name.
+    /// An expression that breaks off, such as a string with no closing quote or a call that isn't read to its `)`. Also a call or a comparison in the last argument before a `)` that is missing, and a use of a reserved word that a parameter or a local has as its name.
     Incomplete,
-    /// A declaration or another form that the design allows and `fam` doesn't read yet, header lines that a function can't have, or a value and the text that goes on from it, with the value's node as its child.
+    /// A declaration or another form that the design allows and `fam` doesn't read yet, header lines that a function or a test can't have, or a value and the text that goes on from it, with the value's node as its child.
     Unread,
     /// Text that recovery passed over.
     Skipped,
@@ -405,10 +409,11 @@ impl Tree {
             .expect("a `NodeId` is made only by the tree that holds its node")
     }
 
-    /// Asserts that the tree is sound: its ranges hold, and it prints back `text`, the whole text it was parsed from.
+    /// Asserts that the tree is sound: its ranges hold, each declaration line starts its own declaration, and it prints back `text`, the whole text it was parsed from.
     #[cfg(any(test, fuzzing))]
     pub(crate) fn check(&self, text: &str) {
         self.check_ranges();
+        self.check_declaration_lines();
         assert_eq!(
             self.text_of(self.root()),
             text,
@@ -448,6 +453,28 @@ impl Tree {
             reached.iter().all(|&seen| seen),
             "a node isn't reached from the root"
         );
+    }
+
+    /// Asserts that the first code of each declaration line is the first code of a node right below the root that isn't `Skipped`. A first line after a byte order mark isn't asked about. Only on a tree whose ranges hold.
+    #[cfg(any(test, fuzzing))]
+    fn check_declaration_lines(&self) {
+        let nodes = self.children(self.root()).iter();
+        let mut starts = nodes
+            .filter(|&&id| self.kind(id) != NodeKind::Skipped)
+            .filter_map(|&id| self.own(id).next())
+            .map(|token| token.byte_offset);
+        for line in self.tokens.split(|token| token.kind == TokenKind::Newline) {
+            let text = join(line.iter());
+            if declaration_start(&text) == Start::DeclarationLine {
+                let first = line.iter().find(|token| is_code(token));
+                let first = first.map(|token| token.byte_offset);
+                // The lines and the nodes are both in the order of the text, so no start is asked about twice.
+                assert!(
+                    starts.any(|start| Some(start) == first),
+                    "{text:?} doesn't start its own declaration"
+                );
+            }
+        }
     }
 }
 

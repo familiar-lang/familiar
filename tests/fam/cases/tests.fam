@@ -1,0 +1,41 @@
+// Tests, right and wrong. What a line holds is judged as in a function.
+
+function same(text: String) -> String
+{
+    return text
+}
+
+test     "a { and a \" in a name are characters" {
+    let    greeting = "hello"
+    let    copy = same(greeting)
+
+    // Each gives a `Bool`.
+    expect copy == greeting
+    expect true
+    expect same("a") != "b"
+}
+
+test     "an expect takes a Bool" {
+    expect "a" // FAM0012
+    expect 1 // FAM0012
+    expect "a" == 1 // FAM0012
+    expect true < false // FAM0012
+}
+
+test     "names and calls" {
+    let    first = later // FAM0015
+    let    later = "a"
+    let    wrong = same(1) // FAM0012
+    let    Shout = "a" // FAM0009
+    expect missing // FAM0011
+    expect gone() // FAM0011
+}
+
+// The name holds in this function alone.
+
+function reserved(true: Bool) // FAM0010
+{}
+
+test     "true is still the value" {
+    expect true == 1 // FAM0012
+}

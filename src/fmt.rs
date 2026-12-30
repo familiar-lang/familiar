@@ -1,3 +1,5 @@
+use std::iter::repeat_n;
+
 use crate::problems::{BYTE_ORDER_MARK, Location, Problem};
 use crate::project::is_over_limit;
 use crate::syntax::{NodeKind, Parse, Step, TokenKind};
@@ -8,6 +10,10 @@ pub(crate) mod properties;
 mod tests;
 
 const INDENT: &str = "    ";
+
+const DECLARATION_KEYWORD_WIDTH: usize = 8;
+
+const BLOCK_KEYWORD_WIDTH: usize = 6;
 
 /// `None` when the source has a problem from parsing.
 /// A text stops at the end of the line that takes it over the limit on size, so it is still over it, and `project::write` refuses it.
@@ -80,7 +86,7 @@ struct Layout<'a> {
     last: Option<TokenKind>,
     /// Counted since `last`.
     breaks: usize,
-    /// Whether a declaration or a statement started after `last`.
+    /// Whether a declaration, a statement or a line of a test started after `last`.
     starts_item: bool,
 }
 
@@ -110,7 +116,7 @@ impl<'a> Layout<'a> {
         }
     }
 
-    /// Whether the innermost node holds declarations or statements.
+    /// Whether the innermost node holds declarations, statements or the lines of a test.
     fn holds_items(&self) -> bool {
         matches!(
             self.open_nodes.last(),
@@ -141,11 +147,16 @@ impl<'a> Layout<'a> {
                 }
                 line.pieces.push(text);
             }
-            _ => self.lines.push(Line {
-                depth: self.depth,
-                blank_above: self.blank_above(kind),
-                pieces: vec![text],
-            }),
+            _ => {
+                let padding = self.keyword_width(kind).saturating_sub(text.len());
+                let mut pieces = vec![text];
+                pieces.extend(repeat_n(" ", padding));
+                self.lines.push(Line {
+                    depth: self.depth,
+                    blank_above: self.blank_above(kind),
+                    pieces,
+                });
+            }
         }
         if matches!(kind, TokenKind::OpenParen | TokenKind::OpenBrace) {
             self.depth += 1;
@@ -162,8 +173,19 @@ impl<'a> Layout<'a> {
             (_, TokenKind::Comment) => self.breaks > 0,
             (Some(TokenKind::OpenBrace), TokenKind::CloseBrace) => false,
             (Some(TokenKind::Comment), _) | (_, TokenKind::CloseBrace) => true,
-            (_, TokenKind::OpenBrace) => self.open_nodes.last() == Some(&NodeKind::Body),
+            (_, TokenKind::OpenBrace) => self
+                .open_nodes
+                .ends_with(&[NodeKind::Function, NodeKind::Body]),
             _ => self.starts_item,
+        }
+    }
+
+    /// The width that a token of `kind` is padded to when it starts a line, or 0 when it isn't padded.
+    fn keyword_width(&self, kind: TokenKind) -> usize {
+        match self.open_nodes.as_slice() {
+            [.., NodeKind::Test] if kind != TokenKind::Comment => DECLARATION_KEYWORD_WIDTH,
+            [.., NodeKind::Test, NodeKind::Body, _] => BLOCK_KEYWORD_WIDTH,
+            _ => 0,
         }
     }
 

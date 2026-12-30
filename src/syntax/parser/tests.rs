@@ -1,10 +1,10 @@
 use crate::problems::Code::{NotADeclaration, Syntax};
 use crate::problems::{Code, Position, Problem};
 use crate::syntax::NodeKind::{
-    self, Block, Body, Bool, Call, Comparison, Else, Function, If, Incomplete, Int, Let, Name,
-    Parameter, Parameters, Reassignment, Return, ReturnType, Skipped, Unread,
+    self, Block, Body, Bool, Call, Comparison, Else, Expect, Function, If, Incomplete, Int, Let,
+    Name, Parameter, Parameters, Reassignment, Return, ReturnType, Skipped, Test, Unread,
 };
-use crate::syntax::tests::RESERVED;
+use crate::syntax::tests::{KEYWORDS, RESERVED};
 use crate::syntax::{Parse, parse};
 use crate::tests::files::FORMATTED;
 use crate::tests::{PATH, at};
@@ -59,7 +59,11 @@ fn assert_nodes(text: &str, nodes: &[(usize, NodeKind, &str)]) -> Vec<Problem> {
 
 /// Asserts `nodes` as `assert_nodes` does, and that `problems` is every problem, in order of position, each a FAM0005 given as its position and its reason.
 fn assert_parses(text: &str, nodes: &[(usize, NodeKind, &str)], problems: &[(Position, &str)]) {
-    let found = assert_nodes(text, nodes);
+    assert_problems(text, &assert_nodes(text, nodes), problems);
+}
+
+/// Asserts that `found`, the problems of `text`, are `problems`, given as for `assert_parses`.
+fn assert_problems(text: &str, found: &[Problem], problems: &[(Position, &str)]) {
     let found: Vec<_> = found
         .iter()
         .map(|problem| {
@@ -3075,15 +3079,10 @@ fn a_keyword_alone_after_a_function_starts_a_declaration() {
 #[test]
 fn other_declaration_kinds_are_unread() {
     for keyword in [
-        "type", "data", "enum", "const", "external", "provide", "api", "test",
+        "type", "data", "enum", "const", "external", "provide", "api",
     ] {
         let reason = format!("`fam` doesn't read `{keyword}` declarations yet.");
-        for (prefix, rest) in [
-            ("", ""),
-            ("", " x"),
-            ("", " \"x\""),
-            ("private ", " x {\n}"),
-        ] {
+        for (prefix, rest) in [("", ""), ("", " x"), ("private ", " x {\n}")] {
             let text = format!("{prefix}{keyword}{rest}");
             assert_parses(
                 &format!("{text}\n"),
@@ -3101,6 +3100,65 @@ fn other_declaration_kinds_are_unread() {
             &[(1, Unread, &text)],
             &[(at(1, 1), &reason)],
         );
+    }
+}
+
+#[test]
+fn a_test_holds_its_lines() {
+    let lines =
+        "{\n    let b = 1\n    expect b == 1\n    expect b\n    expect GET \"/a\" answers 404\n}";
+    let text = format!("test \"a\" {lines}");
+    assert_parses(
+        &format!("{text}\n"),
+        &[
+            (1, Test, &text),
+            (2, Body, lines),
+            (3, Let, "let b = 1"),
+            (4, Int, "1"),
+            (3, Expect, "expect b == 1"),
+            (4, Comparison, "b == 1"),
+            (5, Name, "b"),
+            (5, Int, "1"),
+            (3, Expect, "expect b"),
+            (4, Name, "b"),
+            (3, Expect, "expect GET \"/a\" answers 404"),
+            (4, Unread, "GET \"/a\" answers 404"),
+        ],
+        &[(at(5, 12), "`fam` doesn't read route tests yet.")],
+    );
+}
+
+#[test]
+fn a_test_that_breaks_off_is_one_problem() {
+    for (text, position, reason) in [
+        (
+            "test",
+            at(1, 5),
+            "Expected the test's name in double quotes, found the end of the file.",
+        ),
+        (
+            "test\n",
+            at(1, 5),
+            "Expected the test's name in double quotes, found the end of the line.",
+        ),
+        // Neither `{` below is the body's own.
+        (
+            "test \"a\"\n    expect match b\n    {\n        1 => c\n    }\n    let d = b.map(e => {\n        return e\n    })\n    expect d\n}\n",
+            at(2, 5),
+            "Expected `{`, found a name.",
+        ),
+        (
+            "test \"a\" {\n",
+            at(1, 10),
+            "Expected `}` to close the body, found the end of the file.",
+        ),
+        (
+            "test \"a\" {\n    expect\n}\n",
+            at(2, 11),
+            "Expected a value, found the end of the line.",
+        ),
+    ] {
+        assert_problems(text, &outline(text).1, &[(position, reason)]);
     }
 }
 
@@ -3634,6 +3692,27 @@ fn a_declaration_line_inside_a_body_starts_a_new_declaration() {
         &[unclosed],
         None,
     );
+    assert_cut_off(
+        "function f()\n{\n    return g(\n",
+        &[
+            (2, Parameters, "()"),
+            (2, Body, "{\n    return g("),
+            (3, Return, "return g("),
+            (4, Incomplete, "g("),
+        ],
+        &[unclosed],
+        Some("a value"),
+    );
+}
+
+#[test]
+fn every_declaration_keyword_ends_the_declaration_above_it() {
+    for keyword in KEYWORDS {
+        let line = format!("{keyword} x");
+        let (nodes, _) = outline(&format!("function f()\n{{\n    return g(\n{line}\n"));
+        let last = nodes.iter().rfind(|(depth, ..)| *depth == 1);
+        assert_eq!(last.map(|(.., text)| text.as_str()), Some(&*line));
+    }
 }
 
 #[test]

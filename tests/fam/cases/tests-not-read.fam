@@ -1,0 +1,155 @@
+// Text in a test that `fam` doesn't read, or that is wrong there. Each piece is one problem, and the lines around it are read.
+
+function greet() -> String
+{
+    return "hello"
+}
+
+function reset()
+{}
+
+test     "forms that aren't read" {
+    given  clock() returns 1 // FAM0005
+    given  clock() returns 2 // FAM0005
+    let    Late = 1 // FAM0009
+    let    _ = greet() // FAM0005
+    expect load(1) fails NotFound // FAM0005
+    return
+    expect reset() succeeds // FAM0005
+    expect load(1) called // FAM0005
+    expect load(1) not called // FAM0005
+    expect Audit.record(_) not called // FAM0005
+    expect text == "a" within 0.5 // FAM0005
+    expect load(1)
+        // A comment here makes no difference.
+        fails NotFound // FAM0005
+    expect text == "a"
+
+        within 0.5 // FAM0005
+    expect GET "/a" answers 404 // FAM0005
+    expect HEAD "/a" answers 404 // FAM0005
+    expect POST "/a" answers 404 // FAM0005
+    expect PUT "/a" answers 404 // FAM0005
+    expect PATCH "/a" answers 404 // FAM0005
+    expect DELETE "/a" answers 404 // FAM0005
+    expect QUERY "/a" answers 404 // FAM0005
+    expect OPTIONS "/a" answers 404 // FAM0005
+    expect tool support "create_ticket" with newTicket answers ok // FAM0005
+    expect run shop ["DAL@NYG=DAL"] exits 2 // FAM0005
+    expect 1 // FAM0012
+}
+
+test     "words below a value that isn't read" {
+    expect people.find(1) // FAM0005
+        fails NotFound
+    expect 1 // FAM0012
+    expect booking.move(to: weaving, notify: false) // FAM0005
+        fails StartsInPast(startsAt: 1)
+    expect 1 // FAM0012
+    expect move(id: 1, to: 2) // FAM0005
+        fails StartsInPast
+    expect 1 // FAM0012
+    expect move(1, -2) // FAM0005
+        fails StartsInPast
+    expect 1 // FAM0012
+    expect ada.score() == 1 // FAM0005
+        within 0.01
+    expect 1 // FAM0012
+    expect average([1.0, 2.0]) == 1.5 // FAM0005
+        within 0.1
+    expect 1 // FAM0012
+    expect greet() fails NotFound // FAM0005
+    expect reset() succeeds // FAM0005
+    expect 1 // FAM0012
+}
+
+test     "words that go on from a value only on its line" {
+    expect 1 // FAM0012
+        succeeds // FAM0005
+    expect 2 // FAM0012
+        called 2 times // FAM0005
+    expect 3 // FAM0012
+        not == true // FAM0005
+    expect 4 // FAM0012
+}
+
+// The `return` and the `if` are one run, and the `let` is in the block of the `if`.
+test     "lines that a test never holds" {
+    return "a" // FAM0005
+    if true {
+        let    Late = 1
+    }
+    expect 1 // FAM0012
+    text = "b" // FAM0005
+    expect 1 // FAM0012
+}
+
+test     "lines that break off" {
+    let    first = true
+        == false // FAM0005
+    expect true
+        == false // FAM0005
+    expect // FAM0005
+        greet()
+    expect 1 // FAM0012
+    expect greet("a"
+    expect 1 // FAM0005
+    expect 1 // FAM0012
+    expect 1 equals // FAM0005
+        "a"
+    given  clock( // FAM0005
+    expect 1 // FAM0012
+}
+
+test     "words that start another kind of test only with what follows" {
+    let    run = 1
+    expect run // FAM0012
+    expect tool() // FAM0011
+    expect GET "/a // FAM0005
+    expect GET // FAM0011
+    expect GET a // FAM0005
+    expect tool "a" // FAM0005
+    expect run "a" // FAM0005
+}
+
+test     "a given may declare any name and no function" {
+    given  clock() returns 1 // FAM0005
+    expect missing
+    expect gone() // FAM0011
+}
+
+private test     "a test is never private" { // FAM0005
+    expect 1 // FAM0012
+}
+
+test     { // FAM0005
+    expect 1 // FAM0012
+}
+
+test     missing // FAM0005
+{
+    expect 1 // FAM0012
+}
+
+test     """three quotes""" { // FAM0005
+    expect 1 // FAM0012
+}
+
+test     "header lines"
+uses     Clock // FAM0017
+access   public
+{
+    expect 1 // FAM0012
+}
+
+test     "a header line and no body"
+access   public // FAM0017
+
+test     "no closing quote { // FAM0005 FAM0005
+    expect 1
+}
+
+function last() -> String
+{
+    return 1 // FAM0012
+}

@@ -1,4 +1,4 @@
-// Text that opens its own braces ends no body above it. Nor does a `}` below the next function.
+// Text that opens its own braces ends no body above it. Nor does a `}` below the next function or test.
 
 function noReturn() -> Int
 {
@@ -9,6 +9,14 @@ func other() -> Int // FAM0004
 {
     return 1
 }
+
+function aboveATest() -> Int
+{} // FAM0013
+
+test     "a brace too many stands below" {
+    expect true
+}
+} // FAM0004
 
 // Any other `}` below a function may be the one that ends its body. Then no `return` is missing at the one above it.
 

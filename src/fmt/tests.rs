@@ -38,6 +38,11 @@ fn format_writes_the_one_format() {
             "private function f()\n{} // x\n",
         ),
         (
+            "test \"a\"\n{\n  expect  1 }",
+            "test     \"a\" {\n    expect 1\n}\n",
+        ),
+        ("test \"a\"\n{\n}", "test     \"a\" {}\n"),
+        (
             "function f ( // none\n\n    // yet\n) -> A\n{\n}\n",
             "function f( // none\n    // yet\n) -> A\n{}\n",
         ),
@@ -180,6 +185,7 @@ fn a_source_with_a_problem_from_parsing_has_no_format() {
         ),
         ("function f()\naccess   public\n{}\n", Code::HeaderLine),
         ("function match ( )\n{}\n", Code::ReservedWord),
+        ("private test \"a\" {}\n", Code::Syntax),
     ] {
         let mut parsed = parse(PATH, text);
         let codes: Vec<_> = parsed.problems.iter().map(Problem::code).collect();
