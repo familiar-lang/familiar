@@ -18,10 +18,11 @@ pub(crate) struct Code {
     pub(crate) instructions: Vec<(Instruction, Position)>,
 }
 
-/// A `Bool` and a `String` give their value. The other two take the last values given.
+/// A `Bool` and a `String` give their value.
 pub(crate) enum Instruction {
     Bool(bool),
     String(String),
+    /// Takes the last value given.
     Expect,
     /// Takes the two sides of a comparison, the left one given first.
     ExpectCompared(Operator),

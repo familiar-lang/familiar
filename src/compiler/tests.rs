@@ -8,17 +8,16 @@ fn a_form_that_cant_run_yet_is_named_with_its_place() {
     let escape = r#"a string with an escape other than `\"` or `\\`"#;
     for (line, form) in [
         ("expect 1 == 1", "a number"),
-        (r#"expect "a" < "b""#, "this comparison"),
+        ("expect \"a\" <\n        \"b\"", "this comparison"),
         (r#"expect "a" <= "b""#, "this comparison"),
         (r#"expect "a" > "b""#, "this comparison"),
         (r#"expect "a" >= "b""#, "this comparison"),
-        (r#"expect "{a}" == "a""#, brace),
         (r#"expect "\n" == "a""#, escape),
         ("expect f(true)", "this"),
         ("let    a = true", "this"),
         (r#"expect "{a}\n" == "a""#, brace),
         (r#"expect "\n{a}\n" == "a""#, escape),
-        (r#"expect "a" < "{b}""#, brace),
+        (r#"expect "a" < "a{b}""#, brace),
         (r#"expect f("a" < "b")"#, "this comparison"),
     ] {
         let source = format!(

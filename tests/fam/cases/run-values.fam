@@ -24,3 +24,7 @@ test     "fails on a condition" {
 test     "fails on two equal sides" {
     expect true != true
 }
+
+test     "passes below one that fails" {
+    expect true
+}

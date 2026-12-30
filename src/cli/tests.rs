@@ -5,9 +5,6 @@ use std::path::Path;
 use super::{nearest, run};
 use crate::tests::files::{bytes, project};
 
-/// A source with a test that passes.
-const PASSES: &[u8] = b"test     \"passes\" {\n    expect true\n}\n";
-
 /// `run`'s exit code, stdout and stderr.
 fn call(args: &[OsString], cwd: &Path) -> (u8, String, String) {
     let (mut out, mut err) = (Vec::new(), Vec::new());
@@ -109,13 +106,8 @@ fn a_command_or_option_in_another_case_is_unknown() {
 
 #[test]
 fn a_failed_write_exits_2() {
-    let stops_the_tests = b"say\n";
-    for (command, source) in [
-        ("check", PASSES),
-        ("test", PASSES),
-        ("test", stops_the_tests),
-    ] {
-        let dir = project(&[("a.fam", source)]);
+    let dir = project(&[("a.fam", b"say\n")]);
+    for command in ["check", "test"] {
         let args = [OsString::from(command)];
         let mut err = Vec::new();
         assert_eq!(run(&args, dir.path(), &mut Closed, &mut err), 2);
@@ -155,24 +147,22 @@ fn help_and_version_exit_2_when_the_write_fails() {
 
 #[test]
 fn a_failed_flush_exits_2() {
-    let dir = project(&[("a.fam", PASSES)]);
-    for command in ["check", "test"] {
-        let args = [OsString::from(command)];
-        let mut out = Flushes {
-            fails_at: 1,
-            ..Flushes::default()
-        };
-        let mut err = Vec::new();
-        let code = run(&args, dir.path(), &mut out, &mut err);
-        assert_eq!(code, 2);
-        assert!(err.starts_with(b"fam: can't write to stdout"), "{command}");
-    }
+    let dir = project(&[]);
+    let mut out = Flushes {
+        fails_at: 1,
+        ..Flushes::default()
+    };
+    let mut err = Vec::new();
+    let code = run(&[OsString::from("check")], dir.path(), &mut out, &mut err);
+    assert_eq!(code, 2);
+    assert!(err.starts_with(b"fam: can't write to stdout"));
 }
 
 #[test]
 fn each_test_prints_as_it_ends_and_a_failed_write_ends_the_run() {
     let fails = b"test \"fails\" {\n    expect false\n}\n";
-    let dir = project(&[("a.fam", fails), ("b.fam", PASSES)]);
+    let passes = b"test     \"passes\" {\n    expect true\n}\n";
+    let dir = project(&[("a.fam", fails), ("b.fam", passes)]);
     let (_, report, _) = call(&[OsString::from("check")], dir.path());
     let texts = [
         &format!("{report}\n"),
@@ -188,8 +178,13 @@ fn each_test_prints_as_it_ends_and_a_failed_write_ends_the_run() {
         let mut err = Vec::new();
         let code = run(&[OsString::from("test")], dir.path(), &mut out, &mut err);
         assert_eq!(out.texts, texts[..fails_at]);
-        assert_eq!(code, 2);
-        assert!(err.starts_with(b"fam: can't write to stdout"));
+        assert_eq!(
+            (code, String::from_utf8(err).unwrap().as_str()),
+            (
+                2,
+                "fam: can't write to stdout. Check that it is open, then run `fam` again.\n"
+            )
+        );
     }
 }
 
@@ -200,6 +195,7 @@ fn an_argument_that_isnt_unicode_is_a_tool_error() {
         vec![not_unicode()],
         vec![OsString::from("check"), not_unicode()],
         vec![OsString::from("fmt"), not_unicode()],
+        vec![OsString::from("test"), not_unicode()],
     ] {
         let (code, out, err) = call(&args, dir.path());
         assert_eq!((code, out.as_str()), (2, ""));

@@ -14,7 +14,8 @@ fail  case.fam:24  fails on two equal sides
       case.fam:25  The two sides are equal.
       left      true
       right     true
+pass  case.fam:28  passes below one that fails
 
-5 tests: 2 passed, 3 failed
+6 tests: 3 passed, 3 failed
 caller refusals: 0 of 0 covered, 0 on routes and 0 in caller functions
 checks of the caller: 0 of 0 make a difference

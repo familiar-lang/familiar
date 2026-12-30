@@ -1,4 +1,4 @@
-use crate::common::fam;
+use crate::common::{UNFORMATTED, fam};
 use crate::files::{FORMATTED, project};
 
 #[test]
@@ -36,6 +36,12 @@ fn any_other_problem_stops_every_test_and_exits_1() {
     let run = fam(dir.path(), &["test"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
     insta::assert_snapshot!("test_stopped", run.stdout);
+
+    let no_test = project(&[("a.fam", b"say\n")]);
+    let run = fam(no_test.path(), &["test"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    let end = "\n1 problem\nno test ran, since a problem above stops them\n";
+    assert!(run.stdout.ends_with(end), "{}", run.stdout);
 }
 
 #[test]
@@ -44,6 +50,13 @@ fn a_project_with_no_tests_exits_1() {
     let run = fam(dir.path(), &["test"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
     insta::assert_snapshot!("test_no_tests", run.stdout);
+
+    let unformatted = project(&[("hello.fam", UNFORMATTED.as_bytes())]);
+    let below_report = fam(unformatted.path(), &["test"]);
+    assert_eq!((below_report.code, below_report.stderr.as_str()), (1, ""));
+    let end = format!("\n1 problem\n\n{}", run.stdout);
+    let stdout = below_report.stdout;
+    assert!(stdout.ends_with(&end), "{stdout}");
 }
 
 #[test]
