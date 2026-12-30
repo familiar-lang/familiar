@@ -134,7 +134,7 @@ pub(crate) enum NodeKind {
     Test,
     /// The parentheses after a function's name and what they hold.
     Parameters,
-    /// A parameter's name, and its `:` and its type when it has them.
+    /// A parameter's name, and its `:` and its type when it has them. A default value right after a type of one name is a `Skipped` child, from its `=` on.
     Parameter,
     /// A function's `->` and the type after it.
     ReturnType,
@@ -290,6 +290,15 @@ impl Tree {
             .filter(|token| token.kind == TokenKind::Name)
     }
 
+    /// The string that names a test. `None` when the text right after it is skipped, since that may be a part of the name, as in `"say "hi""`.
+    pub(crate) fn test_name(&self, id: NodeId) -> Option<&Token> {
+        let first = self.children(id).first().map(|&child| self.kind(child));
+        if self.kind(id) != NodeKind::Test || first == Some(NodeKind::Skipped) {
+            return None;
+        }
+        self.own(id).find(|token| token.kind == TokenKind::String)
+    }
+
     /// Asks about the first word alone, since a function may be named `private`.
     pub(crate) fn is_private(&self, id: NodeId) -> bool {
         self.own(id)
@@ -311,6 +320,11 @@ impl Tree {
     /// Whether one of the node's own tokens is of `kind`.
     pub(crate) fn holds(&self, id: NodeId, kind: TokenKind) -> bool {
         self.own(id).any(|token| token.kind == kind)
+    }
+
+    /// Whether one of the node's own tokens is `word`.
+    pub(crate) fn holds_word(&self, id: NodeId, word: &str) -> bool {
+        self.own(id).any(|token| token.text == word)
     }
 
     /// Whether one of the node's own tokens is a `}` that ends a block opened above the node.
@@ -548,6 +562,29 @@ impl<'a> Iterator for Walk<'a> {
             Visit::Enter(id) => Step::Enter(tree.kind(id)),
             Visit::Leave(_) => Step::Leave,
         })
+    }
+}
+
+/// What a string says when it is a test's name, where a `{` is a character and only `\"` and `\\` are escapes. `text` is its token's, from quote to quote. The error holds the byte offset in `text` of each `\` that starts no escape.
+pub(crate) fn string_value(text: &str) -> Result<String, Vec<usize>> {
+    let mut value = String::new();
+    let mut unknown = Vec::new();
+    let mut chars = text.char_indices().peekable();
+    while let Some((offset, c)) = chars.next() {
+        match c {
+            // One of the two around the string. A `"` inside it goes with its `\`.
+            '"' => {}
+            '\\' => match chars.next_if(|&(_, c)| matches!(c, '"' | '\\')) {
+                Some((_, escaped)) => value.push(escaped),
+                None => unknown.push(offset),
+            },
+            _ => value.push(c),
+        }
+    }
+    if unknown.is_empty() {
+        Ok(value)
+    } else {
+        Err(unknown)
     }
 }
 

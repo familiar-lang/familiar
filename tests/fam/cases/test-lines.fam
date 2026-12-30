@@ -1,0 +1,44 @@
+// The order of a test's lines, and the names of tests. A `let` that stands too low is judged as any other.
+
+function same(text: String) -> String
+{
+    return text
+}
+
+test     "no line" {} // FAM0019
+
+test     "no expect" { // FAM0019
+    let    text = "a"
+}
+
+test     "lets below an expect" {
+    let    first = "a"
+    expect first == "a"
+    let    second = same(1) // FAM0019 FAM0012
+    expect second == "a"
+    let    third = "a" // FAM0019
+}
+
+// An escaped quote is part of the name.
+
+test     "a \"name\"" {
+    expect true
+}
+
+test     "a \"name\"" { // FAM0008
+    expect true
+}
+
+test     "A \"name\"" {
+    expect true
+}
+
+test     "a \"name\"" {} // FAM0008 FAM0019
+
+test     "" {
+    expect true
+}
+
+test     "" { // FAM0008
+    expect true
+}

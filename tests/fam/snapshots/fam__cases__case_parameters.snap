@@ -51,19 +51,22 @@ FAM0011  unknown name                          case.fam:38:54
          `fam` reads no type named `Text` yet. It reads `Bool`, `Int` and `String`.
 
 FAM0005  syntax problem                        case.fam:41:30
-         `fam` doesn't read this parameter yet.
+         A parameter has no default value. Pass the value at each call.
 
 FAM0011  unknown name                          case.fam:41:42
          `fam` reads no type named `Text` yet. It reads `Bool`, `Int` and `String`.
 
 FAM0005  syntax problem                        case.fam:44:29
-         `fam` doesn't read this parameter yet.
+         A parameter has no default value. Pass the value at each call.
 
 FAM0011  unknown name                          case.fam:44:47
          `fam` reads no type named `Text` yet. It reads `Bool`, `Int` and `String`.
 
+FAM0011  unknown name                          case.fam:47:27
+         `fam` reads no type named `Options` yet. It reads `Bool`, `Int` and `String`.
+
 FAM0005  syntax problem                        case.fam:47:35
-         `fam` doesn't read this parameter yet.
+         A parameter has no default value. Pass the value at each call.
 
 FAM0011  unknown name                          case.fam:47:57
          `fam` reads no type named `Text` yet. It reads `Bool`, `Int` and `String`.
@@ -129,4 +132,29 @@ FAM0009  name style                            case.fam:109:17
 FAM0005  syntax problem                        case.fam:111:1
          Expected `{`, found a declaration line.
 
-41 problems
+FAM0011  unknown name                          case.fam:116:22
+         `fam` reads no type named `Order` yet. It reads `Bool`, `Int` and `String`.
+
+FAM0008  name clash                            case.fam:119:10
+         Another function is named `pack`. Give one of the two another name.
+
+see      case.fam:116:10
+
+FAM0005  syntax problem                        case.fam:119:26
+         A parameter has no default value. Pass the value at each call.
+
+FAM0005  syntax problem                        case.fam:122:28
+         A parameter has no default value. Pass the value at each call.
+
+FAM0014  argument count                        case.fam:124:12
+         `double` takes 1 argument, and this call passes 0.
+
+see      case.fam:122:10
+
+FAM0005  syntax problem                        case.fam:127:26
+         A parameter has no default value. Pass the value at each call.
+
+FAM0012  wrong type                            case.fam:129:12
+         This function returns `String`, and this is `Int`.
+
+49 problems

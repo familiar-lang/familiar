@@ -33,7 +33,7 @@ function noTypeName(Count:) // FAM0005
 function breaksOffLater(Count: Text, b) // FAM0009 FAM0011 FAM0005
 {}
 
-// A type that isn't read ends with its parameter, so the one after it is read.
+// A default value, or a type that isn't read, ends with its parameter, so the one after it is read.
 
 function otherGenerics(m: Map<String, List<Int>>, n: Text) // FAM0005 FAM0011
 {}
@@ -44,7 +44,7 @@ function defaultValue(a: Int = b > 1, c: Text) // FAM0005 FAM0011
 function defaultCall(a: Int = f(b > 1, 2), c: Text) // FAM0005 FAM0011
 {}
 
-function defaultRecord(a: Options = { b: { c: 1 } }, d: Text) // FAM0005 FAM0011
+function defaultRecord(a: Options = { b: { c: 1 } }, d: Text) // FAM0011 FAM0005 FAM0011
 {}
 
 function sized(a: Int(1, 2), c: Text) // FAM0005 FAM0011
@@ -110,3 +110,21 @@ function noBody(User_id: Int) // FAM0009
 
 function belowNoBody() // FAM0005
 {}
+
+// A parameter with a default value is judged as any other, and a call has to pass a value for it.
+
+function pack(order: Order) // FAM0011
+{}
+
+function pack(count: Int = 1) // FAM0005 FAM0008
+{}
+
+function double(count: Int = 1) -> Int // FAM0005
+{
+    return double() // FAM0014
+}
+
+function half(count: Int = 1) -> String // FAM0005
+{
+    return count // FAM0012
+}

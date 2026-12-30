@@ -469,3 +469,11 @@ function unknownTypesAndNoArrow(day: Date) // FAM0011
     return total
     return same
 }
+
+// An `expect` is a line of a test and no statement of a function, so the word hides nothing here.
+
+function expectAfterAValue(count: Int) -> Int
+{
+    let first = count.expect("a count") // FAM0005
+    let second = missing // FAM0011
+} // FAM0013

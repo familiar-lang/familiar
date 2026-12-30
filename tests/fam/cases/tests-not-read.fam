@@ -118,10 +118,6 @@ test     "a given may declare any name and no function" {
     expect gone() // FAM0011
 }
 
-private test     "a test is never private" { // FAM0005
-    expect 1 // FAM0012
-}
-
 test     { // FAM0005
     expect 1 // FAM0012
 }
@@ -152,4 +148,9 @@ test     "no closing quote { // FAM0005 FAM0005
 function last() -> String
 {
     return 1 // FAM0012
+}
+
+test     "an expect on the line of a let declares no name" {
+    let    text = "a"; expect text == "a" // FAM0005
+    expect missing // FAM0011
 }

@@ -1,0 +1,117 @@
+---
+source: tests/fam/cases.rs
+expression: golden
+---
+FAM0005  syntax problem                        case.fam:9:5
+         A test holds `let`, `given` and `expect` lines, and nothing else.
+
+FAM0005  syntax problem                        case.fam:13:5
+         `fam` doesn't read `given` lines yet.
+
+FAM0005  syntax problem                        case.fam:17:12
+         Expected a value, found a comment.
+
+FAM0020  unknown escape                        case.fam:22:13
+         In a test's name a `\` stands only before a `"` or another `\`. Take it out, or write `\\` for a `\`.
+
+FAM0020  unknown escape                        case.fam:22:19
+         In a test's name a `\` stands only before a `"` or another `\`. Take it out, or write `\\` for a `\`.
+
+FAM0019  test lines                            case.fam:26:10
+         A test has at least one `expect` line, which says what must hold.
+
+FAM0020  unknown escape                        case.fam:26:13
+         In a test's name a `\` stands only before a `"` or another `\`. Take it out, or write `\\` for a `\`.
+
+FAM0020  unknown escape                        case.fam:26:19
+         In a test's name a `\` stands only before a `"` or another `\`. Take it out, or write `\\` for a `\`.
+
+FAM0005  syntax problem                        case.fam:32:16
+         Expected `{`, found a name.
+
+FAM0005  syntax problem                        case.fam:36:16
+         Expected `{`, found a name.
+
+FAM0005  syntax problem                        case.fam:42:5
+         Expected `,` or `)`, found a name.
+
+FAM0005  syntax problem                        case.fam:47:12
+         Expected the end of the line, found a name.
+
+FAM0004  not a declaration                     case.fam:53:5
+         A top-level line starts a declaration: `type`, `data`, `enum`, `const`, `external`, `provide`, `function`, `api` or `test`.
+
+FAM0005  syntax problem                        case.fam:56:1
+         A test is never `private`.
+
+FAM0019  test lines                            case.fam:56:14
+         A test has at least one `expect` line, which says what must hold.
+
+FAM0005  syntax problem                        case.fam:60:1
+         A test is never `private`.
+
+FAM0019  test lines                            case.fam:62:5
+         Every `let` of a test stands above its first `expect`.
+
+see      case.fam:61:5
+
+FAM0008  name clash                            case.fam:65:10
+         Another test in this file is named `a name`. Give one of the two another name.
+
+see      case.fam:60:14
+
+FAM0005  syntax problem                        case.fam:69:10
+         Expected the test's name in double quotes, found a name.
+
+FAM0019  test lines                            case.fam:71:5
+         Every `let` of a test stands above its first `expect`.
+
+see      case.fam:70:5
+
+FAM0005  syntax problem                        case.fam:74:10
+         Expected the test's name in double quotes, found a name.
+
+FAM0005  syntax problem                        case.fam:79:22
+         Expected the end of the line, found `;`.
+
+FAM0019  test lines                            case.fam:82:10
+         A test has at least one `expect` line, which says what must hold.
+
+FAM0005  syntax problem                        case.fam:83:19
+         `fam` doesn't read this expression yet.
+
+FAM0005  syntax problem                        case.fam:87:20
+         `fam` doesn't read `fails` after an `expect` yet.
+
+FAM0019  test lines                            case.fam:88:5
+         Every `let` of a test stands above its first `expect`.
+
+see      case.fam:87:5
+
+FAM0005  syntax problem                        case.fam:88:19
+         `fam` doesn't read this expression yet.
+
+FAM0020  unknown escape                        case.fam:91:11
+         In a test's name a `\` stands only before a `"` or another `\`. Take it out, or write `\\` for a `\`.
+
+FAM0005  syntax problem                        case.fam:91:39
+         Expected `{`, found a number.
+
+FAM0005  syntax problem                        case.fam:95:29
+         Expected `}` to close the body, found a declaration line.
+
+FAM0005  syntax problem                        case.fam:104:5
+         `fam` doesn't read `let _` yet.
+
+FAM0019  test lines                            case.fam:109:5
+         Every `let` of a test stands above its first `expect`.
+
+see      case.fam:108:5
+
+FAM0005  syntax problem                        case.fam:109:16
+         `fam` doesn't read a `let` with a type yet.
+
+FAM0005  syntax problem                        case.fam:113:22
+         Expected the end of the line, found `;`.
+
+34 problems

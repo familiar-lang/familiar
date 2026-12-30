@@ -1,0 +1,44 @@
+---
+source: tests/fam/cases.rs
+expression: golden
+---
+FAM0019  test lines                            case.fam:8:10
+         A test has at least one `expect` line, which says what must hold.
+
+FAM0019  test lines                            case.fam:10:10
+         A test has at least one `expect` line, which says what must hold.
+
+FAM0019  test lines                            case.fam:17:5
+         Every `let` of a test stands above its first `expect`.
+
+see      case.fam:16:5
+
+FAM0012  wrong type                            case.fam:17:26
+         `same` takes `String` here, and this is `Int`.
+
+see      case.fam:3:10
+
+FAM0019  test lines                            case.fam:19:5
+         Every `let` of a test stands above its first `expect`.
+
+see      case.fam:16:5
+
+FAM0008  name clash                            case.fam:28:10
+         Another test in this file is named `a "name"`. Give one of the two another name.
+
+see      case.fam:24:10
+
+FAM0008  name clash                            case.fam:36:10
+         Another test in this file is named `a "name"`. Give one of the two another name.
+
+see      case.fam:24:10
+
+FAM0019  test lines                            case.fam:36:10
+         A test has at least one `expect` line, which says what must hold.
+
+FAM0008  name clash                            case.fam:42:10
+         Another test in this file is named ``. Give one of the two another name.
+
+see      case.fam:38:10
+
+9 problems

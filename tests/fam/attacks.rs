@@ -37,6 +37,21 @@ fn attack(build: impl Fn(&Path, &Path), expect: impl Fn(&[&str], &Run, &Path)) {
 /// Attacks a project of `sources`, each a path and its text.
 /// Asserts that each command reports `codes` and `texts`, as for `assert_reports`, and exits 1, or 0 when `codes` is empty.
 fn attack_sources(sources: &[(&str, &str)], codes: &[(&str, usize)], texts: &[&str]) {
+    attack_each_command(sources, codes, codes, texts);
+}
+
+/// Like `attack_sources`, for problems from checking alone, which `fam fmt` doesn't report.
+fn attack_checked_sources(sources: &[(&str, &str)], codes: &[(&str, usize)]) {
+    attack_each_command(sources, codes, &[], &[]);
+}
+
+/// Like `attack_sources`, with the codes that `fam check` reports and those that `fam fmt` reports.
+fn attack_each_command(
+    sources: &[(&str, &str)],
+    by_check: &[(&str, usize)],
+    by_fmt: &[(&str, usize)],
+    texts: &[&str],
+) {
     let files: Vec<_> = sources
         .iter()
         .map(|(path, text)| (*path, text.as_bytes()))
@@ -44,6 +59,7 @@ fn attack_sources(sources: &[(&str, &str)], codes: &[(&str, usize)], texts: &[&s
     attack(
         |project, _| fill(project, &files),
         |command, run, _| {
+            let codes = if command == ["fmt"] { by_fmt } else { by_check };
             let code = i32::from(!codes.is_empty());
             assert_eq!((run.code, run.stderr.as_str()), (code, ""), "{command:?}");
             assert_reports(&run.stdout, codes, texts);
@@ -446,18 +462,7 @@ fn many_wrong_arguments_to_a_function_with_a_long_name_are_checked_in_time() {
         parameters.join(", "),
         vec!["true"; many].join(", ")
     );
-    attack(
-        |project, _| fill(project, &[("arguments.fam", source.as_bytes())]),
-        |command, run, _| {
-            let (code, wrong) = if command == ["fmt"] {
-                (0, 0)
-            } else {
-                (1, many)
-            };
-            assert_eq!((run.code, run.stderr.as_str()), (code, ""), "{command:?}");
-            assert_reports(&run.stdout, &[("FAM0012", wrong)], &[]);
-        },
-    );
+    attack_checked_sources(&[("arguments.fam", &source)], &[("FAM0012", many)]);
 }
 
 #[test]
@@ -482,25 +487,9 @@ fn many_calls_to_private_functions_of_another_folder_are_checked_in_time() {
     let functions = functions.join("\n");
     let calls: Vec<_> = (0..many).map(|n| format!("    return f{n}()\n")).collect();
     let calls = format!("function g()\n{{\n{}}}\n", calls.concat());
-    attack(
-        |project, _| {
-            fill(
-                project,
-                &[
-                    ("a/functions.fam", functions.as_bytes()),
-                    ("b/calls.fam", calls.as_bytes()),
-                ],
-            );
-        },
-        |command, run, _| {
-            let (code, private) = if command == ["fmt"] {
-                (0, 0)
-            } else {
-                (1, many)
-            };
-            assert_eq!((run.code, run.stderr.as_str()), (code, ""), "{command:?}");
-            assert_reports(&run.stdout, &[("FAM0018", private)], &[]);
-        },
+    attack_checked_sources(
+        &[("a/functions.fam", &functions), ("b/calls.fam", &calls)],
+        &[("FAM0018", many)],
     );
 }
 
@@ -687,14 +676,21 @@ fn text_that_goes_on_over_many_lines_is_checked_in_time() {
     );
 }
 
+/// A test named `name`. Each of `lines` ends in its line break.
+fn test_of(name: &str, lines: &str) -> String {
+    format!("test     \"{name}\" {{\n{lines}}}\n")
+}
+
 #[test]
 fn a_test_of_many_lines_is_checked_in_time() {
     let many = 30_000;
-    let test = |lines: &str| format!("test     \"a\" {{\n{lines}}}\n");
     // It has no problem. A look from each `expect` to the end of the file is slow here.
-    let expects = test(&("    expect true\n\n".repeat(many) + "    expect true\n"));
-    let givens = test(&"    given say\n".repeat(many));
-    let mixed = test(&"    return\n    expect true\n".repeat(many));
+    let expects = test_of(
+        "a",
+        &("    expect true\n\n".repeat(many) + "    expect true\n"),
+    );
+    let givens = test_of("a", &"    given say\n".repeat(many));
+    let mixed = test_of("a", &"    return\n    expect true\n".repeat(many));
     attack_sources(
         &[
             ("expects.fam", &expects),
@@ -704,6 +700,24 @@ fn a_test_of_many_lines_is_checked_in_time() {
         &[("FAM0005", 2 * many)],
         &[],
     );
+}
+
+#[test]
+fn many_tests_and_many_late_lets_are_checked_in_time() {
+    let expect = "    expect true\n";
+    // A search through the names above each test is slow here.
+    let tests: Vec<_> = (0..80_000)
+        .map(|n| test_of(&n.to_string(), expect))
+        .collect();
+    attack_sources(&[("tests.fam", &tests.join("\n"))], &[], &[]);
+    // A search for the first `expect` at each `let` is slow here.
+    let many = 50_000;
+    let lets = "    let    a = 1\n".repeat(many);
+    let late = test_of("a", &[&lets, expect, &lets].concat());
+    attack_checked_sources(&[("late.fam", &late)], &[("FAM0019", many)]);
+    // A start from the name's first character at each one is slow here.
+    let name = test_of(&r"\\".repeat(100_000), expect);
+    attack_sources(&[("name.fam", &name)], &[], &[]);
 }
 
 #[test]

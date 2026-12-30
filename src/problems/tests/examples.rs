@@ -61,6 +61,8 @@ fn example(code: Code) -> Option<Build> {
         Code::Reassigned => Some(|| Some(starting("let name = 1", "name = 2"))),
         Code::HeaderLine => Some(|| Some(edited("String\n{", "String\naccess   public\n{"))),
         Code::PrivateName => Some(|| Some(calling_private("greetings/other.fam"))),
+        Code::TestLines => Some(|| Some(testing("hello", "let    text = 1"))),
+        Code::UnknownEscape => Some(|| Some(testing(r"\hello", "expect true"))),
         Code::UnhandledFailure => None,
     }
 }
@@ -82,6 +84,12 @@ fn starting(first: &str, second: &str) -> TempDir {
 /// A project of `FORMATTED`, with a second function that returns `call`.
 fn returning(call: &str) -> TempDir {
     let text = format!("{FORMATTED}\nfunction greet() -> String\n{{\n    return {call}\n}}\n");
+    project(&[("hello.fam", text.as_bytes())])
+}
+
+/// A project of one test, with `line` alone in it.
+fn testing(name: &str, line: &str) -> TempDir {
+    let text = format!("test     \"{name}\" {{\n    {line}\n}}\n");
     project(&[("hello.fam", text.as_bytes())])
 }
 
@@ -115,6 +123,7 @@ fn corrected(code: Code) -> Option<Build> {
         Code::UsedBeforeLet => Some(|| Some(starting("let name = 1", "let text = name"))),
         Code::Reassigned => Some(|| Some(starting("let name = 1", "let other = 2"))),
         Code::PrivateName => Some(|| Some(calling_private("shop/other.fam"))),
+        Code::TestLines | Code::UnknownEscape => Some(|| Some(testing("hello", "expect true"))),
         Code::UnhandledFailure => None,
     }
 }

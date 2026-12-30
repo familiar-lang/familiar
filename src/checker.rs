@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::mem::replace;
 
 use crate::problems::{Code, Problem, counted, listed};
-use crate::syntax::{NodeId, NodeKind, Parse, Token, TokenKind, Visit};
+use crate::syntax::{NodeId, NodeKind, Parse, Token, TokenKind, Visit, string_value};
 
 #[cfg(test)]
 mod tests;
@@ -12,6 +12,8 @@ struct Declaration<'a> {
     parse: &'a Parse,
     id: NodeId,
     signature: Signature<'a>,
+    /// What a test's name says. `None` for a function, and for a test whose name wasn't read or has a `\` that starts no escape.
+    test_name: Option<String>,
     /// Whether a `}` that may be the one that ends its body stands between it and the next function or test.
     may_end_below: bool,
 }
@@ -136,6 +138,7 @@ pub(crate) fn check(parses: &[Parse], all_read: bool) -> Vec<Problem> {
     let all_known = all_read && parses.iter().all(knows_every_declaration);
     let mut problems = if all_known { unknown_types } else { Vec::new() };
     let by_name = by_name(&declarations, &mut problems);
+    problems.extend(check_test_names(&declarations));
     for declaration in &declarations {
         problems.extend(check_body(declaration, &by_name, all_known));
     }
@@ -155,10 +158,12 @@ fn read_declarations<'a>(
         while let Some(&id) = nodes.next() {
             if is_read(id) {
                 let mut below = nodes.clone().take_while(|&&id| !is_read(id));
+                let test_name = tree.test_name(id);
                 declarations.push(Declaration {
                     parse,
                     id,
                     signature: Signature::read(parse, id, unknown_types),
+                    test_name: test_name.and_then(|name| string_value(&name.text).ok()),
                     may_end_below: below.any(|&id| tree.ends_block_above(id)),
                 });
             }
@@ -170,7 +175,7 @@ fn read_declarations<'a>(
 fn knows_every_declaration(parse: &Parse) -> bool {
     let tree = &parse.tree;
     let mut declarations = tree.children(tree.root()).iter();
-    // No code uses a test's name. Only a function has `Parameters`, and only when its name is known.
+    // Nothing in a source refers to a test by its name. Only a function has `Parameters`, and only when its name is known.
     declarations.all(|&id| {
         tree.kind(id) == NodeKind::Test || tree.child(id, NodeKind::Parameters).is_some()
     })
@@ -230,6 +235,29 @@ fn by_name<'a>(declarations: &'a [Declaration<'a>], problems: &mut Vec<Problem>)
     by_name
 }
 
+/// Judges the names of each file's tests against each other.
+fn check_test_names(declarations: &[Declaration]) -> Vec<Problem> {
+    let mut first = BTreeMap::new();
+    let mut problems = Vec::new();
+    for declaration in declarations {
+        let parse = declaration.parse;
+        if let Some(name) = &declaration.test_name
+            && let Some(token) = parse.tree.test_name(declaration.id)
+        {
+            let key = (&parse.path, name);
+            if let Some(&earlier) = first.get(&key) {
+                let reason =
+                    "Another test in this file is named `{0}`. Give one of the two another name.";
+                let problem = Problem::new(Code::NameClash, parse.location(token), reason);
+                problems.push(problem.naming(name).seeing(parse.location(earlier)));
+            } else {
+                first.insert(key, token);
+            }
+        }
+    }
+    problems
+}
+
 /// The type of a parameter or a return type. `unknown` gains the problem of one that `fam` doesn't know.
 fn read_type(parse: &Parse, id: NodeId, unknown: &mut Vec<Problem>) -> Option<Type> {
     let tree = &parse.tree;
@@ -269,20 +297,29 @@ fn check_body(declaration: &Declaration, functions: &Functions, all_known: bool)
         let unknown = body.kept_uses.into_values().flatten();
         problems.extend(unknown.map(|name| unknown_name(parse, name, &BUILT_IN_FAILURES, reason)));
     }
-    if let Gives::Value(Some(wanted)) = declaration.signature.returns
-        && !body.block.ends
-        && !declaration.may_end_below
+    if !declaration.may_end_below
         && let Some(brace) = tree.closing(node, TokenKind::CloseBrace)
     {
-        let reason = format!(
-            "This function returns `{}`, and its body can end here without a `return`.",
-            wanted.name()
-        );
-        problems.push(Problem::new(
-            Code::MissingReturn,
-            parse.location(brace),
-            reason,
-        ));
+        if let Gives::Value(Some(wanted)) = declaration.signature.returns
+            && !body.block.ends
+        {
+            let reason = format!(
+                "This function returns `{}`, and its body can end here without a `return`.",
+                wanted.name()
+            );
+            problems.push(Problem::new(
+                Code::MissingReturn,
+                parse.location(brace),
+                reason,
+            ));
+        }
+        if let Some(name) = tree.test_name(declaration.id)
+            && body.first_expect.is_none()
+            && !body.may_hold_expect
+        {
+            let reason = "A test has at least one `expect` line, which says what must hold.";
+            problems.push(Problem::new(Code::TestLines, parse.location(name), reason));
+        }
     }
     problems
 }
@@ -348,6 +385,10 @@ struct Body<'a> {
     around: Vec<Block<'a>>,
     /// The `Unread` node that the walk is in. Nothing in one is judged, and none holds another.
     unread: Option<NodeId>,
+    /// Where a test's first `expect` starts, once the walk has left it.
+    first_expect: Option<&'a Token>,
+    /// Whether text that wasn't read may hold an `expect`.
+    may_hold_expect: bool,
 }
 
 impl<'a> Body<'a> {
@@ -367,6 +408,8 @@ impl<'a> Body<'a> {
             block: Block::new(0, declaration.signature.broken),
             around: Vec::new(),
             unread: None,
+            first_expect: None,
+            may_hold_expect: false,
         };
         for parameter in &declaration.signature.parameters {
             if let Some(name) = parameter.name {
@@ -414,6 +457,13 @@ impl<'a> Body<'a> {
                 if let Some(name) = tree.declared_name(id) {
                     self.declare(name, gives);
                 }
+                if let Some(expect) = self.first_expect {
+                    let reason = "Every `let` of a test stands above its first `expect`.";
+                    let location = self.parse.location(tree.first_token(id));
+                    let problem = Problem::new(Code::TestLines, location, reason);
+                    self.problems
+                        .push(problem.seeing(self.parse.location(expect)));
+                }
             }
             NodeKind::Call => self.problems.extend(self.check_call(id)),
             NodeKind::Comparison => self.problems.extend(self.compare(id)),
@@ -427,6 +477,7 @@ impl<'a> Body<'a> {
             NodeKind::Expect => {
                 let problems = self.check_condition(id, "An `expect` takes a");
                 self.problems.extend(problems);
+                self.first_expect.get_or_insert(tree.first_token(id));
             }
             NodeKind::Block | NodeKind::Else => self.end_block(),
             NodeKind::If => {
@@ -436,10 +487,12 @@ impl<'a> Body<'a> {
                 // A block that is missing may be one that returns.
                 self.block.ends |= tree.lacks_block(id) || has_else && self.block.ifs_blocks_end;
             }
-            // Text that may declare a name may also end the block.
-            NodeKind::Unread | NodeKind::Skipped if tree.may_hold_statement(id) => {
-                self.block.may_declare_any = true;
-                self.block.ends = true;
+            NodeKind::Unread | NodeKind::Skipped => {
+                // Text that may declare a name may also end the block, or hold an `expect`.
+                let may_hold_statement = tree.may_hold_statement(id);
+                self.block.may_declare_any |= may_hold_statement;
+                self.block.ends |= may_hold_statement;
+                self.may_hold_expect |= may_hold_statement || tree.holds_word(id, "expect");
             }
             _ => {}
         }
