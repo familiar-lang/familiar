@@ -239,4 +239,10 @@ FAM0005  syntax problem                        case.fam:144:10
 FAM0012  wrong type                            case.fam:150:12
          This function returns `String`, and this is `Int`.
 
-79 problems
+FAM0005  syntax problem                        case.fam:154:22
+         Expected the end of the line, found `;`.
+
+FAM0011  unknown name                          case.fam:155:12
+         No parameter or local is named `missing` here. `let` declares a local.
+
+81 problems

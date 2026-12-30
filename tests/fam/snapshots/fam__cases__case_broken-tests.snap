@@ -103,4 +103,15 @@ FAM0005  syntax problem                        case.fam:95:29
 FAM0005  syntax problem                        case.fam:104:5
          `fam` doesn't read `let _` yet.
 
-31 problems
+FAM0019  test lines                            case.fam:109:5
+         Every `let` of a test stands above its first `expect`.
+
+see      case.fam:108:5
+
+FAM0005  syntax problem                        case.fam:109:16
+         `fam` doesn't read a `let` with a type yet.
+
+FAM0005  syntax problem                        case.fam:113:22
+         Expected the end of the line, found `;`.
+
+34 problems

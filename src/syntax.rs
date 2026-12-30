@@ -322,6 +322,11 @@ impl Tree {
         self.own(id).any(|token| token.kind == kind)
     }
 
+    /// Whether one of the node's own tokens is `word`.
+    pub(crate) fn holds_word(&self, id: NodeId, word: &str) -> bool {
+        self.own(id).any(|token| token.text == word)
+    }
+
     /// Whether one of the node's own tokens is a `}` that ends a block opened above the node.
     pub(crate) fn ends_block_above(&self, id: NodeId) -> bool {
         let ends = parser::outside_braces(|token| token.kind == TokenKind::CloseBrace);
@@ -355,12 +360,13 @@ impl Tree {
         blocks.count() <= elses.count()
     }
 
-    /// Whether text of `declaration` that isn't read may hold a statement that declares a local or ends a block, or in a test an `expect`: it stands where a statement starts, which is below the code before it or right after a `{`, it ends below its own first line, or it has the first word of one among its own tokens. A line break inside a block comment counts too.
-    pub(crate) fn may_hold_statement(&self, id: NodeId, declaration: NodeId) -> bool {
-        let starts_statement = |token: &Token| match token.text.as_str() {
-            "let" | "var" | "return" | "fail" | "unreachable" => true,
-            "expect" => self.kind(declaration) == NodeKind::Test,
-            _ => false,
+    /// Whether text that isn't read may hold a statement that declares a local or ends a block: it stands where a statement starts, which is below the code before it or right after a `{`, it ends below its own first line, or it has the first word of such a statement among its own tokens. A line break inside a block comment counts too.
+    pub(crate) fn may_hold_statement(&self, id: NodeId) -> bool {
+        let starts_statement = |token: &Token| {
+            matches!(
+                token.text.as_str(),
+                "let" | "var" | "return" | "fail" | "unreachable"
+            )
         };
         self.code_before(self.node(id).tokens.start)
             .is_none_or(|before| before.kind == TokenKind::OpenBrace)

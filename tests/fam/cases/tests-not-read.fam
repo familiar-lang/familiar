@@ -149,3 +149,8 @@ function last() -> String
 {
     return 1 // FAM0012
 }
+
+test     "an expect on the line of a let declares no name" {
+    let    text = "a"; expect text == "a" // FAM0005
+    expect missing // FAM0011
+}

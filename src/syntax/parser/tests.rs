@@ -776,6 +776,7 @@ fn the_rest_of_a_type_is_unread_up_to_the_end_of_its_parameter() {
     let reason = "`fam` doesn't read this parameter yet.";
     for unread in [
         "?",
+        "? = none",
         ".B",
         "| B",
         "[\n    B,\n    C\n]",
@@ -3188,7 +3189,7 @@ fn a_tests_name_has_two_escapes() {
         (r#""writes \{name\}""#, &[14, 20][..]),
         (r#""caf\u{e9} opens""#, &[10]),
         // The column counts bytes, and so does the offset in the name.
-        (r#""é \n""#, &[10]),
+        (r#""é \n\r\t""#, &[10, 12, 14]),
     ] {
         let test = format!("test {name} {{}}");
         let problems = assert_nodes(&test, &[(1, Test, &test), (2, Body, "{}")]);

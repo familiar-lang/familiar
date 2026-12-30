@@ -103,3 +103,12 @@ test     "a let with no name isn't read" {
     expect true
     let    _ = same("a") // FAM0005
 }
+
+test     "a let with a type still has an order" {
+    expect true
+    let    text: String = "a" // FAM0005 FAM0019
+}
+
+test     "two lets on one line" {
+    let    text = "a"; let other = "b" // FAM0005
+}

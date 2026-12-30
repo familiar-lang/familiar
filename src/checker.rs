@@ -297,11 +297,12 @@ fn check_body(declaration: &Declaration, functions: &Functions, all_known: bool)
         let unknown = body.kept_uses.into_values().flatten();
         problems.extend(unknown.map(|name| unknown_name(parse, name, &BUILT_IN_FAILURES, reason)));
     }
-    if !body.block.ends
-        && !declaration.may_end_below
+    if !declaration.may_end_below
         && let Some(brace) = tree.closing(node, TokenKind::CloseBrace)
     {
-        if let Gives::Value(Some(wanted)) = declaration.signature.returns {
+        if let Gives::Value(Some(wanted)) = declaration.signature.returns
+            && !body.block.ends
+        {
             let reason = format!(
                 "This function returns `{}`, and its body can end here without a `return`.",
                 wanted.name()
@@ -314,6 +315,7 @@ fn check_body(declaration: &Declaration, functions: &Functions, all_known: bool)
         }
         if let Some(name) = tree.test_name(declaration.id)
             && body.first_expect.is_none()
+            && !body.may_hold_expect
         {
             let reason = "A test has at least one `expect` line, which says what must hold.";
             problems.push(Problem::new(Code::TestLines, parse.location(name), reason));
@@ -347,7 +349,7 @@ struct Block<'a> {
     declared: Vec<&'a str>,
     /// Whether any name may be declared above in this declaration: in text that wasn't read, or in a block that may have ended too early.
     may_declare_any: bool,
-    /// Whether every path from its start to here has ended, or may have, in text that wasn't read. In a test, whether such text may hold an `expect`.
+    /// Whether every path from its start to here has ended, or may have, in text that wasn't read.
     ends: bool,
     /// Whether every path ends in each block so far of the `if` that is open in it.
     ifs_blocks_end: bool,
@@ -385,6 +387,8 @@ struct Body<'a> {
     unread: Option<NodeId>,
     /// Where a test's first `expect` starts, once the walk has left it.
     first_expect: Option<&'a Token>,
+    /// Whether text that wasn't read may hold an `expect`.
+    may_hold_expect: bool,
 }
 
 impl<'a> Body<'a> {
@@ -405,6 +409,7 @@ impl<'a> Body<'a> {
             around: Vec::new(),
             unread: None,
             first_expect: None,
+            may_hold_expect: false,
         };
         for parameter in &declaration.signature.parameters {
             if let Some(name) = parameter.name {
@@ -482,12 +487,12 @@ impl<'a> Body<'a> {
                 // A block that is missing may be one that returns.
                 self.block.ends |= tree.lacks_block(id) || has_else && self.block.ifs_blocks_end;
             }
-            // Text that may declare a name may also end the block.
-            NodeKind::Unread | NodeKind::Skipped
-                if tree.may_hold_statement(id, self.declaration.id) =>
-            {
-                self.block.may_declare_any = true;
-                self.block.ends = true;
+            NodeKind::Unread | NodeKind::Skipped => {
+                // Text that may declare a name may also end the block, or hold an `expect`.
+                let may_hold_statement = tree.may_hold_statement(id);
+                self.block.may_declare_any |= may_hold_statement;
+                self.block.ends |= may_hold_statement;
+                self.may_hold_expect |= may_hold_statement || tree.holds_word(id, "expect");
             }
             _ => {}
         }
