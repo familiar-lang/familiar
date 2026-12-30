@@ -175,7 +175,7 @@ fn read_declarations<'a>(
 fn knows_every_declaration(parse: &Parse) -> bool {
     let tree = &parse.tree;
     let mut declarations = tree.children(tree.root()).iter();
-    // No code uses a test's name. Only a function has `Parameters`, and only when its name is known.
+    // Nothing in a source refers to a test by its name. Only a function has `Parameters`, and only when its name is known.
     declarations.all(|&id| {
         tree.kind(id) == NodeKind::Test || tree.child(id, NodeKind::Parameters).is_some()
     })
@@ -237,7 +237,6 @@ fn by_name<'a>(declarations: &'a [Declaration<'a>], problems: &mut Vec<Problem>)
 
 /// Judges the names of each file's tests against each other.
 fn check_test_names(declarations: &[Declaration]) -> Vec<Problem> {
-    // A problem names the first test of a name, so only that one is kept.
     let mut first = BTreeMap::new();
     let mut problems = Vec::new();
     for declaration in declarations {
@@ -249,11 +248,8 @@ fn check_test_names(declarations: &[Declaration]) -> Vec<Problem> {
             if let Some(&earlier) = first.get(&key) {
                 let reason =
                     "Another test in this file is named `{0}`. Give one of the two another name.";
-                problems.push(
-                    Problem::new(Code::NameClash, parse.location(token), reason)
-                        .naming(name)
-                        .seeing(parse.location(earlier)),
-                );
+                let problem = Problem::new(Code::NameClash, parse.location(token), reason);
+                problems.push(problem.naming(name).seeing(parse.location(earlier)));
             } else {
                 first.insert(key, token);
             }
@@ -458,11 +454,10 @@ impl<'a> Body<'a> {
                 }
                 if let Some(expect) = self.first_expect {
                     let reason = "Every `let` of a test stands above its first `expect`.";
-                    let place = self.parse.location(tree.first_token(id));
-                    self.problems.push(
-                        Problem::new(Code::TestLines, place, reason)
-                            .seeing(self.parse.location(expect)),
-                    );
+                    let location = self.parse.location(tree.first_token(id));
+                    let problem = Problem::new(Code::TestLines, location, reason);
+                    self.problems
+                        .push(problem.seeing(self.parse.location(expect)));
                 }
             }
             NodeKind::Call => self.problems.extend(self.check_call(id)),

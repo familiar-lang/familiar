@@ -33,7 +33,7 @@ function noTypeName(Count:) // FAM0005
 function breaksOffLater(Count: Text, b) // FAM0009 FAM0011 FAM0005
 {}
 
-// A type that isn't read or a default value ends with its parameter, so the one after it is read.
+// A default value, or a type that isn't read, ends with its parameter, so the one after it is read.
 
 function otherGenerics(m: Map<String, List<Int>>, n: Text) // FAM0005 FAM0011
 {}

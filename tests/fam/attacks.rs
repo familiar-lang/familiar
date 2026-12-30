@@ -676,14 +676,21 @@ fn text_that_goes_on_over_many_lines_is_checked_in_time() {
     );
 }
 
+/// A test named `name`. Each of `lines` ends in its line break.
+fn test_of(name: &str, lines: &str) -> String {
+    format!("test     \"{name}\" {{\n{lines}}}\n")
+}
+
 #[test]
 fn a_test_of_many_lines_is_checked_in_time() {
     let many = 30_000;
-    let test = |lines: &str| format!("test     \"a\" {{\n{lines}}}\n");
     // It has no problem. A look from each `expect` to the end of the file is slow here.
-    let expects = test(&("    expect true\n\n".repeat(many) + "    expect true\n"));
-    let givens = test(&"    given say\n".repeat(many));
-    let mixed = test(&"    return\n    expect true\n".repeat(many));
+    let expects = test_of(
+        "a",
+        &("    expect true\n\n".repeat(many) + "    expect true\n"),
+    );
+    let givens = test_of("a", &"    given say\n".repeat(many));
+    let mixed = test_of("a", &"    return\n    expect true\n".repeat(many));
     attack_sources(
         &[
             ("expects.fam", &expects),
@@ -697,27 +704,20 @@ fn a_test_of_many_lines_is_checked_in_time() {
 
 #[test]
 fn many_tests_and_many_late_lets_are_checked_in_time() {
+    let expect = "    expect true\n";
     // A search through the names above each test is slow here.
     let tests: Vec<_> = (0..80_000)
-        .map(|n| format!("test     \"{n}\" {{\n    expect true\n}}\n"))
+        .map(|n| test_of(&n.to_string(), expect))
         .collect();
+    attack_sources(&[("tests.fam", &tests.join("\n"))], &[], &[]);
+    // A search for the first `expect` at each `let` is slow here.
     let many = 50_000;
     let lets = "    let    a = 1\n".repeat(many);
-    // A search for the first `expect` at each `let` is slow here.
-    let late = format!("test     \"a\" {{\n{lets}    expect true\n{lets}}}\n");
+    let late = test_of("a", &[&lets, expect, &lets].concat());
+    attack_checked_sources(&[("late.fam", &late)], &[("FAM0019", many)]);
     // A start from the name's first character at each one is slow here.
-    let name = format!(
-        "test     \"{}\" {{\n    expect true\n}}\n",
-        r"\\".repeat(100_000)
-    );
-    attack_checked_sources(
-        &[
-            ("late.fam", &late),
-            ("name.fam", &name),
-            ("tests.fam", &tests.join("\n")),
-        ],
-        &[("FAM0019", many)],
-    );
+    let name = test_of(&r"\\".repeat(100_000), expect);
+    attack_sources(&[("name.fam", &name)], &[], &[]);
 }
 
 #[test]

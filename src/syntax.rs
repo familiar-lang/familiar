@@ -134,7 +134,7 @@ pub(crate) enum NodeKind {
     Test,
     /// The parentheses after a function's name and what they hold.
     Parameters,
-    /// A parameter's name, and its `:` and its type when it has them. A default value is a `Skipped` child, from its `=` on.
+    /// A parameter's name, and its `:` and its type when it has them. A default value right after a type of one name is a `Skipped` child, from its `=` on.
     Parameter,
     /// A function's `->` and the type after it.
     ReturnType,
@@ -167,7 +167,7 @@ pub(crate) enum NodeKind {
     Incomplete,
     /// A declaration or another form that the design allows and `fam` doesn't read yet, header lines that a function or a test can't have, or a value and the text that goes on from it, with the value's node as its child.
     Unread,
-    /// Text that recovery passed over, or a parameter's default value.
+    /// Text that recovery passed over.
     Skipped,
 }
 
@@ -290,12 +290,10 @@ impl Tree {
             .filter(|token| token.kind == TokenKind::Name)
     }
 
-    /// The string that names a test. `None` when the text right after it isn't read, since that may be a part of the name, as in `"say "hi""`.
+    /// The string that names a test. `None` when the text right after it is skipped, since that may be a part of the name, as in `"say "hi""`.
     pub(crate) fn test_name(&self, id: NodeId) -> Option<&Token> {
-        let first = self.children(id).first();
-        if self.kind(id) != NodeKind::Test
-            || first.is_some_and(|&child| self.kind(child) == NodeKind::Skipped)
-        {
+        let first = self.children(id).first().map(|&child| self.kind(child));
+        if self.kind(id) != NodeKind::Test || first == Some(NodeKind::Skipped) {
             return None;
         }
         self.own(id).find(|token| token.kind == TokenKind::String)
@@ -357,7 +355,7 @@ impl Tree {
         blocks.count() <= elses.count()
     }
 
-    /// Whether text that isn't read may hold an `expect`, or a statement that declares a local or ends a block: it stands where a statement starts, which is below the code before it or right after a `{`, it ends below its own first line, or it has `expect` or the first word of such a statement among its own tokens. A line break inside a block comment counts too.
+    /// Whether text that isn't read may hold an `expect` or a statement that declares a local or ends a block: it stands where a statement starts, which is below the code before it or right after a `{`, it ends below its own first line, or it has the first word of one among its own tokens. A line break inside a block comment counts too.
     pub(crate) fn may_hold_statement(&self, id: NodeId) -> bool {
         let starts_statement = |token: &Token| {
             matches!(
@@ -569,7 +567,7 @@ pub(crate) fn string_value(text: &str) -> Result<String, Vec<usize>> {
     let mut chars = text.char_indices().peekable();
     while let Some((offset, c)) = chars.next() {
         match c {
-            // The string's own two. Any other one is escaped.
+            // One of the two around the string. A `"` inside it goes with its `\`.
             '"' => {}
             '\\' => match chars.next_if(|&(_, c)| matches!(c, '"' | '\\')) {
                 Some((_, escaped)) => value.push(escaped),

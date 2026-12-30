@@ -533,6 +533,20 @@ fn assert_list(list: &str, parameters: &[(usize, NodeKind, &str)], problems: &[(
     );
 }
 
+/// Asserts that `rest`, right after a parameter's type, is one node of `kind` and one problem, and that the parameter after it is read.
+fn assert_after_type(rest: &str, kind: NodeKind, reason: &str) {
+    let first = format!("a: A {rest}");
+    assert_list(
+        &format!("({first}, b: Int)"),
+        &[
+            (3, Parameter, &first),
+            (4, kind, rest),
+            (3, Parameter, "b: Int"),
+        ],
+        &[(at(1, 17), reason)],
+    );
+}
+
 /// Like `assert_list`, for a list that breaks off after `read`. The text from `rest` on is skipped, up to the body.
 fn assert_broken_list(
     read: &str,
@@ -780,16 +794,7 @@ fn the_rest_of_a_type_is_unread_up_to_the_end_of_its_parameter() {
         "=> B",
         "| { b: B, c: C }",
     ] {
-        let first = format!("a: A {unread}");
-        assert_list(
-            &format!("({first}, b: Int)"),
-            &[
-                (3, Parameter, &first),
-                (4, Unread, unread),
-                (3, Parameter, "b: Int"),
-            ],
-            &[(at(1, 17), reason)],
-        );
+        assert_after_type(unread, Unread, reason);
     }
     assert_list(
         "(a: A\n    | B, b: Int)",
@@ -812,16 +817,7 @@ fn a_default_value_ends_with_its_parameter() {
         "= () => {}",
         "= [\n    1,\n    2\n]",
     ] {
-        let first = format!("a: A {value}");
-        assert_list(
-            &format!("({first}, b: Int)"),
-            &[
-                (3, Parameter, &first),
-                (4, Skipped, value),
-                (3, Parameter, "b: Int"),
-            ],
-            &[(at(1, 17), reason)],
-        );
+        assert_after_type(value, Skipped, reason);
     }
 }
 
