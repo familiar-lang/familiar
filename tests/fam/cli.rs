@@ -393,3 +393,29 @@ fn fmt_outside_a_project_names_fam_fmt() {
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
     insta::assert_snapshot!("fmt_outside_a_project", run.stderr);
 }
+
+#[test]
+fn test_takes_only_help_and_no_arguments() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = fam(dir.path(), &["test", "--help"]);
+    assert_eq!((run.code, run.stderr.as_str()), (0, ""));
+    insta::assert_snapshot!("test_help", run.stdout);
+    let short = fam(dir.path(), &["test", "-h"]);
+    assert_eq!((short.code, short.stderr.as_str()), (0, ""));
+    assert_eq!(short.stdout, run.stdout);
+
+    let run = fam(dir.path(), &["test", "--all"]);
+    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+    insta::assert_snapshot!("test_unknown_option", run.stderr);
+    let run = fam(dir.path(), &["test", "hello.fam"]);
+    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+    insta::assert_snapshot!("test_takes_no_arguments", run.stderr);
+}
+
+#[test]
+fn test_outside_a_project_names_fam_test() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = fam(dir.path(), &["test"]);
+    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+    insta::assert_snapshot!("test_outside_a_project", run.stderr);
+}

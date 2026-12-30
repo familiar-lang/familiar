@@ -12,6 +12,12 @@ use crate::files::{FORMATTED, bytes, fill, link_file, link_folder};
 /// What `attack` runs on each hostile project.
 const COMMANDS: [&[&str]; 3] = [&["check"], &["check", "--json"], &["fmt"]];
 
+/// The commands that `attack` doesn't run.
+const LEFT_OUT: [&str; 1] = [
+    // It runs the project's code, and nothing stops a test that never ends yet.
+    "test",
+];
+
 /// The time bound on each run of `fam`, in the jail and out of it.
 const BOUND: Duration = Duration::from_secs(10);
 
@@ -753,8 +759,10 @@ fn every_command_is_attacked() {
     let (_, list) = run.stderr.rsplit_once(": ").unwrap();
     // Each name stands between two backticks.
     let listed: BTreeSet<&str> = list.split('`').skip(1).step_by(2).collect();
-    let attacked = COMMANDS.iter().map(|command| command[0]).collect();
-    assert_eq!(listed, attacked);
+    let attacked: BTreeSet<&str> = COMMANDS.iter().map(|command| command[0]).collect();
+    let left_out = BTreeSet::from(LEFT_OUT);
+    assert!(attacked.is_disjoint(&left_out), "{attacked:?} {left_out:?}");
+    assert_eq!(listed, &attacked | &left_out);
 }
 
 #[test]

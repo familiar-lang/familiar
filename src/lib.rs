@@ -2,9 +2,12 @@
 
 mod checker;
 mod cli;
+mod compiler;
 mod fmt;
+mod machine;
 mod problems;
 mod project;
+mod runner;
 mod syntax;
 
 #[cfg(fuzzing)]

@@ -1,0 +1,5 @@
+---
+source: tests/fam/cli.rs
+expression: run.stderr
+---
+fam: `test` takes no arguments, but got `hello.fam`. Run `fam test` alone.

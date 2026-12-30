@@ -1,0 +1,10 @@
+---
+source: tests/fam/cli.rs
+expression: run.stdout
+---
+Runs the project's tests
+
+Usage: fam test [options]
+
+Options:
+  -h, --help  Prints help

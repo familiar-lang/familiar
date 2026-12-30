@@ -28,11 +28,15 @@ What a user of `fam` can do when this is done. One or two sentences.
 
 ## Tests
 
-The new tests, and each frozen test that changes, with its reason.
+The new tests.
+
+## Frozen tests that change
+
+Each frozen test and each golden that changes or goes, with its reason. "none" when none does.
 
 ## What goes
 
-The code, test helpers and docs that this makes needless, which the same PR takes out. A frozen test that goes stands under Tests. "none" when nothing is.
+The code, test helpers and docs that this makes needless, which the same PR takes out. "none" when nothing is.
 
 ## Names other issues use
 

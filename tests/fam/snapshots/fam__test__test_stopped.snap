@@ -1,0 +1,14 @@
+---
+source: tests/fam/test.rs
+expression: run.stdout
+---
+FAM0006  format problem                        a.fam:1
+         Run `fam fmt`, which writes every file in the one format.
+
+fmt      test     "passes" {
+
+FAM0011  unknown name                          a.fam:6
+         No parameter or local is named `missing` here. `let` declares a local.
+
+2 problems
+no test ran, since a problem above stops them

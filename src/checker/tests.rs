@@ -10,7 +10,7 @@ fn checked(sources: &[(&str, &str)], all_read: bool) -> Vec<Problem> {
         .iter()
         .map(|(path, text)| parse(path, text))
         .collect();
-    check(&parses, all_read)
+    check(&parses, all_read).problems
 }
 
 fn codes(sources: &[(&str, &str)], all_read: bool) -> Vec<Code> {

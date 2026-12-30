@@ -70,6 +70,39 @@ fn check(name: &str, source: &str) {
     assert_eq!(run.code, i32::from(!marked.is_empty()), "exit code");
     let golden = with_columns(&run.stdout, &report);
     insta::assert_snapshot!(format!("case_{name}"), golden);
+    if marked.is_empty() {
+        run_tests(name, source, dir.path());
+    }
+}
+
+/// Runs the tests of a source with no problem, when it has any. One fails exactly when its name starts with `fails`.
+fn run_tests(name: &str, source: &str, dir: &Path) {
+    let expected: Vec<(&str, String)> = (1..)
+        .zip(source.lines())
+        .filter(|(_, line)| line.starts_with("test "))
+        .map(|(number, line)| {
+            let fails = line.split('"').nth(1).unwrap().starts_with("fails");
+            let result = if fails { "fail" } else { "pass" };
+            (result, format!("{PATH}:{number}"))
+        })
+        .collect();
+    if expected.is_empty() {
+        return;
+    }
+    let run = fam(dir, &["test"]);
+    assert_eq!(run.stderr, "", "stderr");
+    let mut results = Vec::new();
+    for line in run.stdout.lines() {
+        if let [result @ ("pass" | "fail"), place, ..] = line.split("  ").collect::<Vec<_>>()[..] {
+            results.push((result, place.to_owned()));
+        }
+    }
+    assert_eq!(results, expected, "each test's result and place");
+    let any_fails = expected.iter().any(|&(result, _)| result == "fail");
+    assert_eq!(run.code, i32::from(any_fails), "exit code");
+    if any_fails {
+        insta::assert_snapshot!(format!("test_{name}"), run.stdout);
+    }
 }
 
 /// Each problem that `source` marks, in the form that `problems` gives.

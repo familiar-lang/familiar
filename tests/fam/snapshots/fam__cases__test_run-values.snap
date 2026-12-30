@@ -1,0 +1,20 @@
+---
+source: tests/fam/cases.rs
+expression: run.stdout
+---
+pass  case.fam:3  true, and strings
+pass  case.fam:9  two Bools
+fail  case.fam:14  fails at the first expect that doesn't hold
+      case.fam:16  The two sides differ.
+      actual    "say \"C:\\\""
+      expected  "say"
+fail  case.fam:20  fails on a condition
+      case.fam:21  The condition is `false`.
+fail  case.fam:24  fails on two equal sides
+      case.fam:25  The two sides are equal.
+      left      true
+      right     true
+
+5 tests: 2 passed, 3 failed
+caller refusals: 0 of 0 covered, 0 on routes and 0 in caller functions
+checks of the caller: 0 of 0 make a difference

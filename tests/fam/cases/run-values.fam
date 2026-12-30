@@ -1,0 +1,26 @@
+// Tests of the values that a test writes itself. A test whose name starts with `fails` fails.
+
+test     "true, and strings" {
+    expect true
+    expect "a" == "a"
+    expect "\\\"" != "\\"
+}
+
+test     "two Bools" {
+    expect false == false
+    expect true != false
+}
+
+test     "fails at the first expect that doesn't hold" {
+    expect "a" != "A"
+    expect "say \"C:\\\"" == "say"
+    expect false
+}
+
+test     "fails on a condition" {
+    expect false
+}
+
+test     "fails on two equal sides" {
+    expect true != true
+}

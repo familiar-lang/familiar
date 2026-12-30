@@ -1,0 +1,11 @@
+---
+source: tests/fam/test.rs
+expression: run.stdout
+---
+pass  a/x.fam:1  a {name} and a "quote"
+pass  a/x.fam:5  last
+pass  b.fam:1  passes
+
+3 tests: 3 passed, 0 failed
+caller refusals: 0 of 0 covered, 0 on routes and 0 in caller functions
+checks of the caller: 0 of 0 make a difference
