@@ -3,6 +3,9 @@ use crate::machine::{Code, Instruction, Operator, Program, Test};
 use crate::problems::Location;
 use crate::syntax::{NodeId, NodeKind, Tree, Visit, string_value};
 
+#[cfg(test)]
+mod tests;
+
 /// The first form that the machine can't run yet.
 pub(crate) struct Unsupported {
     /// `fam`'s words for it, as in "a number".
@@ -12,10 +15,10 @@ pub(crate) struct Unsupported {
     pub(crate) root: Location,
 }
 
-/// Each of `roots` is the place of a test in `declarations`. The project they are from has no problem but format problems.
+/// Each of `roots` is the index of a test in `declarations`. The project they are from has no problem but format problems.
 #[expect(
     clippy::expect_used,
-    reason = "the caller gives places of tests, and each test of such a project has a name"
+    reason = "each root is the index of a test, and each test of such a project has a name"
 )]
 pub(crate) fn compile(
     declarations: &[CheckedDeclaration],
@@ -25,7 +28,7 @@ pub(crate) fn compile(
     for &root in roots {
         let declaration = declarations
             .get(root)
-            .expect("a root is a place in `declarations`");
+            .expect("a root is an index in `declarations`");
         let parse = declaration.parse;
         let tree = &parse.tree;
         let (name, name_token) = declaration
@@ -37,17 +40,14 @@ pub(crate) fn compile(
         for visit in tree.visits(declaration.id) {
             // A node's instruction goes below those of the values in it.
             let Visit::Leave(id) = visit else { continue };
-            let position = parse.position(tree.first_token(id));
-            match instruction(tree, id) {
-                Ok(Some(instruction)) => instructions.push((instruction, position)),
-                Ok(None) => {}
-                Err(form) => {
-                    return Err(Unsupported {
-                        form,
-                        at: Location::of(&parse.path, position),
-                        root: parse.location(name_token),
-                    });
-                }
+            let token = tree.first_token(id);
+            let own = instruction(tree, id).map_err(|form| Unsupported {
+                form,
+                at: parse.location(token),
+                root: parse.location(name_token),
+            })?;
+            if let Some(instruction) = own {
+                instructions.push((instruction, parse.position(token)));
             }
         }
         tests.push(Test {
@@ -62,7 +62,7 @@ pub(crate) fn compile(
     Ok(Program { tests })
 }
 
-/// What a node gives, without what the nodes in it give. The error is the words for a form that the machine can't run yet.
+/// The node's own instruction, or `None` when it adds none to those of the nodes in it. The error is the words for a form that the machine can't run yet.
 fn instruction(tree: &Tree, id: NodeId) -> Result<Option<Instruction>, &'static str> {
     let instruction = match tree.kind(id) {
         NodeKind::Comparison if operator(tree, id).is_none() => return Err("this comparison"),

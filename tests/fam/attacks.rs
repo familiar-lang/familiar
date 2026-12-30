@@ -14,7 +14,7 @@ const COMMANDS: [&[&str]; 3] = [&["check"], &["check", "--json"], &["fmt"]];
 
 /// The commands that `attack` doesn't run.
 const LEFT_OUT: [&str; 1] = [
-    // It runs the project's code, and nothing stops a test that never ends yet.
+    // It runs the project's code, and nothing yet stops a test that never ends.
     "test",
 ];
 
@@ -752,7 +752,7 @@ fn broken_project_files_never_crash_fam() {
 }
 
 #[test]
-fn every_command_is_attacked() {
+fn every_command_is_attacked_or_left_out() {
     let dir = tempfile::tempdir().unwrap();
     let run = fam(dir.path(), &[]);
     assert_eq!(run.code, 2);

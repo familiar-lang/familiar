@@ -1,6 +1,6 @@
 use crate::problems::Position;
 
-/// Holds only what the machine can run, borrows nothing from the sources and never changes.
+/// Holds only what the machine can run.
 pub(crate) struct Program {
     pub(crate) tests: Vec<Test>,
 }
@@ -13,20 +13,17 @@ pub(crate) struct Test {
 }
 
 pub(crate) struct Code {
-    /// The path of its source.
     pub(crate) path: String,
-    /// Each beside its place in the source. One that takes values stands below those that give them.
+    /// One that takes values stands below those that give them.
     pub(crate) instructions: Vec<(Instruction, Position)>,
 }
 
+/// A `Bool` and a `String` give their value. The other two take the last values given.
 pub(crate) enum Instruction {
-    /// Gives the value.
     Bool(bool),
-    /// Gives the value.
     String(String),
-    /// Takes a value, which is `true` when the `expect` holds.
     Expect,
-    /// Takes the two sides of a comparison, the right one first.
+    /// Takes the two sides of a comparison, the left one given first.
     ExpectCompared(Operator),
 }
 
@@ -59,7 +56,7 @@ pub(crate) enum Cause<'a> {
     },
 }
 
-/// The first `expect` that doesn't hold ends the test. `None` when each holds.
+/// `None` when the test passes.
 pub(crate) fn run(test: &Test) -> Option<Failure<'_>> {
     let code = &test.code;
     let mut values = Vec::new();
@@ -73,10 +70,10 @@ pub(crate) fn run(test: &Test) -> Option<Failure<'_>> {
                 values.push(Value::String(value));
                 None
             }
-            Instruction::Expect => (take(&mut values) != Value::Bool(true)).then_some(Cause::False),
+            Instruction::Expect => (pop(&mut values) != Value::Bool(true)).then_some(Cause::False),
             Instruction::ExpectCompared(operator) => {
-                let right = take(&mut values);
-                let left = take(&mut values);
+                let right = pop(&mut values);
+                let left = pop(&mut values);
                 let holds = match operator {
                     Operator::Equal => left == right,
                     Operator::NotEqual => left != right,
@@ -99,12 +96,11 @@ pub(crate) fn run(test: &Test) -> Option<Failure<'_>> {
     None
 }
 
-/// Takes the last value.
 #[expect(
     clippy::expect_used,
     reason = "the compiler puts an instruction below those that give its values"
 )]
-fn take<'a>(values: &mut Vec<Value<'a>>) -> Value<'a> {
+fn pop<'a>(values: &mut Vec<Value<'a>>) -> Value<'a> {
     values
         .pop()
         .expect("the compiler puts an instruction below those that give its values")

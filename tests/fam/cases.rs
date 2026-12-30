@@ -75,7 +75,7 @@ fn check(name: &str, source: &str) {
     }
 }
 
-/// Runs the tests of a source with no problem, when it has any. One fails exactly when its name starts with `fails`.
+/// Runs the tests of a source with no problem, when it has any.
 fn run_tests(name: &str, source: &str, dir: &Path) {
     let expected: Vec<(&str, String)> = (1..)
         .zip(source.lines())

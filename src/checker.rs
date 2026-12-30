@@ -7,7 +7,6 @@ use crate::syntax::{NodeId, NodeKind, Parse, Token, TokenKind, Visit, string_val
 #[cfg(test)]
 mod tests;
 
-/// What a check gives.
 pub(crate) struct Checked<'a> {
     pub(crate) problems: Vec<Problem>,
     /// Every function and test, by path and then in the order of the text.
@@ -17,7 +16,7 @@ pub(crate) struct Checked<'a> {
 pub(crate) struct CheckedDeclaration<'a> {
     pub(crate) parse: &'a Parse,
     pub(crate) id: NodeId,
-    /// As for a `Declaration`.
+    /// What a test's name says. `None` for a function, and for a test whose name wasn't read or has a `\` that starts no escape.
     pub(crate) test_name: Option<String>,
 }
 
@@ -26,7 +25,7 @@ struct Declaration<'a> {
     parse: &'a Parse,
     id: NodeId,
     signature: Signature<'a>,
-    /// What a test's name says. `None` for a function, and for a test whose name wasn't read or has a `\` that starts no escape.
+    /// As for a `CheckedDeclaration`.
     test_name: Option<String>,
     /// Whether a `}` that may be the one that ends its body stands between it and the next function or test.
     may_end_below: bool,

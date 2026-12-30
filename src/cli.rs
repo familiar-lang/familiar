@@ -274,10 +274,11 @@ fn run_test(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
         print(out, &stopped)?;
         return Ok(report.exit_code());
     }
-    let tests: Vec<usize> = (0..)
-        .zip(&declarations)
+    let tests: Vec<usize> = declarations
+        .iter()
+        .enumerate()
         .filter(|(_, declaration)| declaration.test_name.is_some())
-        .map(|(place, _)| place)
+        .map(|(index, _)| index)
         .collect();
     let program = compiler::compile(&declarations, &tests).map_err(cant_run)?;
     if !report.is_empty() {

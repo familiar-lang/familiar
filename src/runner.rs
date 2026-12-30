@@ -1,7 +1,7 @@
 use crate::machine::{self, Cause, Failure, Operator, Test, Value};
 use crate::problems::{Location, counted, escape};
 
-/// It keeps the values of a failed comparison and never their text, which may be far longer than the source.
+/// Keeps the values of a failed comparison, and not the lines that show them, which may be far longer than the source.
 pub(crate) struct TestResult<'a> {
     test: &'a Test,
     failure: Option<Failure<'a>>,
@@ -31,8 +31,8 @@ impl TestResult<'_> {
 
 fn failure_text(failure: &Failure) -> String {
     let place = Location::of(failure.path, failure.position);
-    let reason = match &failure.cause {
-        Cause::False => "The condition is `false`.\n".to_owned(),
+    let (reason, sides) = match &failure.cause {
+        Cause::False => ("The condition is `false`.", String::new()),
         Cause::Compared {
             operator,
             left,
@@ -43,10 +43,11 @@ fn failure_text(failure: &Failure) -> String {
                 Operator::NotEqual => ("The two sides are equal.", "left", "right"),
             };
             let (left, right) = (as_code(left), as_code(right));
-            format!("{reason}\n      {left_name:<8}  {left}\n      {right_name:<8}  {right}\n")
+            let sides = format!("      {left_name:<8}  {left}\n      {right_name:<8}  {right}\n");
+            (reason, sides)
         }
     };
-    format!("      {place}  {reason}")
+    format!("      {place}  {reason}\n{sides}")
 }
 
 /// The value as code writes it, with its control characters escaped.
@@ -62,14 +63,13 @@ fn as_code(value: &Value) -> String {
 
 /// The lines below the tests.
 pub(crate) fn summary(results: &[TestResult]) -> String {
-    let (passed, failed): (Vec<_>, Vec<_>) = results.iter().partition(|result| result.passed());
+    let passed = results.iter().filter(|result| result.passed()).count();
+    let failed = results.iter().filter(|result| !result.passed()).count();
     let count = match results.len() {
         0 => "no tests".to_owned(),
         count => format!(
-            "\n{}: {} passed, {} failed",
-            counted(count, "test"),
-            passed.len(),
-            failed.len()
+            "\n{}: {passed} passed, {failed} failed",
+            counted(count, "test")
         ),
     };
     format!(

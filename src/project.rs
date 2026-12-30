@@ -206,7 +206,7 @@ pub(crate) fn decode<'a>(path: &str, bytes: &'a [u8]) -> Result<&'a str, Box<Pro
     std::str::from_utf8(bytes).map_err(|error| {
         Box::new(Problem::new(
             Code::NotUtf8,
-            Location::at(path, &LineStarts::new(bytes), error.valid_up_to()),
+            Location::of(path, LineStarts::new(bytes).position(error.valid_up_to())),
             "Files are UTF-8, and this byte isn't valid UTF-8.",
         ))
     })
@@ -219,7 +219,7 @@ fn check_project_file(bytes: &[u8]) -> Vec<Problem> {
         return vec![*problem];
     }
     let lines = LineStarts::new(bytes);
-    let at = |offset| Location::at(PROJECT_FILE, &lines, offset);
+    let at = |offset| Location::of(PROJECT_FILE, lines.position(offset));
     let (start, text) = after_byte_order_mark(bytes);
     let mut language_lines =
         split(text, start, |&byte| byte == b'\n').filter_map(|(line_start, line)| {

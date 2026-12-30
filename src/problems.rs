@@ -93,7 +93,7 @@ impl Code {
     }
 
     /// Whether a command that runs the project's code goes on with a problem of this code.
-    pub(crate) fn is_format(self) -> bool {
+    fn is_format(self) -> bool {
         self == Code::Format
     }
 }
@@ -198,10 +198,6 @@ impl Location {
     /// Column 1 of `line`, which counts from 1.
     pub(crate) fn line(path: &str, line: usize) -> Self {
         Self::of(path, Position { line, column: 1 })
-    }
-
-    pub(crate) fn at(path: &str, lines: &LineStarts, offset: usize) -> Self {
-        Self::of(path, lines.position(offset))
     }
 }
 

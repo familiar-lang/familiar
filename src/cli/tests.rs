@@ -31,20 +31,8 @@ impl Write for Closed {
     }
 }
 
-/// Takes every write and fails every flush.
-struct Unflushed;
-
-impl Write for Unflushed {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        Ok(buf.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Err(io::Error::other("closed"))
-    }
-}
-
-/// Keeps the text of each flush apart, and fails the flush that makes it `fails_at` texts.
+/// Keeps the text of each flush apart, and fails flush number `fails_at`, counted from 1.
+#[derive(Default)]
 struct Flushes {
     texts: Vec<String>,
     unflushed: Vec<u8>,
@@ -170,8 +158,12 @@ fn a_failed_flush_exits_2() {
     let dir = project(&[("a.fam", PASSES)]);
     for command in ["check", "test"] {
         let args = [OsString::from(command)];
+        let mut out = Flushes {
+            fails_at: 1,
+            ..Flushes::default()
+        };
         let mut err = Vec::new();
-        let code = run(&args, dir.path(), &mut Unflushed, &mut err);
+        let code = run(&args, dir.path(), &mut out, &mut err);
         assert_eq!(code, 2);
         assert!(err.starts_with(b"fam: can't write to stdout"), "{command}");
     }
@@ -190,9 +182,8 @@ fn each_test_prints_as_it_ends_and_a_failed_write_ends_the_run() {
     ];
     for fails_at in 1..=texts.len() {
         let mut out = Flushes {
-            texts: Vec::new(),
-            unflushed: Vec::new(),
             fails_at,
+            ..Flushes::default()
         };
         let mut err = Vec::new();
         let code = run(&[OsString::from("test")], dir.path(), &mut out, &mut err);
@@ -277,11 +268,15 @@ fn fmt_stops_when_a_wrote_line_cant_be_printed() {
     for closed in [true, false] {
         let dir = project(&[("a.fam", text), ("b.fam", text)]);
         let args = [OsString::from("fmt")];
+        let mut out = Flushes {
+            fails_at: 1,
+            ..Flushes::default()
+        };
         let mut err = Vec::new();
         let code = if closed {
             run(&args, dir.path(), &mut Closed, &mut err)
         } else {
-            run(&args, dir.path(), &mut Unflushed, &mut err)
+            run(&args, dir.path(), &mut out, &mut err)
         };
         assert_eq!(
             (code, String::from_utf8(err).unwrap().as_str()),
