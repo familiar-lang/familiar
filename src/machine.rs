@@ -118,7 +118,7 @@ impl<'a> Frame<'a> {
 pub(crate) fn run<'a>(program: &'a Program, test: &'a Test) -> Option<Failure<'a>> {
     let mut values = Vec::new();
     let mut frame = Frame::new(&test.code, 0);
-    // The test, then each open call but `frame`'s own, the innermost last. So there are as many as there are open calls.
+    // The frames around `frame`, the innermost last. The first is the test's, so there are as many as there are open calls.
     let mut around = Vec::new();
     while let Some((instruction, position)) = frame.instructions.next() {
         let failure = |cause| {

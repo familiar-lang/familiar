@@ -743,6 +743,37 @@ fn many_tests_and_a_test_of_many_lines_run_in_time() {
 }
 
 #[test]
+fn many_calls_to_many_functions_run_in_time() {
+    let functions: Vec<_> = (0..25_000)
+        .map(|n| format!("function f{n}(a: Bool) -> Bool\n{{\n    return a\n}}\n"))
+        .collect();
+    let each: Vec<_> = (0..25_000)
+        .map(|n| format!("    expect f{n}(true)\n"))
+        .collect();
+    // A search through the functions reached so far is slow here at each call to the last one.
+    let (calls, ends) = ("f24999(".repeat(100_000), ")".repeat(100_000));
+    let test = format!("{}    expect {calls}true{ends}\n", each.concat());
+    let dir = project(&[
+        ("functions.fam", functions.join("\n").as_bytes()),
+        ("test.fam", test_of("calls", &test).as_bytes()),
+    ]);
+    let run = run(dir.path(), &["test"]);
+    assert_eq!((run.code, run.stderr.as_str()), (0, ""));
+}
+
+#[test]
+fn many_lets_that_read_the_one_above_run_in_time() {
+    // A search through the locals so far at each name is slow here.
+    let lets: Vec<_> = (1..80_000)
+        .map(|n| format!("    let    a{n} = a{}\n", n - 1))
+        .collect();
+    let lines = format!("    let    a0 = true\n{}    expect a79999\n", lets.concat());
+    let dir = project(&[("lets.fam", test_of("lets", &lines).as_bytes())]);
+    let run = run(dir.path(), &["test"]);
+    assert_eq!((run.code, run.stderr.as_str()), (0, ""));
+}
+
+#[test]
 fn a_deep_call_is_compiled_on_no_native_stack() {
     let deep = 100_000;
     let same = "function same(isSame: Bool) -> Bool\n{\n    return isSame\n}\n";

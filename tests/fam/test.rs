@@ -165,6 +165,16 @@ fail  tests.fam:5  one more
 }
 
 #[test]
+fn a_fault_over_two_lines_is_at_its_call() {
+    let source = b"function f() -> Bool\n{\n    let last =\n        f()\n    return last\n}\n\ntest     \"fails\" {\n    expect f()\n}\n";
+    let dir = project(&[("a.fam", source)]);
+    let run = fam(dir.path(), &["test"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    let failed = "\nfail  a.fam:8  fails\n      a.fam:4  Fault: ";
+    assert!(run.stdout.contains(failed), "{}", run.stdout);
+}
+
+#[test]
 fn a_million_values_may_be_held_and_no_more() {
     let lets = |start, count| {
         let lets: Vec<_> = (0..count)

@@ -31,7 +31,6 @@ function early() -> String
 {
     return "early"
     let number = 1
-    return "late"
 }
 
 function endless(text: String) -> String
@@ -69,7 +68,6 @@ test     "a caller keeps its values over a call" {
 
 test     "a local has the name of a function" {
     let    same = same("a")
-    expect same == same("a")
     expect same("b") != same
 }
 

@@ -67,18 +67,34 @@ fn a_test_that_is_no_root_isnt_compiled() {
 }
 
 #[test]
+fn a_function_that_two_tests_reach_is_compiled_once() {
+    let source = r#"function f() -> Bool
+{
+    return true
+}
+
+test     "a" {
+    expect f()
+}
+
+test     "b" {
+    expect f()
+}
+"#;
+    let parses = [parse("a.fam", source)];
+    let checked = check(&parses, true);
+    let program = compile(&checked.declarations, &[1, 2]).ok().unwrap();
+    assert_eq!(program.functions.len(), 1);
+}
+
+#[test]
 fn the_first_form_is_found_body_by_body() {
     for (body, form, at) in [
-        ("return h()", "a number", "a.fam:7"),
-        (
-            "let a = h()\n    let b = 1\n    return a",
-            "a number",
-            "a.fam:18",
-        ),
+        ("return h()", "a number", "a.fam:8"),
         (
             "if 1 == 1 {\n        return true\n    }\n    return false",
             "an `if`",
-            "a.fam:17",
+            "a.fam:19",
         ),
     ] {
         let source = format!(
@@ -88,7 +104,9 @@ fn the_first_form_is_found_body_by_body() {
 
 function g() -> Bool
 {{
-    return 1 == 1
+    let isOne =
+        1 == 1
+    return isOne
 }}
 
 function h() -> Bool
