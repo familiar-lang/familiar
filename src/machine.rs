@@ -6,7 +6,7 @@ use crate::problems::Position;
 /// The most calls that may be open at once in a test, so that a function that calls itself without end is a fault.
 const CALL_LIMIT: usize = 10_000;
 
-/// The most values that may stand on the stack when a call starts. `CALL_LIMIT` alone doesn't bound memory, since one function can hold as many values as its source is long.
+/// The most values that may stand on the stack when a call starts, its arguments included. `CALL_LIMIT` alone doesn't bound memory, since one function can hold as many values as its source is long.
 const VALUE_LIMIT: usize = 1_000_000;
 
 /// Holds only what the machine can run.
@@ -33,18 +33,17 @@ pub(crate) struct Code {
 pub(crate) enum Instruction {
     Bool(bool),
     String(String),
-    /// Gives a parameter or a local, by its place among the values of its call, the parameters first.
+    /// Gives a parameter or a local, by its place among the values of its call or test, the parameters first.
     Load(usize),
     /// Takes the two sides, the left one given first, and gives a `Bool`.
     Compare(Operator),
-    /// Runs a function. The arguments, which are the last values given, are the first of its call, and its `Return` puts the call's value in their place.
+    /// Runs a function. The last values given are its arguments.
     Call {
         /// Its place in `Program::functions`.
         function: usize,
-        /// How many there are.
         arguments: usize,
     },
-    /// Ends the call, whose value is the last one given.
+    /// Ends the call. The last value given takes the place of all the call's values, the arguments included.
     Return,
     /// Takes the last value given.
     Expect,
@@ -119,7 +118,7 @@ impl<'a> Frame<'a> {
 pub(crate) fn run<'a>(program: &'a Program, test: &'a Test) -> Option<Failure<'a>> {
     let mut values = Vec::new();
     let mut frame = Frame::new(&test.code, 0);
-    // The test and the open calls around `frame`, the innermost last.
+    // The test, then each open call but `frame`'s own, the innermost last. So there are as many as there are open calls.
     let mut around = Vec::new();
     while let Some((instruction, position)) = frame.instructions.next() {
         let failure = |cause| {
@@ -152,10 +151,9 @@ pub(crate) fn run<'a>(program: &'a Program, test: &'a Test) -> Option<Failure<'a
                     return failure(Cause::Fault("More than 1,000,000 values are held at once."));
                 }
                 let code = program.functions.get(*function);
+                let code = code.expect("a call has the place of its function");
                 let start = values.len().checked_sub(*arguments);
-                let (code, start) = code
-                    .zip(start)
-                    .expect("a call has the place of its function and stands below its arguments");
+                let start = start.expect("a call stands below its arguments");
                 around.push(replace(&mut frame, Frame::new(code, start)));
             }
             Instruction::Return => {

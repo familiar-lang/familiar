@@ -119,16 +119,13 @@ pub fn format(bytes: &[u8]) {
 pub fn check(bytes: &[u8]) {
     let source = built(bytes);
     let parse = syntax::parse(PATH, &source);
-    let Checked {
-        problems: before,
-        declarations,
-    } = checked(&source, &parse);
-    if parse.is_whole() && before.is_empty() {
-        for (root, declaration) in declarations.iter().enumerate() {
+    let before = checked(&source, &parse);
+    if parse.is_whole() && before.problems.is_empty() {
+        for (root, declaration) in before.declarations.iter().enumerate() {
             let tree = &declaration.parse.tree;
             let returns_nothing = tree.kind(declaration.id) == NodeKind::Function
                 && tree.child(declaration.id, NodeKind::ReturnType).is_none();
-            let compiles = compiler::compile(&declarations, &[root]).is_ok();
+            let compiles = compiler::compile(&before.declarations, &[root]).is_ok();
             assert!(
                 !(returns_nothing && compiles),
                 "a function that returns nothing compiles\n\nThe source:\n{source}"
@@ -146,7 +143,7 @@ pub fn check(bytes: &[u8]) {
     after.extend(parse.problems);
     let said = |problem: &Problem| (problem.code(), problem.words());
     assert_eq!(
-        before.iter().map(said).collect::<Vec<_>>(),
+        before.problems.iter().map(said).collect::<Vec<_>>(),
         after.iter().map(said).collect::<Vec<_>>(),
         "the problems of the source are on the left, and those of its formatted text on the right\n\nThe source:\n{source}\nIts formatted text:\n{formatted}"
     );

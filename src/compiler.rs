@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use crate::checker::{CheckedDeclaration, Meaning};
 use crate::machine::{Code, Instruction, Operator, Program, Test};
 use crate::problems::Location;
-use crate::syntax::{NodeId, NodeKind, Tree, Visit, string_value};
+use crate::syntax::{NodeKind, Visit, string_value};
 
 #[cfg(test)]
 mod tests;
@@ -13,7 +13,7 @@ pub(crate) struct Unsupported {
     /// `fam`'s words for it, as in "a number".
     pub(crate) form: &'static str,
     pub(crate) at: Location,
-    /// The place of the name of the root that reaches it.
+    /// The place of the name of the first root that reaches it.
     pub(crate) root: Location,
 }
 
@@ -27,8 +27,8 @@ struct Reached {
 }
 
 impl Reached {
-    /// The function's place in `Program::functions`, which is a new one when nothing reached it before. `function` is its index in `declarations`.
-    fn place(&mut self, function: usize) -> usize {
+    /// Adds the function with this index in `declarations`, unless it is there, and gives its place in `Program::functions`.
+    fn add(&mut self, function: usize) -> usize {
         *self.places.entry(function).or_insert_with(|| {
             let place = self.functions.len();
             self.functions.push(function);
@@ -38,7 +38,6 @@ impl Reached {
 }
 
 /// Each of `roots` is the index of a test or a function in `declarations`. The project they are from has no problem but format problems.
-/// All that a root reaches is compiled before the next root, so the error has the first root that reaches the form.
 #[expect(
     clippy::expect_used,
     reason = "each root and each function that a call runs is an index in `declarations`, and each root of such a project has a name"
@@ -74,7 +73,7 @@ pub(crate) fn compile(
                 code: code(root, &mut reached).map_err(unsupported)?,
             });
         } else {
-            reached.place(index);
+            reached.add(index);
         }
         while let Some(&function) = reached.functions.get(functions.len()) {
             functions.push(code(declaration(function), &mut reached).map_err(unsupported)?);
@@ -95,7 +94,7 @@ fn code(
     let parse = declaration.parse;
     let tree = &parse.tree;
     let mut instructions = Vec::new();
-    // The place of each parameter and each local among the values of a call.
+    // The place of each parameter and each local among the values of the call or the test.
     let mut places = BTreeMap::new();
     for visit in tree.visits(declaration.id) {
         let (id, starts) = match visit {
@@ -127,14 +126,16 @@ fn code(
                         Ok(Instruction::Load(*place))
                     }
                     Meaning::Function(function) => Ok(Instruction::Call {
-                        function: reached.place(*function),
+                        function: reached.add(*function),
                         arguments: tree.children(id).len(),
                     }),
                 }
             }
-            NodeKind::Comparison => operator(tree, id)
-                .map(Instruction::Compare)
-                .ok_or("this comparison"),
+            NodeKind::Comparison => match tree.operator(id).map(|token| token.text.as_str()) {
+                Some("==") => Ok(Instruction::Compare(Operator::Equal)),
+                Some("!=") => Ok(Instruction::Compare(Operator::NotEqual)),
+                _ => Err("this comparison"),
+            },
             NodeKind::Expect => {
                 if let Some(&(Instruction::Compare(operator), _)) = instructions.last() {
                     instructions.pop();
@@ -144,7 +145,7 @@ fn code(
                 }
             }
             NodeKind::Return if !tree.children(id).is_empty() => Ok(Instruction::Return),
-            // Also a function that returns nothing: at its `return`, or at its body when that has none.
+            // Only a function that returns nothing: at its `return`, or at its body when that has none.
             _ => Err("this"),
         };
         let instruction = instruction.map_err(|form| (form, parse.location(token)))?;
@@ -157,15 +158,6 @@ fn code(
         path: parse.path.clone(),
         instructions,
     })
-}
-
-/// `None` for an ordering.
-fn operator(tree: &Tree, comparison: NodeId) -> Option<Operator> {
-    match tree.operator(comparison)?.text.as_str() {
-        "==" => Some(Operator::Equal),
-        "!=" => Some(Operator::NotEqual),
-        _ => None,
-    }
 }
 
 /// What a string says. `text` is its token's. The error is the words for a string that the machine can't run yet.

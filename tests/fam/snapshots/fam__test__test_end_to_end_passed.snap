@@ -1,0 +1,10 @@
+---
+source: tests/fam/test.rs
+expression: run.stdout
+---
+pass  greeting.fam:14  greets the world
+pass  greeting.fam:18  gives back its argument
+
+2 tests: 2 passed, 0 failed
+caller refusals: 0 of 0 covered, 0 on routes and 0 in caller functions
+checks of the caller: 0 of 0 make a difference

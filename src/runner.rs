@@ -32,8 +32,8 @@ impl TestResult<'_> {
 
 fn failure_text(failure: &Failure) -> String {
     let place = Location::of(failure.path, failure.position);
-    let (reason, sides) = match &failure.cause {
-        Cause::False => ("The condition is `false`.".to_owned(), String::new()),
+    let reason = match &failure.cause {
+        Cause::False => "The condition is `false`.".to_owned(),
         Cause::Compared {
             operator,
             left,
@@ -44,12 +44,11 @@ fn failure_text(failure: &Failure) -> String {
                 Operator::NotEqual => ("The two sides are equal.", "left", "right"),
             };
             let (left, right) = (as_code(left), as_code(right));
-            let sides = format!("      {left_name:<8}  {left}\n      {right_name:<8}  {right}\n");
-            (reason.to_owned(), sides)
+            format!("{reason}\n      {left_name:<8}  {left}\n      {right_name:<8}  {right}")
         }
-        Cause::Fault(reason) => (format!("Fault: {reason}"), String::new()),
+        Cause::Fault(reason) => format!("Fault: {reason}"),
     };
-    format!("      {place}  {reason}\n{sides}")
+    format!("      {place}  {reason}\n")
 }
 
 /// The value as code writes it, with its control characters escaped.

@@ -14,7 +14,7 @@ const COMMANDS: [&[&str]; 3] = [&["check"], &["check", "--json"], &["fmt"]];
 
 /// The commands that `attack` doesn't run.
 const LEFT_OUT: [&str; 1] = [
-    // It runs the project's code, and nothing yet stops a test that never ends.
+    // It runs the project's code, and nothing limits a test's time yet.
     "test",
 ];
 

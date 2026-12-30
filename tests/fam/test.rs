@@ -230,17 +230,8 @@ fn a_function_is_tested_end_to_end() {
     let greeting = include_str!("cases/greeting.fam");
     let dir = project(&[("greeting.fam", greeting.as_bytes())]);
     let run = fam(dir.path(), &["test"]);
-    let passed = "pass  greeting.fam:14  greets the world
-pass  greeting.fam:18  gives back its argument
-
-2 tests: 2 passed, 0 failed
-caller refusals: 0 of 0 covered, 0 on routes and 0 in caller functions
-checks of the caller: 0 of 0 make a difference
-";
-    assert_eq!(
-        (run.code, run.stdout.as_str(), run.stderr.as_str()),
-        (0, passed, "")
-    );
+    assert_eq!((run.code, run.stderr.as_str()), (0, ""));
+    insta::assert_snapshot!("test_end_to_end_passed", run.stdout);
 
     let changed = greeting
         .replace("== \"Hello, world\"", "== \"Hello, World\"")
