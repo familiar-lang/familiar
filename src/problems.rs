@@ -52,6 +52,8 @@ pub(crate) enum Code {
     Reassigned = 16,
     HeaderLine = 17,
     PrivateName = 18,
+    TestLines = 19,
+    UnknownEscape = 20,
     #[cfg_attr(
         not(test),
         expect(
@@ -84,6 +86,8 @@ impl Code {
             Code::Reassigned => "reassigned",
             Code::HeaderLine => "header line",
             Code::PrivateName => "private name",
+            Code::TestLines => "test lines",
+            Code::UnknownEscape => "unknown escape",
             Code::UnhandledFailure => "unhandled failure",
         }
     }

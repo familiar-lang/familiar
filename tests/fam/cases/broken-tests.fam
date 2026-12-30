@@ -1,0 +1,100 @@
+// Tests with text that isn't read. No `expect` is called missing where that text may hold one.
+
+function same(text: String) -> String
+{
+    return text
+}
+
+test     "a line that no test holds" {
+    expects missing // FAM0005
+}
+
+test     "a given alone" {
+    given  clock() returns 1 // FAM0005
+}
+
+test     "an expect with no value" {
+    expect // FAM0005
+}
+
+// A name with an unknown escape clashes with nothing.
+
+test     "C:\users\docs" { // FAM0020 FAM0020
+    expect true
+}
+
+test     "C:\users\docs" { // FAM0020 FAM0020 FAM0019
+    let    text = "a"
+}
+
+// The text after the name may be a part of it.
+
+test     "say "hi"" { // FAM0005
+    expect true
+}
+
+test     "say "bye"" { // FAM0005
+    let    text = "a"
+}
+
+test     "a call that breaks off above an expect" {
+    let    text = same("a"
+    expect text == "a" // FAM0005
+}
+
+test     "a let that breaks off above an expect" {
+    let    text =
+    expect text == "a" // FAM0005
+}
+
+test     "a brace that comes too early" {
+    let    text = "a"
+}
+    expect text == "a" // FAM0004
+}
+
+private test "nothing hidden" { // FAM0005 FAM0019
+    let    text = "a"
+}
+
+private test "a name" { // FAM0005
+    expect true
+    let    text = "a" // FAM0019
+}
+
+test     "a name" { // FAM0008
+    expect true
+}
+
+test     noQuotes { // FAM0005
+    expect true
+    let    text = "a" // FAM0019
+}
+
+test     noExpect { // FAM0005
+    let    text = "a"
+}
+
+test     "an expect on the line of a let" {
+    let    text = "a"; expect text == "a" // FAM0005
+}
+
+test     "a value that isn't read hides nothing" { // FAM0019
+    let    text = people.name // FAM0005
+}
+
+test     "lines that aren't read still have an order" {
+    expect load(1) fails NotFound // FAM0005
+    let    text = people.name // FAM0005 FAM0019
+}
+
+test     "\d and text after the name" 1 { // FAM0020 FAM0005
+    expect true
+}
+
+test     "no closing brace" { // FAM0005
+    let    text = "a"
+
+test     "a test below it" {
+    expect true
+}

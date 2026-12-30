@@ -23,7 +23,7 @@ const LINES: [&str; 32] = [
     "private function h(a: Date)\n{",
     "function k() {",
     "test \"a\" {",
-    "test \"b\"\n{",
+    "test \"\\\\\"\n{",
     "if a\n{",
     "if a == b // c\n{",
     "if b { return a } else { return b }",
@@ -53,10 +53,12 @@ const LINES: [&str; 32] = [
 ];
 
 /// Like `LINES`, for entries that give a problem from parsing. Nothing is closed before a declaration line that isn't the first of its entry, so it breaks off the declaration above it.
-const RARE_LINES: [&str; 16] = [
+const RARE_LINES: [&str; 18] = [
     "private function h(a: Date)\naccess   public\n{",
     "private function h(a: Date)\nuses     Clock,\n{",
     "function k {",
+    "function k(a: Int = 1)\n{",
+    "test \"\\d\" {",
     "private test \"c\"\nuses     Clock\n{",
     "data D\n{",
     "if a",

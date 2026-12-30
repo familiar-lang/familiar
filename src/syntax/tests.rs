@@ -3,7 +3,9 @@ use std::ops::Range;
 use strum::IntoEnumIterator;
 
 use super::lexer::{TokenKind, lex};
-use super::{Node, NodeId, NodeKind, Start, Step, Tree, Visit, declaration_start, parse};
+use super::{
+    Node, NodeId, NodeKind, Start, Step, Tree, Visit, declaration_start, parse, string_value,
+};
 use crate::tests::PATH;
 use crate::tests::files::FORMATTED;
 
@@ -230,6 +232,36 @@ fn a_parameters_name_is_its_first_word_unless_that_is_reserved() {
         .map(|id| tree.declared_name(id).map(|token| token.text.as_str()))
         .collect();
     assert_eq!(names, [Some("a"), None, Some("b")]);
+}
+
+#[test]
+fn a_test_has_a_name_unless_the_text_right_after_it_is_skipped() {
+    for (text, name) in [
+        ("test \"a\"\nuses b\n{}\n", Some("\"a\"")),
+        ("test \"a\" {} \"b\"\n", Some("\"a\"")),
+        ("test \"a\" \"b\" {}\n", None),
+        ("const a = \"b\"\n", None),
+    ] {
+        let tree = parse(PATH, text).tree;
+        let declaration = tree.children(tree.root())[0];
+        let found = tree.test_name(declaration);
+        assert_eq!(found.map(|token| token.text.as_str()), name, "{text:?}");
+    }
+}
+
+#[test]
+fn a_strings_value_is_what_it_says() {
+    for (text, value) in [
+        (r#""""#, Ok("")),
+        (r#""reads {name}""#, Ok("reads {name}")),
+        (r#""says \"hi\"""#, Ok(r#"says "hi""#)),
+        (r#""reads C:\\new""#, Ok(r"reads C:\new")),
+        (r#""ends \\""#, Ok(r"ends \")),
+        (r#""é \n""#, Err(vec![4])),
+        (r#""C:\users\docs""#, Err(vec![3, 9])),
+    ] {
+        assert_eq!(string_value(text), value.map(str::to_owned), "{text}");
+    }
 }
 
 #[test]

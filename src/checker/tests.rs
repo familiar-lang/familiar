@@ -412,6 +412,7 @@ fn a_reason_holds_no_name_that_the_code_wrote() {
         "Int",
         "shelfSize",
         "bookTotal",
+        "lentBook",
     ];
     for body in [
         "return emptyShelf()",
@@ -422,6 +423,8 @@ fn a_reason_holds_no_name_that_the_code_wrote() {
         "return Int(1)",
         "let shelfSize = bookTotal\n    let bookTotal = 1\n    return shelfSize",
         "let bookTotal = 1\n    bookTotal = 2\n    return bookTotal",
+        // Two tests below the function.
+        "return 1\n}\n\ntest \"lentBook\" {\n    expect true\n}\n\ntest \"lentBook\" {\n    expect true",
     ] {
         let text = format!("function countBooks() -> Int\n{{\n    {body}\n}}\n");
         let sources = [
@@ -438,6 +441,18 @@ fn a_reason_holds_no_name_that_the_code_wrote() {
             "{body}: {reasons:?}"
         );
     }
+}
+
+#[test]
+fn a_tests_name_clashes_only_with_a_test_in_its_file() {
+    const TEST: &str = "test \"hello\" {\n    expect true\n}\n";
+    let beside_function = format!("function hello()\n{{}}\n\n{TEST}");
+    let sources = [
+        ("a/x.fam", TEST),
+        ("b/x.fam", TEST),
+        ("x.fam", &beside_function),
+    ];
+    assert_eq!(codes(&sources, true), []);
 }
 
 #[test]

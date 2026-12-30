@@ -134,7 +134,7 @@ pub(crate) enum NodeKind {
     Test,
     /// The parentheses after a function's name and what they hold.
     Parameters,
-    /// A parameter's name, and its `:` and its type when it has them.
+    /// A parameter's name, and its `:` and its type when it has them. A default value is a `Skipped` child, from its `=` on.
     Parameter,
     /// A function's `->` and the type after it.
     ReturnType,
@@ -167,7 +167,7 @@ pub(crate) enum NodeKind {
     Incomplete,
     /// A declaration or another form that the design allows and `fam` doesn't read yet, header lines that a function or a test can't have, or a value and the text that goes on from it, with the value's node as its child.
     Unread,
-    /// Text that recovery passed over.
+    /// Text that recovery passed over, or a parameter's default value.
     Skipped,
 }
 
@@ -290,6 +290,17 @@ impl Tree {
             .filter(|token| token.kind == TokenKind::Name)
     }
 
+    /// The string that names a test. `None` when the text right after it isn't read, since that may be a part of the name, as in `"say "hi""`.
+    pub(crate) fn test_name(&self, id: NodeId) -> Option<&Token> {
+        let first = self.children(id).first();
+        if self.kind(id) != NodeKind::Test
+            || first.is_some_and(|&child| self.kind(child) == NodeKind::Skipped)
+        {
+            return None;
+        }
+        self.own(id).find(|token| token.kind == TokenKind::String)
+    }
+
     /// Asks about the first word alone, since a function may be named `private`.
     pub(crate) fn is_private(&self, id: NodeId) -> bool {
         self.own(id)
@@ -346,12 +357,12 @@ impl Tree {
         blocks.count() <= elses.count()
     }
 
-    /// Whether text that isn't read may hold a statement that declares a local or ends a block: it stands where a statement starts, which is below the code before it or right after a `{`, it ends below its own first line, or it has the first word of such a statement among its own tokens. A line break inside a block comment counts too.
+    /// Whether text that isn't read may hold an `expect`, or a statement that declares a local or ends a block: it stands where a statement starts, which is below the code before it or right after a `{`, it ends below its own first line, or it has `expect` or the first word of such a statement among its own tokens. A line break inside a block comment counts too.
     pub(crate) fn may_hold_statement(&self, id: NodeId) -> bool {
         let starts_statement = |token: &Token| {
             matches!(
                 token.text.as_str(),
-                "let" | "var" | "return" | "fail" | "unreachable"
+                "let" | "var" | "return" | "fail" | "unreachable" | "expect"
             )
         };
         self.code_before(self.node(id).tokens.start)
@@ -548,6 +559,29 @@ impl<'a> Iterator for Walk<'a> {
             Visit::Enter(id) => Step::Enter(tree.kind(id)),
             Visit::Leave(_) => Step::Leave,
         })
+    }
+}
+
+/// What a string says. `text` is its token's, from quote to quote. The error holds the byte offset in `text` of each `\` that starts no escape.
+pub(crate) fn string_value(text: &str) -> Result<String, Vec<usize>> {
+    let mut value = String::new();
+    let mut unknown = Vec::new();
+    let mut chars = text.char_indices().peekable();
+    while let Some((offset, c)) = chars.next() {
+        match c {
+            // The string's own two. Any other one is escaped.
+            '"' => {}
+            '\\' => match chars.next_if(|&(_, c)| matches!(c, '"' | '\\')) {
+                Some((_, escaped)) => value.push(escaped),
+                None => unknown.push(offset),
+            },
+            _ => value.push(c),
+        }
+    }
+    if unknown.is_empty() {
+        Ok(value)
+    } else {
+        Err(unknown)
     }
 }
 

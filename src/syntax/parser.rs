@@ -1,6 +1,7 @@
 use super::lexer::{Token, TokenKind};
 use super::{
     DECLARATION_KEYWORDS, NodeId, NodeKind, Start, Tree, declaration_start, is_code, join,
+    string_value,
 };
 use crate::problems::{Code, LineStarts, Location, Problem, listed};
 
@@ -163,8 +164,7 @@ impl Parser<'_> {
             let private = self.next_token_index;
             self.advance();
             if self.next_word() == Some("test") {
-                let reason = "A test is never `private`.".to_owned();
-                self.report(private, Code::Syntax, reason);
+                self.report(private, Code::Syntax, "A test is never `private`.");
             }
         }
         let node = match self.next_word() {
@@ -236,7 +236,7 @@ impl Parser<'_> {
     fn test(&mut self, start: usize) -> NodeId {
         let node = self.tree.add(self.tree.root(), NodeKind::Test, start);
         self.advance();
-        let name = self.require(TokenKind::String, "the test's name in double quotes");
+        let name = self.test_name();
         if name.and_then(|()| self.header_lines(node)).is_err() {
             // When the `{` of the body is what is missing, the text skipped is the body, and may hold blocks of its own.
             self.skip(node, expressions_end(|_| false));
@@ -245,6 +245,26 @@ impl Parser<'_> {
             self.body(node);
         }
         node
+    }
+
+    /// Takes a test's name, and reports each `\` in it that starts no escape.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "an offset in a source held in memory is below `usize::MAX`"
+    )]
+    fn test_name(&mut self) -> Result<(), Unexpected> {
+        let index = self.next_token_index;
+        self.require(TokenKind::String, "the test's name in double quotes")?;
+        if let Some(name) = self.tree.tokens.get(index)
+            && let Err(unknown) = string_value(&name.text)
+        {
+            let start = name.byte_offset;
+            let reason = r#"In a test's name a `\` stands only before a `"` or another `\`. Write `\\` for a `\`."#;
+            for offset in unknown {
+                self.report_at(start + offset, Code::UnknownEscape, reason);
+            }
+        }
+        Ok(())
     }
 
     /// Reads from the end of a declaration's first line up to the `{` of its body. Only the first header line gives a problem, since the lines under it aren't read.
@@ -368,7 +388,7 @@ impl Parser<'_> {
         read
     }
 
-    /// Leaves the parser at the code after the type.
+    /// Leaves the parser at the code after the type and any default value.
     fn parameter_type(&mut self, parameter: NodeId) -> Result<(), Unexpected> {
         self.require(TokenKind::Colon, "`:` and the parameter's type")?;
         self.take_until(is_code);
@@ -376,22 +396,24 @@ impl Parser<'_> {
             return Err(self.expected("a type name"));
         }
         self.take_until(is_code);
-        if matches!(
-            self.peek(),
+        match self.peek() {
+            Some(TokenKind::Equals) => {
+                let reason = "A parameter has no default value. Pass the value at each call.";
+                self.report(self.next_token_index, Code::Syntax, reason);
+                self.skip(parameter, type_end());
+            }
             Some(
                 TokenKind::OpenParen
-                    | TokenKind::Unknown
-                    | TokenKind::Comparison
-                    | TokenKind::Equals
-                    | TokenKind::FatArrow
-            )
-        ) {
-            self.unread(
+                | TokenKind::Unknown
+                | TokenKind::Comparison
+                | TokenKind::FatArrow,
+            ) => self.unread(
                 self.next_token_index,
                 parameter,
                 "this parameter",
                 type_end(),
-            );
+            ),
+            _ => {}
         }
         Ok(())
     }
@@ -1073,7 +1095,7 @@ impl Parser<'_> {
         clippy::arithmetic_side_effects,
         reason = "an offset in a source held in memory is below `usize::MAX`"
     )]
-    fn report(&mut self, index: usize, code: Code, reason: String) {
+    fn report(&mut self, index: usize, code: Code, reason: impl Into<String>) {
         let tokens = &self.tree.tokens;
         let offset = match tokens.get(index) {
             Some(token) => token.byte_offset,
@@ -1081,6 +1103,11 @@ impl Parser<'_> {
                 .last()
                 .map_or(0, |last| last.byte_offset + last.text.len()),
         };
+        self.report_at(offset, code, reason);
+    }
+
+    /// `offset` is a byte's in the source, and may be inside a token.
+    fn report_at(&mut self, offset: usize, code: Code, reason: impl Into<String>) {
         let location = Location::at(self.path, self.lines, offset);
         self.problems.push(Problem::new(code, location, reason));
     }
@@ -1215,7 +1242,7 @@ fn starts_line(wanted: fn(&Token) -> bool) -> impl FnMut(&Token) -> bool {
     }
 }
 
-/// What ends the text of a parameter's type: the `,` or `)` after the parameter, the `{` of the body, or an `->` that isn't right after a `)`.
+/// What ends the text of a parameter's type or of its default value: the `,` or `)` after the parameter, the `{` of the body, or an `->` that isn't right after a `)`.
 /// One right after a `)` is a function type's own. Its own blocks are taken whole.
 fn type_end() -> impl FnMut(&Token) -> bool {
     // What closes each `(`, `[` and `<` that is open, the innermost last.

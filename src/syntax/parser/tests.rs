@@ -1,4 +1,4 @@
-use crate::problems::Code::{NotADeclaration, Syntax};
+use crate::problems::Code::{NotADeclaration, Syntax, UnknownEscape};
 use crate::problems::{Code, Position, Problem};
 use crate::syntax::NodeKind::{
     self, Block, Body, Bool, Call, Comparison, Else, Expect, Function, If, Incomplete, Int, Let,
@@ -762,8 +762,6 @@ fn the_rest_of_a_type_is_unread_up_to_the_end_of_its_parameter() {
     let reason = "`fam` doesn't read this parameter yet.";
     for unread in [
         "?",
-        "= b ? 1 : 2",
-        "= b <= 1",
         ".B",
         "| B",
         "[\n    B,\n    C\n]",
@@ -777,8 +775,6 @@ fn the_rest_of_a_type_is_unread_up_to_the_end_of_its_parameter() {
         // A closing one that nothing opened is text.
         "] > b",
         // A block that is no body is taken whole.
-        "= { b: { c: 1 }, d: 2 }",
-        "= () => {}",
         "<{ b: B, c: C }>",
         "<Int>=[]",
         "=> B",
@@ -804,6 +800,29 @@ fn the_rest_of_a_type_is_unread_up_to_the_end_of_its_parameter() {
         ],
         &[(at(2, 5), reason)],
     );
+}
+
+#[test]
+fn a_default_value_ends_with_its_parameter() {
+    let reason = "A parameter has no default value. Pass the value at each call.";
+    for value in [
+        "= b ? 1 : 2",
+        "= b <= 1",
+        "= { b: { c: 1 }, d: 2 }",
+        "= () => {}",
+        "= [\n    1,\n    2\n]",
+    ] {
+        let first = format!("a: A {value}");
+        assert_list(
+            &format!("({first}, b: Int)"),
+            &[
+                (3, Parameter, &first),
+                (4, Skipped, value),
+                (3, Parameter, "b: Int"),
+            ],
+            &[(at(1, 17), reason)],
+        );
+    }
 }
 
 #[test]
@@ -3141,6 +3160,11 @@ fn a_test_that_breaks_off_is_one_problem() {
             at(1, 5),
             "Expected the test's name in double quotes, found the end of the line.",
         ),
+        (
+            "test \"\\d {\n",
+            at(1, 6),
+            "Expected the test's name in double quotes, found an unclosed string.",
+        ),
         // Neither `{` below is the body's own.
         (
             "test \"a\"\n    expect match b\n    {\n        1 => c\n    }\n    let d = b.map(e => {\n        return e\n    })\n    expect d\n}\n",
@@ -3159,6 +3183,30 @@ fn a_test_that_breaks_off_is_one_problem() {
         ),
     ] {
         assert_problems(text, &outline(text).1, &[(position, reason)]);
+    }
+}
+
+#[test]
+fn a_tests_name_has_two_escapes() {
+    for (name, columns) in [
+        (r#""reads C:\new""#, &[15][..]),
+        (r#""says \"hi\"""#, &[]),
+        (r#""reads C:\\new""#, &[]),
+        (r#""matches \d+ and {name}""#, &[15]),
+        (r#""writes \{name\}""#, &[14, 20]),
+        (r#""caf\u{e9} opens""#, &[10]),
+        (r#""C:\users\docs""#, &[9, 15]),
+        // The column counts bytes, and so does the offset in the name.
+        (r#""é \n""#, &[10]),
+        (r#""ends \\""#, &[]),
+    ] {
+        let test = format!("test {name} {{}}");
+        let problems = assert_nodes(&test, &[(1, Test, &test), (2, Body, "{}")]);
+        let expected: Vec<_> = columns
+            .iter()
+            .map(|&column| (UnknownEscape, at(1, column)))
+            .collect();
+        assert_eq!(found(&problems), expected, "{name}");
     }
 }
 
