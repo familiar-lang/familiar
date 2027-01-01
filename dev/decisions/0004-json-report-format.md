@@ -15,20 +15,20 @@ A command that reports takes `--json`, its one machine-readable form (The tool i
 - Its keys are in `camelCase` and in a fixed order, `formatVersion` and `positionEncoding` first.
 - `problems` and `tests` are empty lists when the run found none. Anything else that isn't there is left out, and nothing is ever null.
 - `fam test --json` leaves `tests` out only when a problem stopped the tests.
-- Two problems of one code at one place stand in the order they were found, below the order by path, position and code.
+- Problems stand in the order of path, position and code. Two of one code at one place stand in the order they were found.
 - A control character is always an escape. `serde_json` writes those of the C0 controls, and `fam` writes DEL and the C1 controls as `\u` and four lowercase hex digits, such as `\u007f`.
-- A report doesn't name its command. A reader knows the format from the command it ran, since a `fam test --json` that a problem stopped prints what `fam check --json` prints.
+- A report doesn't name its command, and a `fam test --json` that a problem stopped prints what `fam check --json` prints. So a reader knows the format only from the command it ran.
 - A tool error is text on stderr, and stdout is empty. Only when stdout itself can't be written may it hold the start of a report, which doesn't parse.
 - The schema file of a format is generated from the types that `fam` writes, and the tests check it.
 
 ### Project text
 
 - Project text sits in fields that the schema marks `sourceText`. A `reason` is only `fam`'s own words.
-- A name from the project that a problem's reason is about is in `names`. The reason holds `{0}` for the first, `{1}` for the second, and so on. `names` is left out when there is none, and is never empty.
-- Only a number in braces that has a name is a hole. Any other brace is a brace, and so is every brace in a problem with no `names`. `fam` never writes a `{0}` that stands for itself in a problem with a name.
+- A name from the project that a problem's reason is about is in `names`. The reason holds `{0}` for the first, `{1}` for the second, and so on.
+- Only a number in braces that has a name stands for one. Any other brace is a brace, and so is every brace in a problem with no `names`. `fam` never writes a `{0}` that stands for itself in a problem with a name.
 - A name of more than 160 characters stands in `names` as its first 157 and `...`. A reader that needs the whole name takes it from the source, at `location` or at `see`. Only `names` is cut: a path, the line in `formatted`, a test's name and a side of a comparison stand whole.
-- Another place that a reason is about is in `see`, a location, which is left out when there is none.
-- A side of a comparison holds the value as code writes it. So a string has its quotes, and `\"` and `\\` for a `"` and a `\`. A control character in it stands for itself, as in a name, and JSON escapes it as any other.
+- Another place that a reason is about is in `see`, a location.
+- A side of a comparison holds the value as code writes it. So a string has its quotes, and `\"` and `\\` for a `"` and a `\`. A control character in it has only the escape that JSON gives it, as in a name.
 
 ### What changes the version
 
@@ -42,7 +42,7 @@ Each format has its own `formatVersion`. It goes up only for a change that could
 - a changed frame: one line and a final LF
 - a changed `positionEncoding`
 
-The rule counts from the first release. Until then no reader follows a schema it was given, so the version stays 1.
+The rule counts from the first release. Until then the version stays 1, since no reader relies on a schema yet.
 
 New fields at any level, new problem codes, new kinds of failure, and new wording of `title` and `reason` never change it. So no schema uses `additionalProperties: false`, and a set that may grow stays open in the schema, as `code` and `kind` are.
 
@@ -50,11 +50,11 @@ A reader ignores fields it doesn't know, accepts codes and kinds it doesn't know
 
 ## Reason
 
-`fam` will gain fields, codes and kinds of failure with almost every release. If each of them changed the version, readers would stop for changes that don't touch them. So the version says one thing: a reader that followed the last schema may now be wrong.
+`fam` will gain fields, codes and kinds of failure with almost every release. If each of them changed the version, readers would stop for changes that don't touch them.
 
 Project text may come from a hostile repository. Kept apart from `fam`'s own words and with its control characters escaped, it can't pass for a message of `fam`, and it can't drive the terminal that shows a report.
 
-One object holds a whole run, so a test's problems and results are read in one place, and a report that was cut short doesn't parse. `go test -json` prints an event for each step instead, which suits a run of minutes. JUnit XML, which CI systems read, keeps a check that didn't hold apart from a test that broke, and so does `kind`, so a CI step can convert one to the other.
+One object holds a whole run, so its problems and its results are read in one place, and a report that was cut short doesn't parse. `go test -json` prints an event for each step instead, which suits a run of minutes. JUnit XML, which CI systems read, keeps a check that didn't hold apart from a test that broke, and so does `kind`, so a CI step can convert one to the other.
 
 ## Cost if wrong
 

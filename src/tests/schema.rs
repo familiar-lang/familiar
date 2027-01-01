@@ -1,10 +1,12 @@
 use schemars::JsonSchema;
+use schemars::generate::SchemaSettings;
 use serde_json::Value;
 
 /// `file` is the text of `schemas/<command>.schema.json`, pretty-printed with a final LF.
-#[track_caller]
 pub(crate) fn assert_matches<T: JsonSchema>(command: &str, file: &str) {
-    let schema = schemars::schema_for!(T);
+    // `fam` only writes a report, so the schema doesn't require a field that may be skipped.
+    let settings = SchemaSettings::default().for_serialize();
+    let schema = settings.into_generator().into_root_schema_for::<T>();
     let generated = format!("{}\n", serde_json::to_string_pretty(&schema).unwrap());
     assert!(
         file == generated,

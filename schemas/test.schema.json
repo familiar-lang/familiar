@@ -141,7 +141,7 @@
           "sourceText": true
         },
         "location": {
-          "description": "Where the `expect` that doesn't hold stands, or the call that is a fault.",
+          "description": "Where the `expect` that doesn't hold, or the call that is a fault, stands.",
           "$ref": "#/$defs/Location"
         },
         "reason": {

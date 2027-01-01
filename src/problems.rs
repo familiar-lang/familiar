@@ -227,17 +227,16 @@ pub(crate) struct Problem {
     reason: String,
     /// The names in the code that `{0}`, `{1}` and so on in the reason stand for, in that order. They are project text and may hold control characters. A problem with none leaves this out. A name of more than 160 characters stands as its first 157 and `...`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    // `default` keeps the schema from requiring the field, here and on the two below, and writes no default.
-    #[cfg_attr(test, schemars(default, length(min = 1), extend("sourceText" = true)))]
+    #[cfg_attr(test, schemars(length(min = 1), extend("sourceText" = true)))]
     names: Vec<String>,
     /// Another place the reason is about, such as the other declaration in a name clash.
     #[serde(skip_serializing_if = "Option::is_none")]
     // An `Option` alone lets the schema allow null, which `fam` never writes, so `with` gives the type, here and on `formatted`.
-    #[cfg_attr(test, schemars(default, with = "Location"))]
+    #[cfg_attr(test, schemars(with = "Location"))]
     see: Option<Location>,
     /// For a format problem, the line as `fam fmt` would write it, without its line break or byte order mark. Empty when it would write a blank line there or none. It is project text and may hold control characters.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(test, schemars(default, with = "String", extend("sourceText" = true)))]
+    #[cfg_attr(test, schemars(with = "String", extend("sourceText" = true)))]
     formatted: Option<String>,
 }
 
@@ -387,14 +386,14 @@ impl Formatter for EscapeControls {
         writer: &mut W,
         fragment: &str,
     ) -> io::Result<()> {
-        let mut rest = fragment;
-        while let Some(control) = rest.chars().find(|c| c.is_control())
-            && let Some((plain, after)) = rest.split_once(control)
-        {
-            write!(writer, "{plain}\\u{:04x}", u32::from(control))?;
-            rest = after;
+        for c in fragment.chars() {
+            if c.is_control() {
+                write!(writer, "\\u{:04x}", u32::from(c))?;
+            } else {
+                write!(writer, "{c}")?;
+            }
         }
-        writer.write_all(rest.as_bytes())
+        Ok(())
     }
 }
 

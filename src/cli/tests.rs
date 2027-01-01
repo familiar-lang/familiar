@@ -113,6 +113,9 @@ fn a_failed_write_exits_2() {
         &["check", "--json"],
         &["test"],
         &["test", "--json"],
+        &["--help"],
+        &["--version"],
+        &["check", "--help"],
     ] {
         let args: Vec<OsString> = args.iter().map(OsString::from).collect();
         let mut err = Vec::new();
@@ -123,26 +126,6 @@ fn a_failed_write_exits_2() {
             "{args:?}"
         );
         assert_eq!(run(&args, dir.path(), &mut Closed, &mut Closed), 2);
-    }
-}
-
-#[test]
-fn help_and_version_exit_2_when_the_write_fails() {
-    let dir = project(&[]);
-    for args in [&["--help"][..], &["--version"], &["check", "--help"]] {
-        let args: Vec<OsString> = args.iter().map(OsString::from).collect();
-        let mut err = Vec::new();
-        assert_eq!(
-            (
-                run(&args, dir.path(), &mut Closed, &mut err),
-                String::from_utf8(err).unwrap().as_str()
-            ),
-            (
-                2,
-                "fam: can't write to stdout. Check that it is open, then run `fam` again.\n"
-            ),
-            "{args:?}"
-        );
     }
 }
 

@@ -85,10 +85,6 @@ const RARE_LINES: [&str; 18] = [
 /// # Panics
 ///
 /// Only when the syntax tree isn't sound, the formatter finds a source with no problem from parsing that closes what it didn't open, or the report doesn't serialize.
-#[expect(
-    clippy::expect_used,
-    reason = "a sink takes every write, and a report that doesn't serialize is what the target looks for"
-)]
 pub fn source(bytes: &[u8]) {
     let mut problems = Vec::new();
     match project::decode(PATH, bytes) {
@@ -100,7 +96,8 @@ pub fn source(bytes: &[u8]) {
     }
     let report = Report::new(problems);
     report.text();
-    problems::write_json(&mut io::sink(), &report).expect("a report always serializes");
+    let written = problems::write_json(&mut io::sink(), &report);
+    assert!(written.is_ok(), "the report doesn't serialize: {written:?}");
 }
 
 /// Checks the formatter's properties on the one of `SOURCES` the first byte picks, counting round, with the gaps the other bytes pick. No bytes checks nothing.

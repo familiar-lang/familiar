@@ -25,13 +25,12 @@ pub(crate) struct TestReport<'a> {
     problems: &'a [Problem],
     /// Every test that ran, in the order they ran. It is left out when a problem stopped the tests. When it is empty, no test ran, and the run failed.
     #[serde(skip_serializing_if = "Option::is_none")]
-    // As on `see` and `formatted` of a problem, `default` and `with` keep the schema from requiring the field and from allowing null, here and on each below.
-    #[cfg_attr(test, schemars(default, with = "Vec<TestResult>"))]
+    // As on `see` of a problem, `with` keeps the schema from allowing null, here and on each `Option` below.
+    #[cfg_attr(test, schemars(with = "Vec<TestResult>"))]
     tests: Option<&'a [TestResult<'a>]>,
 }
 
 impl<'a> TestReport<'a> {
-    /// `tests` is `None` when a problem stopped them.
     pub(crate) fn new(report: &'a Report, tests: Option<&'a [TestResult<'a>]>) -> Self {
         Self {
             format_version: JSON_FORMAT_VERSION,
@@ -53,7 +52,7 @@ pub(crate) struct TestResult<'a> {
     location: Location,
     /// Why the test failed. It is left out when the test passed.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(test, schemars(default, with = "TestFailure"))]
+    #[cfg_attr(test, schemars(with = "TestFailure"))]
     failure: Option<TestFailure<'a>>,
 }
 
@@ -81,32 +80,31 @@ impl TestResult<'_> {
 }
 
 /// Why a test failed.
-// Keeps the values of the two sides, and not their text, which may be far longer than the source.
 #[derive(Serialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 struct TestFailure<'a> {
     /// What failed: `expect` for an `expect` that doesn't hold, and `fault` for a fault. A later `fam` may add others, so accept any text.
     #[cfg_attr(test, schemars(with = "String"))]
     kind: FailureKind,
-    /// Where the `expect` that doesn't hold stands, or the call that is a fault.
+    /// Where the `expect` that doesn't hold, or the call that is a fault, stands.
     location: Location,
     /// Why the test failed, in `fam`'s own words.
     reason: String,
     /// The value of the left side of a failed `==`, as code writes it, so a string has its quotes. It is project text and may hold control characters.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(test, schemars(default, with = "String", extend("sourceText" = true)))]
+    #[cfg_attr(test, schemars(with = "String", extend("sourceText" = true)))]
     actual: Option<Shown<'a>>,
     /// The value of the right side of a failed `==`, as code writes it, so a string has its quotes. It is project text and may hold control characters.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(test, schemars(default, with = "String", extend("sourceText" = true)))]
+    #[cfg_attr(test, schemars(with = "String", extend("sourceText" = true)))]
     expected: Option<Shown<'a>>,
     /// The value of the left side of a failed `!=`, as code writes it, so a string has its quotes. It is project text and may hold control characters.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(test, schemars(default, with = "String", extend("sourceText" = true)))]
+    #[cfg_attr(test, schemars(with = "String", extend("sourceText" = true)))]
     left: Option<Shown<'a>>,
     /// The value of the right side of a failed `!=`, as code writes it, so a string has its quotes. It is project text and may hold control characters.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(test, schemars(default, with = "String", extend("sourceText" = true)))]
+    #[cfg_attr(test, schemars(with = "String", extend("sourceText" = true)))]
     right: Option<Shown<'a>>,
 }
 
@@ -173,7 +171,7 @@ impl<'a> TestFailure<'a> {
     }
 }
 
-/// A value as code writes it, with its control characters as they are.
+/// A value as code writes it, with its control characters as they are. It holds the value and not its text: the text of each failed test may be as long as the source.
 struct Shown<'a>(Value<'a>);
 
 impl fmt::Display for Shown<'_> {

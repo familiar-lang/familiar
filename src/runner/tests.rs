@@ -16,15 +16,17 @@ fn report(problems: Vec<Problem>, tests: Option<&[TestResult]>) -> Value {
 
 /// A test that passes when there is no `cause`.
 fn result(cause: Option<Cause<'static>>) -> TestResult<'static> {
-    let failure = |cause| Failure {
-        path: "a.fam",
-        position: at(2, 5),
-        cause,
-    };
+    let failure = cause.map(|cause| {
+        TestFailure::new(Failure {
+            path: "a.fam",
+            position: at(2, 5),
+            cause,
+        })
+    });
     TestResult {
         name: "a",
         location: Location::line("a.fam", 1),
-        failure: cause.map(|cause| TestFailure::new(failure(cause))),
+        failure,
     }
 }
 
@@ -66,26 +68,19 @@ fn json_output_matches_the_schema() {
         assert!(result.is_ok(), "{json}: {result:?}");
     }
 
-    for (object, field) in [
-        ("", "tests"),
-        ("/tests/1", "failure"),
-        ("/tests/2/failure", "actual"),
-        ("/tests/2/failure", "expected"),
-        ("/tests/3/failure", "left"),
-        ("/tests/3/failure", "right"),
+    for (object, field, value) in [
+        ("", "formatVersion", json!(2)),
+        ("", "positionEncoding", json!("utf-16")),
+        ("", "tests", Value::Null),
+        ("/tests/1", "failure", Value::Null),
+        ("/tests/2/failure", "actual", Value::Null),
+        ("/tests/2/failure", "expected", Value::Null),
+        ("/tests/3/failure", "left", Value::Null),
+        ("/tests/3/failure", "right", Value::Null),
     ] {
-        let mut null = ran.clone();
-        null.pointer_mut(object).unwrap()[field] = Value::Null;
-        assert!(!validator.is_valid(&null), "{null}");
-    }
-
-    for (field, value) in [
-        ("formatVersion", json!(2)),
-        ("positionEncoding", json!("utf-16")),
-    ] {
-        let mut other = ran.clone();
-        other[field] = value;
-        assert!(!validator.is_valid(&other), "{other}");
+        let mut wrong = ran.clone();
+        wrong.pointer_mut(object).unwrap()[field] = value;
+        assert!(!validator.is_valid(&wrong), "{wrong}");
     }
 }
 
