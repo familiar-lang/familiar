@@ -22,14 +22,10 @@ enum Command {
 /// A name, what it stands for and its help line. Help and messages list a table's rows in its order.
 type Row<T> = (&'static str, T, &'static str);
 
-const CHECK_ABOUT: &str = "Reports every problem";
-const FMT_ABOUT: &str = "Writes every file in the one format";
-const TEST_ABOUT: &str = "Runs the project's tests";
-
 const COMMANDS: [Row<Command>; 3] = [
-    ("check", Command::Check, CHECK_ABOUT),
-    ("fmt", Command::Fmt, FMT_ABOUT),
-    ("test", Command::Test, TEST_ABOUT),
+    (CHECK.name, Command::Check, CHECK.about),
+    (FMT.name, Command::Fmt, FMT.about),
+    (TEST.name, Command::Test, TEST.about),
 ];
 
 const HELP: &str = "--help";
@@ -48,29 +44,59 @@ const TOOL_OPTIONS: [Row<ToolOption>; 2] = [
 ];
 
 #[derive(Clone, Copy)]
-enum CheckOption {
+enum CommandOption {
     Json,
     Help,
 }
 
-const CHECK_OPTIONS: [Row<CheckOption>; 2] = [
-    ("--json", CheckOption::Json, "Prints the report as JSON"),
-    (HELP, CheckOption::Help, HELP_ABOUT),
-];
+const JSON_ROW: Row<CommandOption> = ("--json", CommandOption::Json, "Prints the report as JSON");
+const HELP_ROW: Row<CommandOption> = (HELP, CommandOption::Help, HELP_ABOUT);
 
-#[derive(Clone, Copy)]
-enum FmtOption {
-    Help,
+/// A command's help, the reading of its arguments and the errors for a wrong one come from here.
+struct Takes {
+    name: &'static str,
+    about: &'static str,
+    /// Whether it takes a text, the only argument a command can have.
+    text: bool,
+    options: &'static [Row<CommandOption>],
+    /// The list of options follows it in the message.
+    option_advice: &'static str,
+    argument_advice: &'static str,
 }
 
-const FMT_OPTIONS: [Row<FmtOption>; 1] = [(HELP, FmtOption::Help, HELP_ABOUT)];
+const CHECK: Takes = Takes {
+    name: "check",
+    about: "Reports every problem",
+    text: false,
+    options: &[JSON_ROW, HELP_ROW],
+    option_advice: "Run `fam check` alone or with an option",
+    argument_advice: "Run `fam check` alone",
+};
 
-#[derive(Clone, Copy)]
-enum TestOption {
-    Help,
+const FMT: Takes = Takes {
+    name: "fmt",
+    about: "Writes every file in the one format",
+    text: false,
+    options: &[HELP_ROW],
+    option_advice: "Run `fam check` to see which files `fmt` would change, or `fam fmt` alone or with an option",
+    argument_advice: "Run `fam fmt` alone, or `fam check` to see which files it would change",
+};
+
+const TEST: Takes = Takes {
+    name: "test",
+    about: "Runs the project's tests, or those whose name contains a text",
+    text: true,
+    options: &[HELP_ROW],
+    option_advice: "Run `fam test` alone, with a part of a test's name, or with an option",
+    argument_advice: "Put a text with spaces in quotes, as in `fam test \"a b\"`",
+};
+
+#[derive(Default)]
+struct Given<'a> {
+    json: bool,
+    /// `Some` for an empty text too, so that a second text is still an error.
+    text: Option<&'a str>,
 }
-
-const TEST_OPTIONS: [Row<TestOption>; 1] = [(HELP, TestOption::Help, HELP_ABOUT)];
 
 /// `args` are the arguments after the program name. Returns the exit code.
 pub(crate) fn run(args: &[OsString], cwd: &Path, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
@@ -179,53 +205,47 @@ fn dispatch(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
     }
 }
 
-fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, ToolError> {
-    let mut json = false;
+/// `None` when it printed the command's help.
+fn read_arguments<'a>(
+    takes: &Takes,
+    args: &'a [OsString],
+    out: &mut dyn Write,
+) -> Result<Option<Given<'a>>, ToolError> {
+    let mut given = Given::default();
     for arg in args {
         let word = read_word(arg)?;
-        if !is_option(word) {
-            return Err(takes_no_arguments("check", word, ""));
-        }
-        let option = lookup_option(
-            word,
-            &CHECK_OPTIONS,
-            Some("check"),
-            "Run `fam check` alone or with an option",
-        )?;
-        match option {
-            CheckOption::Json => json = true,
-            CheckOption::Help => {
-                print(out, &command_help("check", CHECK_ABOUT, &CHECK_OPTIONS))?;
-                return Ok(0);
+        if is_option(word) {
+            match lookup_option(word, takes.options, Some(takes.name), takes.option_advice)? {
+                CommandOption::Json => given.json = true,
+                CommandOption::Help => {
+                    print(out, &command_help(takes))?;
+                    return Ok(None);
+                }
             }
+        } else if takes.text && given.text.is_none() {
+            given.text = Some(word);
+        } else {
+            return Err(wrong_argument(takes, word));
         }
     }
-    let root = find_project(cwd, "check")?;
+    Ok(Some(given))
+}
+
+fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, ToolError> {
+    let Some(Given { json, .. }) = read_arguments(&CHECK, args, out)? else {
+        return Ok(0);
+    };
+    let root = find_project(cwd, CHECK.name)?;
     let report = check(&root)?;
     print(out, &if json { report.json() } else { report.text() })?;
     Ok(report.exit_code())
 }
 
 fn run_fmt(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, ToolError> {
-    if let Some(arg) = args.first() {
-        let word = read_word(arg)?;
-        if !is_option(word) {
-            return Err(takes_no_arguments(
-                "fmt",
-                word,
-                ", or `fam check` to see which files it would change",
-            ));
-        }
-        let FmtOption::Help = lookup_option(
-            word,
-            &FMT_OPTIONS,
-            Some("fmt"),
-            "Run `fam check` to see which files `fmt` would change, or `fam fmt` alone or with an option",
-        )?;
-        print(out, &command_help("fmt", FMT_ABOUT, &FMT_OPTIONS))?;
+    if read_arguments(&FMT, args, out)?.is_none() {
         return Ok(0);
     }
-    let root = find_project(cwd, "fmt")?;
+    let root = find_project(cwd, FMT.name)?;
     let project = project::read(&root)?;
     let mut problems = project.problems;
     let mut wrote = false;
@@ -252,21 +272,11 @@ fn run_fmt(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, Too
 }
 
 fn run_test(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, ToolError> {
-    if let Some(arg) = args.first() {
-        let word = read_word(arg)?;
-        if !is_option(word) {
-            return Err(takes_no_arguments("test", word, ""));
-        }
-        let TestOption::Help = lookup_option(
-            word,
-            &TEST_OPTIONS,
-            Some("test"),
-            "Run `fam test` alone or with an option",
-        )?;
-        print(out, &command_help("test", TEST_ABOUT, &TEST_OPTIONS))?;
+    let Some(Given { text, .. }) = read_arguments(&TEST, args, out)? else {
         return Ok(0);
-    }
-    let root = find_project(cwd, "test")?;
+    };
+    let text = text.unwrap_or_default();
+    let root = find_project(cwd, TEST.name)?;
     let (parses, problems, all_read) = parse_project(&root)?;
     let (report, declarations) = check_parses(&parses, problems, all_read);
     if !report.has_only_format_problems() {
@@ -274,13 +284,17 @@ fn run_test(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
         print(out, &stopped)?;
         return Ok(report.exit_code());
     }
-    let tests: Vec<usize> = declarations
+    let tests: Vec<(usize, &str)> = declarations
         .iter()
         .enumerate()
-        .filter(|(_, declaration)| declaration.test_name.is_some())
-        .map(|(index, _)| index)
+        .filter_map(|(index, declaration)| Some((index, declaration.test_name.as_deref()?)))
         .collect();
-    let program = compiler::compile(&declarations, &tests).map_err(cant_run)?;
+    let chosen: Vec<usize> = tests
+        .iter()
+        .filter(|(_, name)| name.contains(text))
+        .map(|&(index, _)| index)
+        .collect();
+    let program = compiler::compile(&declarations, &chosen).map_err(cant_run)?;
     if !report.is_empty() {
         print(out, &format!("{}\n", report.text()))?;
     }
@@ -290,7 +304,16 @@ fn run_test(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
         print(out, &result.text())?;
         results.push(result);
     }
-    print(out, &runner::summary(&results))?;
+    let below = if results.is_empty() && !text.is_empty() {
+        format!(
+            "no test matched `{}`. `fam test` chooses tests by name, never by file.\n",
+            escape(text)
+        )
+    } else {
+        let chosen_from = (!text.is_empty()).then_some(tests.len());
+        runner::summary(&results, chosen_from)
+    };
+    print(out, &below)?;
     let passed = report.is_empty() && !results.is_empty() && results.iter().all(TestResult::passed);
     Ok(u8::from(!passed))
 }
@@ -298,7 +321,7 @@ fn run_test(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
 fn cant_run(unsupported: Unsupported) -> ToolError {
     let Unsupported { form, at, root } = unsupported;
     ToolError::new(format!(
-        "can't run {form} yet, at {at}, which the test at {root} reaches, so no test ran. Comment that test out to run the others."
+        "can't run {form} yet, at {at}, which the test at {root} reaches, so no test ran. `fam test <text>` runs only the tests whose name contains the text."
     ))
 }
 
@@ -307,11 +330,13 @@ fn is_option(word: &str) -> bool {
     word.starts_with('-')
 }
 
-/// `more` goes after "Run `fam <command>` alone".
-fn takes_no_arguments(command: &str, word: &str, more: &str) -> ToolError {
-    ToolError::new(format!(
-        "`{command}` takes no arguments, but got `{word}`. Run `fam {command}` alone{more}."
-    ))
+fn wrong_argument(takes: &Takes, word: &str) -> ToolError {
+    let (name, advice) = (takes.name, takes.argument_advice);
+    ToolError::new(if takes.text {
+        format!("`{name}` takes one text, but got `{word}` too. {advice}.")
+    } else {
+        format!("`{name}` takes no arguments, but got `{word}`. {advice}.")
+    })
 }
 
 fn tool_help() -> String {
@@ -322,10 +347,12 @@ fn tool_help() -> String {
     )
 }
 
-fn command_help<T>(command: &str, about: &str, options: &[Row<T>]) -> String {
+fn command_help(takes: &Takes) -> String {
+    let (name, about) = (takes.name, takes.about);
+    let argument = if takes.text { " [text]" } else { "" };
     format!(
-        "{about}\n\nUsage: fam {command} [options]\n\n{}\n",
-        help_block("Options", options)
+        "{about}\n\nUsage: fam {name}{argument} [options]\n\n{}\n",
+        help_block("Options", takes.options)
     )
 }
 

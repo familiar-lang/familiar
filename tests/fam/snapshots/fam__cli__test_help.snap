@@ -2,9 +2,9 @@
 source: tests/fam/cli.rs
 expression: run.stdout
 ---
-Runs the project's tests
+Runs the project's tests, or those whose name contains a text
 
-Usage: fam test [options]
+Usage: fam test [text] [options]
 
 Options:
   -h, --help  Prints help

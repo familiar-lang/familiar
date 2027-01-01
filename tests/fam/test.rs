@@ -1,5 +1,11 @@
 use crate::common::{UNFORMATTED, fam};
-use crate::files::{FORMATTED, fill, project};
+use crate::files::{FORMATTED, PASSES, fill, project};
+
+/// What `fam test` prints for a text that no test's name contains.
+fn no_match(text: &str) -> String {
+    let shown = text.replace('\u{1b}', r"\u{1b}");
+    format!("no test matched `{shown}`. `fam test` chooses tests by name, never by file.\n")
+}
 
 #[test]
 fn tests_run_in_the_order_of_path_and_text_and_exit_0() {
@@ -12,11 +18,7 @@ test     "last" {
     expect true
 }
 "#;
-    let passes = "test     \"passes\" {\n    expect true\n}\n";
-    let dir = project(&[
-        ("b.fam", passes.as_bytes()),
-        ("a/x.fam", quoted_and_last.as_bytes()),
-    ]);
+    let dir = project(&[("b.fam", PASSES), ("a/x.fam", quoted_and_last.as_bytes())]);
     let run = fam(dir.path(), &["test"]);
     assert_eq!((run.code, run.stderr.as_str()), (0, ""));
     insta::assert_snapshot!("test_passed", run.stdout);
@@ -58,6 +60,90 @@ fn a_project_with_no_tests_exits_1() {
     let end = format!("\n1 problem\n\n{}", run.stdout);
     let stdout = below_report.stdout;
     assert!(stdout.ends_with(&end), "{stdout}");
+}
+
+#[test]
+fn a_text_runs_only_the_tests_whose_name_contains_it() {
+    let source = r#"test     "It \"greets\"" {
+    expect true
+}
+
+test     "can't run yet" {
+    expect "{name}" == "a"
+}
+
+test     "It \"greets\" twice" {
+    expect false
+}
+"#;
+    let dir = project(&[("a.fam", source.as_bytes())]);
+    let run = fam(dir.path(), &["test", "It \"greets"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    insta::assert_snapshot!("test_text", run.stdout);
+
+    let run = fam(dir.path(), &["test", "can't"]);
+    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+    let named = "fam: can't run a string with a `{` in it yet, at a.fam:6, which the test at a.fam:5 reaches, ";
+    assert!(run.stderr.starts_with(named), "{}", run.stderr);
+
+    for text in ["it \"greets", "a.fam", "greets ", "\u{1b}"] {
+        let run = fam(dir.path(), &["test", text]);
+        assert_eq!(
+            (run.code, run.stdout, run.stderr.as_str()),
+            (1, no_match(text), "")
+        );
+    }
+}
+
+#[test]
+fn an_empty_text_is_a_full_run() {
+    let dir = project(&[("a.fam", PASSES)]);
+    let full = fam(dir.path(), &["test"]);
+    let run = fam(dir.path(), &["test", ""]);
+    assert_eq!(
+        (run.code, run.stdout, run.stderr.as_str()),
+        (0, full.stdout, "")
+    );
+    let run = fam(dir.path(), &["test", "ss"]);
+    let one = "pass  a.fam:1  passes\n\n1 of 1 test: 1 passed, 0 failed\n";
+    assert_eq!(
+        (run.code, run.stdout.as_str(), run.stderr.as_str()),
+        (0, one, "")
+    );
+
+    let no_tests = project(&[("hello.fam", FORMATTED.as_bytes())]);
+    let run = fam(no_tests.path(), &["test", ""]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    assert!(run.stdout.starts_with("no tests\n"), "{}", run.stdout);
+    let run = fam(no_tests.path(), &["test", "hello"]);
+    assert_eq!(
+        (run.code, run.stdout, run.stderr.as_str()),
+        (1, no_match("hello"), "")
+    );
+}
+
+#[test]
+fn a_text_leaves_every_problem_in() {
+    let wrong = b"test     \"left out\" {\n    expect missing\n}\n";
+    let dir = project(&[("a.fam", PASSES), ("b.fam", wrong)]);
+    let full = fam(dir.path(), &["test"]);
+    let run = fam(dir.path(), &["test", "passes"]);
+    assert_eq!(
+        (run.code, run.stdout, run.stderr.as_str()),
+        (1, full.stdout, "")
+    );
+
+    let unformatted = b"test \"left out\" {\n    expect true\n}\n";
+    fill(dir.path(), &[("b.fam", unformatted)]);
+    let report = fam(dir.path(), &["check"]).stdout;
+    let results = "pass  a.fam:1  passes\n\n1 of 2 tests: 1 passed, 0 failed\n";
+    for (text, below) in [("passes", results.to_owned()), ("x", no_match("x"))] {
+        let run = fam(dir.path(), &["test", text]);
+        assert_eq!(
+            (run.code, run.stdout, run.stderr.as_str()),
+            (1, format!("{report}\n{below}"), "")
+        );
+    }
 }
 
 #[test]
@@ -113,8 +199,7 @@ test "holds a brace" {
 fn only_what_a_test_reaches_has_to_run() {
     let pick = b"function pick(isSame: Bool) -> String\n{\n    if isSame {\n        return \"a\"\n    }\n    return \"b\"\n}\n";
     let through = b"function through() -> String\n{\n    return pick(true)\n}\n";
-    let passes = b"test     \"passes\" {\n    expect true\n}\n";
-    let dir = project(&[("a.fam", pick), ("b.fam", through), ("c.fam", passes)]);
+    let dir = project(&[("a.fam", pick), ("b.fam", through), ("c.fam", PASSES)]);
     let run = fam(dir.path(), &["test"]);
     assert_eq!((run.code, run.stderr.as_str()), (0, ""));
 
@@ -272,6 +357,13 @@ fn a_function_is_tested_end_to_end() {
     let run = fam(dir.path(), &["test"]);
     assert_eq!((run.code, run.stderr.as_str()), (0, ""));
     insta::assert_snapshot!("test_end_to_end_passed", run.stdout);
+
+    let run = fam(dir.path(), &["test", "greets"]);
+    let greets = "pass  greeting.fam:14  greets the world\n\n1 of 2 tests: 1 passed, 0 failed\n";
+    assert_eq!(
+        (run.code, run.stdout.as_str(), run.stderr.as_str()),
+        (0, greets, "")
+    );
 
     let changed = greeting
         .replace("== \"Hello, world\"", "== \"Hello, World\"")

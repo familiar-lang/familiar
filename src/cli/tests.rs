@@ -3,7 +3,7 @@ use std::io::{self, Write};
 use std::path::Path;
 
 use super::{nearest, run};
-use crate::tests::files::{bytes, project};
+use crate::tests::files::{PASSES, bytes, project};
 
 /// `run`'s exit code, stdout and stderr.
 fn call(args: &[OsString], cwd: &Path) -> (u8, String, String) {
@@ -123,13 +123,7 @@ fn a_failed_write_exits_2() {
 #[test]
 fn help_and_version_exit_2_when_the_write_fails() {
     let dir = project(&[]);
-    for args in [
-        &["--help"][..],
-        &["--version"],
-        &["check", "--help"],
-        &["fmt", "--help"],
-        &["test", "--help"],
-    ] {
+    for args in [&["--help"][..], &["--version"], &["check", "--help"]] {
         let args: Vec<OsString> = args.iter().map(OsString::from).collect();
         let mut err = Vec::new();
         assert_eq!(
@@ -162,8 +156,7 @@ fn a_failed_flush_exits_2() {
 #[test]
 fn each_test_prints_as_it_ends_and_a_failed_write_ends_the_run() {
     let fails = b"test \"fails\" {\n    expect false\n}\n";
-    let passes = b"test     \"passes\" {\n    expect true\n}\n";
-    let dir = project(&[("a.fam", fails), ("b.fam", passes)]);
+    let dir = project(&[("a.fam", fails), ("b.fam", PASSES)]);
     let (_, report, _) = call(&[OsString::from("check")], dir.path());
     let texts = [
         &format!("{report}\n"),
@@ -195,7 +188,6 @@ fn an_argument_that_isnt_unicode_is_a_tool_error() {
     for args in [
         vec![not_unicode()],
         vec![OsString::from("check"), not_unicode()],
-        vec![OsString::from("fmt"), not_unicode()],
         vec![OsString::from("test"), not_unicode()],
     ] {
         let (code, out, err) = call(&args, dir.path());
@@ -218,12 +210,7 @@ fn an_argument_that_isnt_unicode_is_a_tool_error() {
 #[test]
 fn help_and_version_never_read_a_later_argument_that_isnt_unicode() {
     let dir = tempfile::tempdir().unwrap();
-    for words in [
-        vec!["--help"],
-        vec!["--version"],
-        vec!["check", "--help"],
-        vec!["fmt", "--help"],
-    ] {
+    for words in [vec!["--help"], vec!["--version"], vec!["check", "--help"]] {
         let mut args: Vec<OsString> = words.iter().map(OsString::from).collect();
         args.push(not_unicode());
         let (code, out, err) = call(&args, dir.path());
