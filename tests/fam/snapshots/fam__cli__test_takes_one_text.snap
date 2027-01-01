@@ -1,5 +1,5 @@
 ---
 source: tests/fam/cli.rs
-expression: second.stderr
+expression: run.stderr
 ---
 fam: `test` takes one text, but got `greets` too. Put a text with spaces in quotes, as in `fam test "a b"`.

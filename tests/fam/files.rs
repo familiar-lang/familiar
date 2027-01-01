@@ -7,6 +7,8 @@ use tempfile::TempDir;
 pub(crate) const FORMATTED: &str =
     "// Says hello.\nfunction hello() -> String\n{\n    return \"Hello, world!\"\n}\n";
 
+pub(crate) const PASSES: &[u8] = b"test     \"passes\" {\n    expect true\n}\n";
+
 /// Written apart from `FILE_LIMIT_MIB` in `src/project.rs`, so a changed limit turns the tests red.
 pub(crate) const FILE_LIMIT: usize = 4_194_304;
 

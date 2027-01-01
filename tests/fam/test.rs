@@ -1,7 +1,7 @@
 use crate::common::{UNFORMATTED, fam};
-use crate::files::{FORMATTED, fill, project};
+use crate::files::{FORMATTED, PASSES, fill, project};
 
-/// What a text that no test's name contains prints.
+/// What `fam test` prints for a text that no test's name contains.
 fn no_match(text: &str) -> String {
     let shown = text.replace('\u{1b}', r"\u{1b}");
     format!("no test matched `{shown}`. `fam test` chooses tests by name, never by file.\n")
@@ -18,11 +18,7 @@ test     "last" {
     expect true
 }
 "#;
-    let passes = "test     \"passes\" {\n    expect true\n}\n";
-    let dir = project(&[
-        ("b.fam", passes.as_bytes()),
-        ("a/x.fam", quoted_and_last.as_bytes()),
-    ]);
+    let dir = project(&[("b.fam", PASSES), ("a/x.fam", quoted_and_last.as_bytes())]);
     let run = fam(dir.path(), &["test"]);
     assert_eq!((run.code, run.stderr.as_str()), (0, ""));
     insta::assert_snapshot!("test_passed", run.stdout);
@@ -96,7 +92,7 @@ test     "It \"greets\" twice" {
 
 #[test]
 fn an_empty_text_is_a_full_run() {
-    let dir = project(&[("a.fam", b"test     \"passes\" {\n    expect true\n}\n")]);
+    let dir = project(&[("a.fam", PASSES)]);
     let full = fam(dir.path(), &["test"]);
     let run = fam(dir.path(), &["test", ""]);
     assert_eq!(
@@ -123,13 +119,14 @@ fn an_empty_text_is_a_full_run() {
 
 #[test]
 fn a_text_leaves_every_problem_in() {
-    let passes = b"test     \"passes\" {\n    expect true\n}\n";
     let wrong = b"test     \"left out\" {\n    expect missing\n}\n";
-    let dir = project(&[("a.fam", passes), ("b.fam", wrong)]);
+    let dir = project(&[("a.fam", PASSES), ("b.fam", wrong)]);
+    let full = fam(dir.path(), &["test"]);
     let run = fam(dir.path(), &["test", "passes"]);
-    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    let end = "\n1 problem\nno test ran, since a problem above stops them\n";
-    assert!(run.stdout.ends_with(end), "{}", run.stdout);
+    assert_eq!(
+        (run.code, run.stdout, run.stderr.as_str()),
+        (1, full.stdout, "")
+    );
 
     let unformatted = b"test \"left out\" {\n    expect true\n}\n";
     fill(dir.path(), &[("b.fam", unformatted)]);
@@ -197,8 +194,7 @@ test "holds a brace" {
 fn only_what_a_test_reaches_has_to_run() {
     let pick = b"function pick(isSame: Bool) -> String\n{\n    if isSame {\n        return \"a\"\n    }\n    return \"b\"\n}\n";
     let through = b"function through() -> String\n{\n    return pick(true)\n}\n";
-    let passes = b"test     \"passes\" {\n    expect true\n}\n";
-    let dir = project(&[("a.fam", pick), ("b.fam", through), ("c.fam", passes)]);
+    let dir = project(&[("a.fam", pick), ("b.fam", through), ("c.fam", PASSES)]);
     let run = fam(dir.path(), &["test"]);
     assert_eq!((run.code, run.stderr.as_str()), (0, ""));
 

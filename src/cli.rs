@@ -52,14 +52,14 @@ enum CommandOption {
 const JSON_ROW: Row<CommandOption> = ("--json", CommandOption::Json, "Prints the report as JSON");
 const HELP_ROW: Row<CommandOption> = (HELP, CommandOption::Help, HELP_ABOUT);
 
-/// What a command is called, does and takes. Its help, its messages and the reading of its arguments come from here.
+/// A command's help, the reading of its arguments and the errors for a wrong one come from here.
 struct Takes {
     name: &'static str,
     about: &'static str,
     /// Whether it takes a text, the only argument a command can have.
     text: bool,
     options: &'static [Row<CommandOption>],
-    /// What to do in place of a wrong option, up to the list of options.
+    /// The list of options follows it in the message.
     option_advice: &'static str,
     argument_advice: &'static str,
 }
@@ -91,9 +91,10 @@ const TEST: Takes = Takes {
     argument_advice: "Put a text with spaces in quotes, as in `fam test \"a b\"`",
 };
 
+#[derive(Default)]
 struct Given<'a> {
     json: bool,
-    /// An empty text is a text too.
+    /// `Some` for an empty text too, so that a second text is still an error.
     text: Option<&'a str>,
 }
 
@@ -210,10 +211,7 @@ fn read_arguments<'a>(
     args: &'a [OsString],
     out: &mut dyn Write,
 ) -> Result<Option<Given<'a>>, ToolError> {
-    let mut given = Given {
-        json: false,
-        text: None,
-    };
+    let mut given = Given::default();
     for arg in args {
         let word = read_word(arg)?;
         if is_option(word) {
@@ -296,18 +294,9 @@ fn run_test(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
         .filter(|(_, name)| name.contains(text))
         .map(|&(index, _)| index)
         .collect();
-    let chosen_from = (!text.is_empty()).then_some(tests.len());
     let program = compiler::compile(&declarations, &chosen).map_err(cant_run)?;
     if !report.is_empty() {
         print(out, &format!("{}\n", report.text()))?;
-    }
-    if chosen.is_empty() && chosen_from.is_some() {
-        let no_match = format!(
-            "no test matched `{}`. `fam test` chooses tests by name, never by file.\n",
-            escape(text)
-        );
-        print(out, &no_match)?;
-        return Ok(1);
     }
     let mut results = Vec::new();
     for test in &program.tests {
@@ -315,7 +304,16 @@ fn run_test(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
         print(out, &result.text())?;
         results.push(result);
     }
-    print(out, &runner::summary(&results, chosen_from))?;
+    let below = if results.is_empty() && !text.is_empty() {
+        format!(
+            "no test matched `{}`. `fam test` chooses tests by name, never by file.\n",
+            escape(text)
+        )
+    } else {
+        let chosen_from = (!text.is_empty()).then_some(tests.len());
+        runner::summary(&results, chosen_from)
+    };
+    print(out, &below)?;
     let passed = report.is_empty() && !results.is_empty() && results.iter().all(TestResult::passed);
     Ok(u8::from(!passed))
 }
@@ -350,11 +348,10 @@ fn tool_help() -> String {
 }
 
 fn command_help(takes: &Takes) -> String {
-    let text = if takes.text { " [text]" } else { "" };
+    let (name, about) = (takes.name, takes.about);
+    let argument = if takes.text { " [text]" } else { "" };
     format!(
-        "{}\n\nUsage: fam {}{text} [options]\n\n{}\n",
-        takes.about,
-        takes.name,
+        "{about}\n\nUsage: fam {name}{argument} [options]\n\n{}\n",
         help_block("Options", takes.options)
     )
 }

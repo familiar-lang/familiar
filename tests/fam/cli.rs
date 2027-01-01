@@ -14,7 +14,7 @@ fn a_command_outside_a_project_names_itself() {
     let dir = tempfile::tempdir().unwrap();
     for command in ["check", "fmt", "test"] {
         let run = fam(dir.path(), &[command]);
-        assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+        assert_eq!((run.code, run.stdout.as_str()), (2, ""), "{command}");
         insta::assert_snapshot!(format!("{command}_outside_a_project"), run.stderr);
     }
 }
@@ -219,10 +219,10 @@ fn a_command_help_prints_its_options_outside_a_project() {
     let dir = tempfile::tempdir().unwrap();
     for command in ["check", "fmt", "test"] {
         let run = fam(dir.path(), &[command, "--help"]);
-        assert_eq!((run.code, run.stderr.as_str()), (0, ""));
+        assert_eq!((run.code, run.stderr.as_str()), (0, ""), "{command}");
         insta::assert_snapshot!(format!("{command}_help"), run.stdout);
         let short = fam(dir.path(), &[command, "-h"]);
-        assert_eq!((short.code, short.stderr.as_str()), (0, ""));
+        assert_eq!((short.code, short.stderr.as_str()), (0, ""), "{command}");
         assert_eq!(short.stdout, run.stdout);
     }
 }
@@ -395,18 +395,13 @@ fn test_takes_help_and_one_text() {
     let run = fam(dir.path(), &["test", "--all"]);
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
     insta::assert_snapshot!("test_unknown_option", run.stderr);
-    let second = fam(dir.path(), &["test", "it", "greets"]);
-    assert_eq!((second.code, second.stdout.as_str()), (2, ""));
-    insta::assert_snapshot!("test_takes_one_text", second.stderr);
     for args in [
-        &["test", "it", "greets", "--help"][..],
+        &["test", "it", "greets"][..],
+        &["test", "it", "greets", "--help"],
         &["test", "", "greets"],
     ] {
         let run = fam(dir.path(), args);
-        assert_eq!(
-            (run.code, run.stdout.as_str(), run.stderr.as_str()),
-            (2, "", second.stderr.as_str()),
-            "{args:?}"
-        );
+        assert_eq!((run.code, run.stdout.as_str()), (2, ""), "{args:?}");
+        insta::assert_snapshot!("test_takes_one_text", run.stderr);
     }
 }

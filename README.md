@@ -71,7 +71,7 @@ checks of the caller: 0 of 0 make a difference
 
 `fam` doesn't read most of the language yet, so it can report problems in code the spec allows. So far it reads functions with parameters, tests of functions, `let`, `if` and `else`, `return`, `expect`, calls and comparisons, and the types `Bool`, `Int` and `String`, but not every form of them.
 
-`fam test` can't run all of these yet: when a test of the run reaches a number, an `if`, a comparison with `<`, `<=`, `>` or `>=`, a string with a `{` in it, or a string with an escape other than `\"` or `\\`, it says so and runs no test.
+`fam test` can't run all of these yet: when a test it would run reaches a number, an `if`, a comparison with `<`, `<=`, `>` or `>=`, a string with a `{` in it, or a string with an escape other than `\"` or `\\`, it says so and runs no test.
 
 `fam` also misses problems. For example, it doesn't check a value in a string yet: `"Hello, {name}"` gives no problem, even when nothing is named `name`.
 
