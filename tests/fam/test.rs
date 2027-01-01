@@ -81,6 +81,11 @@ test     "It \"greets\" twice" {
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
     insta::assert_snapshot!("test_text", run.stdout);
 
+    let run = fam(dir.path(), &["test", "can't"]);
+    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+    let named = "fam: can't run a string with a `{` in it yet, at a.fam:6, which the test at a.fam:5 reaches, ";
+    assert!(run.stderr.starts_with(named), "{}", run.stderr);
+
     for text in ["it \"greets", "a.fam", "greets ", "\u{1b}"] {
         let run = fam(dir.path(), &["test", text]);
         assert_eq!(
