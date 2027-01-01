@@ -21,7 +21,7 @@ pub(crate) struct TestReport<'a> {
     /// The unit a column counts, by LSP's name for it.
     #[cfg_attr(test, schemars(extend("const" = POSITION_ENCODING)))]
     position_encoding: &'static str,
-    /// The problems, as `fam check --json` gives them.
+    /// The problems, ordered by path, then line and column with a whole file first, then code. Two of one code at one place stand in the order they were found.
     problems: &'a [Problem],
     /// Every test that ran, in the order they ran. It is left out when a problem stopped the tests. When it is empty, no test ran, and the run failed.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -90,19 +90,19 @@ struct TestFailure<'a> {
     location: Location,
     /// Why the test failed, in `fam`'s own words.
     reason: String,
-    /// The value of the left side of a failed `==`, as code writes it, so a string has its quotes. It is project text and may hold control characters.
+    /// A text that shows the value of the left side of a failed `==`. A string has its quotes, as code writes it. It is project text and may hold control characters.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, schemars(with = "String", extend("sourceText" = true)))]
     actual: Option<Shown<'a>>,
-    /// The value of the right side of a failed `==`, as code writes it, so a string has its quotes. It is project text and may hold control characters.
+    /// A text that shows the value of the right side of a failed `==`. A string has its quotes, as code writes it. It is project text and may hold control characters.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, schemars(with = "String", extend("sourceText" = true)))]
     expected: Option<Shown<'a>>,
-    /// The value of the left side of a failed `!=`, as code writes it, so a string has its quotes. It is project text and may hold control characters.
+    /// A text that shows the value of the left side of a failed `!=`. A string has its quotes, as code writes it. It is project text and may hold control characters.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, schemars(with = "String", extend("sourceText" = true)))]
     left: Option<Shown<'a>>,
-    /// The value of the right side of a failed `!=`, as code writes it, so a string has its quotes. It is project text and may hold control characters.
+    /// A text that shows the value of the right side of a failed `!=`. A string has its quotes, as code writes it. It is project text and may hold control characters.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, schemars(with = "String", extend("sourceText" = true)))]
     right: Option<Shown<'a>>,

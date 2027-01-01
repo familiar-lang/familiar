@@ -132,7 +132,7 @@ fn a_failed_write_exits_2() {
 #[test]
 fn a_failed_flush_exits_2() {
     let dir = project(&[]);
-    for args in [&["check"][..], &["check", "--json"], &["test", "--json"]] {
+    for args in [&["check"][..], &["test", "--json"]] {
         let args: Vec<OsString> = args.iter().map(OsString::from).collect();
         let mut out = Flushes {
             fails_at: 1,

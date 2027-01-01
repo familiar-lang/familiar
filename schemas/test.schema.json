@@ -17,7 +17,7 @@
       "const": "utf-8"
     },
     "problems": {
-      "description": "The problems, as `fam check --json` gives them.",
+      "description": "The problems, ordered by path, then line and column with a whole file first, then code. Two of one code at one place stand in the order they were found.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/Problem"
@@ -122,12 +122,12 @@
       "type": "object",
       "properties": {
         "actual": {
-          "description": "The value of the left side of a failed `==`, as code writes it, so a string has its quotes. It is project text and may hold control characters.",
+          "description": "A text that shows the value of the left side of a failed `==`. A string has its quotes, as code writes it. It is project text and may hold control characters.",
           "type": "string",
           "sourceText": true
         },
         "expected": {
-          "description": "The value of the right side of a failed `==`, as code writes it, so a string has its quotes. It is project text and may hold control characters.",
+          "description": "A text that shows the value of the right side of a failed `==`. A string has its quotes, as code writes it. It is project text and may hold control characters.",
           "type": "string",
           "sourceText": true
         },
@@ -136,7 +136,7 @@
           "type": "string"
         },
         "left": {
-          "description": "The value of the left side of a failed `!=`, as code writes it, so a string has its quotes. It is project text and may hold control characters.",
+          "description": "A text that shows the value of the left side of a failed `!=`. A string has its quotes, as code writes it. It is project text and may hold control characters.",
           "type": "string",
           "sourceText": true
         },
@@ -149,7 +149,7 @@
           "type": "string"
         },
         "right": {
-          "description": "The value of the right side of a failed `!=`, as code writes it, so a string has its quotes. It is project text and may hold control characters.",
+          "description": "A text that shows the value of the right side of a failed `!=`. A string has its quotes, as code writes it. It is project text and may hold control characters.",
           "type": "string",
           "sourceText": true
         }

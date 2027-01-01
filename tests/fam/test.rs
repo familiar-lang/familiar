@@ -408,12 +408,15 @@ test     "never ends" {
     assert_eq!((full.code, full.stderr.as_str()), (1, ""));
     insta::assert_snapshot!("test_json", full.stdout);
 
-    let mut passes = full.report();
-    passes["tests"].as_array_mut().unwrap().truncate(1);
-    for args in [["test", "passes", "--json"], ["test", "--json", "passes"]] {
+    for (args, count) in [
+        (["test", "passes", "--json"], 1),
+        (["test", "--json", "no test"], 0),
+    ] {
+        let mut chosen = full.report();
+        chosen["tests"].as_array_mut().unwrap().truncate(count);
         let run = fam(dir.path(), &args);
         assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{args:?}");
-        assert_eq!(run.report(), passes, "{args:?}");
+        assert_eq!(run.report(), chosen, "{args:?}");
     }
 }
 
@@ -431,12 +434,11 @@ fn json_of_a_run_that_passes_exits_0() {
 #[test]
 fn json_leaves_the_tests_out_when_a_problem_stops_them() {
     let dir = project(&[("a.fam", PASSES), ("b.fam", b"say\n")]);
-    let check = fam(dir.path(), &["check", "--json"]);
     let run = fam(dir.path(), &["test", "--json"]);
-    assert_eq!(
-        (run.code, run.stdout, run.stderr.as_str()),
-        (1, check.stdout, "")
-    );
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    let (report, check) = (run.report(), fam(dir.path(), &["check", "--json"]).report());
+    assert_eq!(report["problems"], check["problems"]);
+    assert_eq!(report.get("tests"), None);
 }
 
 #[test]
