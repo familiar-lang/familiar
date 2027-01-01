@@ -1,0 +1,9 @@
+---
+source: tests/fam/test.rs
+expression: run.stdout
+---
+pass  a.fam:1  It "greets"
+fail  a.fam:9  It "greets" twice
+      a.fam:10  The condition is `false`.
+
+2 of 3 tests: 1 passed, 1 failed

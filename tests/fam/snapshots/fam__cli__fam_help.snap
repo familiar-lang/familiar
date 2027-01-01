@@ -7,7 +7,7 @@ Usage: fam <command> [options]
 Commands:
   check  Reports every problem
   fmt    Writes every file in the one format
-  test   Runs the project's tests
+  test   Runs the project's tests, or those whose name contains a text
 
 Options:
   -h, --help  Prints help

@@ -62,16 +62,18 @@ fn as_code(value: &Value) -> String {
     }
 }
 
-/// The lines below the tests.
-pub(crate) fn summary(results: &[TestResult]) -> String {
+/// The lines below the tests. `chosen_from` is the number of tests in the project when a text chose among them, and `None` on a full run.
+pub(crate) fn summary(results: &[TestResult], chosen_from: Option<usize>) -> String {
     let passed = results.iter().filter(|result| result.passed()).count();
     let failed = results.iter().filter(|result| !result.passed()).count();
-    let count = match results.len() {
-        0 => "no tests".to_owned(),
-        count => format!(
-            "\n{}: {passed} passed, {failed} failed",
-            counted(count, "test")
-        ),
+    let ended = format!("{passed} passed, {failed} failed");
+    if let Some(all) = chosen_from {
+        return format!("\n{} of {}: {ended}\n", results.len(), counted(all, "test"));
+    }
+    let count = if results.is_empty() {
+        "no tests".to_owned()
+    } else {
+        format!("\n{}: {ended}", counted(results.len(), "test"))
     };
     format!(
         "{count}\ncaller refusals: 0 of 0 covered, 0 on routes and 0 in caller functions\nchecks of the caller: 0 of 0 make a difference\n"

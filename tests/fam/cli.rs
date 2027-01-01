@@ -10,11 +10,13 @@ fn check_in_a_project_folder_prints_no_problems_and_exits_0() {
 }
 
 #[test]
-fn check_outside_a_project_is_a_tool_error() {
+fn a_command_outside_a_project_names_itself() {
     let dir = tempfile::tempdir().unwrap();
-    let run = fam(dir.path(), &["check"]);
-    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
-    insta::assert_snapshot!("check_outside_a_project", run.stderr);
+    for command in ["check", "fmt", "test"] {
+        let run = fam(dir.path(), &[command]);
+        assert_eq!((run.code, run.stdout.as_str()), (2, ""));
+        insta::assert_snapshot!(format!("{command}_outside_a_project"), run.stderr);
+    }
 }
 
 #[cfg(unix)]
@@ -215,19 +217,14 @@ fn fam_help_prints_the_commands_outside_a_project() {
 #[test]
 fn a_command_help_prints_its_options_outside_a_project() {
     let dir = tempfile::tempdir().unwrap();
-    let run = fam(dir.path(), &["check", "--help"]);
-    assert_eq!((run.code, run.stderr.as_str()), (0, ""));
-    insta::assert_snapshot!("check_help", run.stdout);
-    let short = fam(dir.path(), &["check", "-h"]);
-    assert_eq!((short.code, short.stderr.as_str()), (0, ""));
-    assert_eq!(short.stdout, run.stdout);
-
-    let run = fam(dir.path(), &["fmt", "--help"]);
-    assert_eq!((run.code, run.stderr.as_str()), (0, ""));
-    insta::assert_snapshot!("fmt_help", run.stdout);
-    let short = fam(dir.path(), &["fmt", "-h"]);
-    assert_eq!((short.code, short.stderr.as_str()), (0, ""));
-    assert_eq!(short.stdout, run.stdout);
+    for command in ["check", "fmt", "test"] {
+        let run = fam(dir.path(), &[command, "--help"]);
+        assert_eq!((run.code, run.stderr.as_str()), (0, ""));
+        insta::assert_snapshot!(format!("{command}_help"), run.stdout);
+        let short = fam(dir.path(), &[command, "-h"]);
+        assert_eq!((short.code, short.stderr.as_str()), (0, ""));
+        assert_eq!(short.stdout, run.stdout);
+    }
 }
 
 #[test]
@@ -389,35 +386,27 @@ fn fmt_takes_only_help_and_no_arguments() {
 }
 
 #[test]
-fn fmt_outside_a_project_names_fam_fmt() {
+fn test_takes_help_and_one_text() {
     let dir = tempfile::tempdir().unwrap();
-    let run = fam(dir.path(), &["fmt"]);
-    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
-    insta::assert_snapshot!("fmt_outside_a_project", run.stderr);
-}
-
-#[test]
-fn test_takes_only_help_and_no_arguments() {
-    let dir = tempfile::tempdir().unwrap();
-    let run = fam(dir.path(), &["test", "--help"]);
+    let run = fam(dir.path(), &["test", "greets", "--help"]);
     assert_eq!((run.code, run.stderr.as_str()), (0, ""));
     insta::assert_snapshot!("test_help", run.stdout);
-    let short = fam(dir.path(), &["test", "-h"]);
-    assert_eq!((short.code, short.stderr.as_str()), (0, ""));
-    assert_eq!(short.stdout, run.stdout);
 
     let run = fam(dir.path(), &["test", "--all"]);
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
     insta::assert_snapshot!("test_unknown_option", run.stderr);
-    let run = fam(dir.path(), &["test", "hello.fam"]);
-    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
-    insta::assert_snapshot!("test_takes_no_arguments", run.stderr);
-}
-
-#[test]
-fn test_outside_a_project_names_fam_test() {
-    let dir = tempfile::tempdir().unwrap();
-    let run = fam(dir.path(), &["test"]);
-    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
-    insta::assert_snapshot!("test_outside_a_project", run.stderr);
+    let second = fam(dir.path(), &["test", "it", "greets"]);
+    assert_eq!((second.code, second.stdout.as_str()), (2, ""));
+    insta::assert_snapshot!("test_takes_one_text", second.stderr);
+    for args in [
+        &["test", "it", "greets", "--help"][..],
+        &["test", "", "greets"],
+    ] {
+        let run = fam(dir.path(), args);
+        assert_eq!(
+            (run.code, run.stdout.as_str(), run.stderr.as_str()),
+            (2, "", second.stderr.as_str()),
+            "{args:?}"
+        );
+    }
 }

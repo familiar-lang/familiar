@@ -2,4 +2,4 @@
 source: tests/fam/test.rs
 expression: run.stderr
 ---
-fam: can't run a string with a `{` in it yet, at a.fam:7, which the test at a.fam:5 reaches, so no test ran. Comment that test out to run the others.
+fam: can't run a string with a `{` in it yet, at a.fam:7, which the test at a.fam:5 reaches, so no test ran. `fam test <text>` runs only the tests whose name contains the text.
