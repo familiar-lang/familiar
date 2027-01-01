@@ -119,13 +119,15 @@ fn a_failed_write_exits_2() {
     ] {
         let args: Vec<OsString> = args.iter().map(OsString::from).collect();
         let mut err = Vec::new();
-        assert_eq!(run(&args, dir.path(), &mut Closed, &mut err), 2);
+        let code = run(&args, dir.path(), &mut Closed, &mut err);
+        assert_eq!(code, 2, "{args:?}");
         assert_eq!(
             String::from_utf8(err).unwrap(),
             "fam: can't write to stdout. Check that it is open, then run `fam` again.\n",
             "{args:?}"
         );
-        assert_eq!(run(&args, dir.path(), &mut Closed, &mut Closed), 2);
+        let code = run(&args, dir.path(), &mut Closed, &mut Closed);
+        assert_eq!(code, 2, "{args:?}");
     }
 }
 

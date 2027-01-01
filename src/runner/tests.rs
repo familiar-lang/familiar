@@ -25,7 +25,7 @@ fn result(cause: Option<Cause<'static>>) -> TestResult<'static> {
     });
     TestResult {
         name: "a",
-        location: Location::line("a.fam", 1),
+        location: ("a.fam", at(1, 10)),
         failure,
     }
 }

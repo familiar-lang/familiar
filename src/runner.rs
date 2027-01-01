@@ -3,7 +3,7 @@ use std::fmt::{self, Write as _};
 use serde::{Serialize, Serializer};
 
 use crate::machine::{self, Cause, Failure, Operator, Program, Test, Value};
-use crate::problems::{Location, POSITION_ENCODING, Problem, Report, counted, escape};
+use crate::problems::{Location, POSITION_ENCODING, Position, Problem, Report, counted, escape};
 
 #[cfg(test)]
 mod tests;
@@ -49,7 +49,9 @@ pub(crate) struct TestResult<'a> {
     #[cfg_attr(test, schemars(extend("sourceText" = true)))]
     name: &'a str,
     /// Where the test's name stands.
-    location: Location,
+    #[serde(serialize_with = "as_location")]
+    #[cfg_attr(test, schemars(with = "Location"))]
+    location: (&'a str, Position),
     /// Why the test failed. It is left out when the test passed.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, schemars(with = "TestFailure"))]
@@ -60,7 +62,7 @@ pub(crate) struct TestResult<'a> {
 pub(crate) fn run<'a>(program: &'a Program, test: &'a Test) -> TestResult<'a> {
     TestResult {
         name: &test.name,
-        location: Location::of(&test.code.path, test.position),
+        location: (&test.code.path, test.position),
         failure: machine::run(program, test).map(TestFailure::new),
     }
 }
@@ -73,13 +75,23 @@ impl TestResult<'_> {
     /// The test's line, and below it why the test failed.
     pub(crate) fn text(&self) -> String {
         let result = if self.passed() { "pass" } else { "fail" };
+        let (path, position) = self.location;
+        let place = Location::of(path, position);
         let name = escape(self.name);
         let failure = self.failure.as_ref().map_or_default(TestFailure::text);
-        format!("{result}  {}  {name}\n{failure}", self.location)
+        format!("{result}  {place}  {name}\n{failure}")
     }
 }
 
-/// Why a test failed.
+/// A result keeps its places as a borrowed path and a position, and each becomes a `Location` only as it is written, since a `Location` copies the path.
+fn as_location<S: Serializer>(
+    &(path, position): &(&str, Position),
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    Location::of(path, position).serialize(serializer)
+}
+
+/// Why a test failed. A later `fam` may show the value of a side in another form, and a long one in part, so don't read a value back from its text.
 #[derive(Serialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 struct TestFailure<'a> {
@@ -87,7 +99,9 @@ struct TestFailure<'a> {
     #[cfg_attr(test, schemars(with = "String"))]
     kind: FailureKind,
     /// Where the `expect` that doesn't hold, or the call that is a fault, stands.
-    location: Location,
+    #[serde(serialize_with = "as_location")]
+    #[cfg_attr(test, schemars(with = "Location"))]
+    location: (&'a str, Position),
     /// Why the test failed, in `fam`'s own words.
     reason: String,
     /// A text that shows the value of the left side of a failed `==`. A string has its quotes, as code writes it. It is project text and may hold control characters.
@@ -119,7 +133,7 @@ impl<'a> TestFailure<'a> {
     fn new(failure: Failure<'a>) -> Self {
         let no_sides = |kind, reason: &str| Self {
             kind,
-            location: Location::of(failure.path, failure.position),
+            location: (failure.path, failure.position),
             reason: reason.to_owned(),
             actual: None,
             expected: None,
@@ -167,7 +181,9 @@ impl<'a> TestFailure<'a> {
             Some(format!("      {name:<8}  {value}\n"))
         })
         .collect();
-        format!("      {}  {start}{}\n{sides}", self.location, self.reason)
+        let (path, position) = self.location;
+        let place = Location::of(path, position);
+        format!("      {place}  {start}{}\n{sides}", self.reason)
     }
 }
 

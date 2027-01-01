@@ -390,7 +390,7 @@ impl Formatter for EscapeControls {
             if c.is_control() {
                 write!(writer, "\\u{:04x}", u32::from(c))?;
             } else {
-                write!(writer, "{c}")?;
+                writer.write_all(c.encode_utf8(&mut [0; 4]).as_bytes())?;
             }
         }
         Ok(())

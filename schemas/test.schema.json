@@ -118,7 +118,7 @@
       ]
     },
     "TestFailure": {
-      "description": "Why a test failed.",
+      "description": "Why a test failed. A later `fam` may show the value of a side in another form, and a long one in part, so don't read a value back from its text.",
       "type": "object",
       "properties": {
         "actual": {
