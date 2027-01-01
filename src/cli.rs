@@ -1,11 +1,13 @@
 use std::ffi::{OsStr, OsString};
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+
+use serde::Serialize;
 
 use crate::checker::{self, CheckedDeclaration};
 use crate::compiler::{self, Unsupported};
-use crate::problems::{Problem, Report, ToolError, escape, listed};
-use crate::runner::{self, TestResult};
+use crate::problems::{self, Problem, Report, ToolError, escape, listed};
+use crate::runner::{self, TestReport, TestResult};
 use crate::syntax::{self, Parse};
 use crate::{fmt, project};
 
@@ -86,7 +88,7 @@ const TEST: Takes = Takes {
     name: "test",
     about: "Runs the project's tests, or those whose name contains a text",
     text: true,
-    options: &[HELP_ROW],
+    options: &[JSON_ROW, HELP_ROW],
     option_advice: "Run `fam test` alone, with a part of a test's name, or with an option",
     argument_advice: "Put a text with spaces in quotes, as in `fam test \"a b\"`",
 };
@@ -237,7 +239,11 @@ fn run_check(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, T
     };
     let root = find_project(cwd, CHECK.name)?;
     let report = check(&root)?;
-    print(out, &if json { report.json() } else { report.text() })?;
+    if json {
+        print_json(out, &report)?;
+    } else {
+        print(out, &report.text())?;
+    }
     Ok(report.exit_code())
 }
 
@@ -272,7 +278,7 @@ fn run_fmt(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, Too
 }
 
 fn run_test(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, ToolError> {
-    let Some(Given { text, .. }) = read_arguments(&TEST, args, out)? else {
+    let Some(Given { json, text }) = read_arguments(&TEST, args, out)? else {
         return Ok(0);
     };
     let text = text.unwrap_or_default();
@@ -280,8 +286,12 @@ fn run_test(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
     let (parses, problems, all_read) = parse_project(&root)?;
     let (report, declarations) = check_parses(&parses, problems, all_read);
     if !report.has_only_format_problems() {
-        let stopped = report.text() + "no test ran, since a problem above stops them\n";
-        print(out, &stopped)?;
+        if json {
+            print_json(out, &TestReport::new(&report, None))?;
+        } else {
+            let stopped = report.text() + "no test ran, since a problem above stops them\n";
+            print(out, &stopped)?;
+        }
         return Ok(report.exit_code());
     }
     let tests: Vec<(usize, &str)> = declarations
@@ -295,25 +305,29 @@ fn run_test(args: &[OsString], cwd: &Path, out: &mut dyn Write) -> Result<u8, To
         .map(|&(index, _)| index)
         .collect();
     let program = compiler::compile(&declarations, &chosen).map_err(cant_run)?;
-    if !report.is_empty() {
+    if !json && !report.is_empty() {
         print(out, &format!("{}\n", report.text()))?;
     }
     let mut results = Vec::new();
     for test in &program.tests {
         let result = runner::run(&program, test);
-        print(out, &result.text())?;
+        if !json {
+            print(out, &result.text())?;
+        }
         results.push(result);
     }
-    let below = if results.is_empty() && !text.is_empty() {
-        format!(
+    if json {
+        print_json(out, &TestReport::new(&report, Some(&results)))?;
+    } else if results.is_empty() && !text.is_empty() {
+        let no_match = format!(
             "no test matched `{}`. `fam test` chooses tests by name, never by file.\n",
             escape(text)
-        )
+        );
+        print(out, &no_match)?;
     } else {
         let chosen_from = (!text.is_empty()).then_some(tests.len());
-        runner::summary(&results, chosen_from)
-    };
-    print(out, &below)?;
+        print(out, &runner::summary(&results, chosen_from))?;
+    }
     let passed = report.is_empty() && !results.is_empty() && results.iter().all(TestResult::passed);
     Ok(u8::from(!passed))
 }
@@ -392,9 +406,16 @@ fn print(stdout: &mut dyn Write, text: &str) -> Result<(), ToolError> {
     stdout
         .write_all(text.as_bytes())
         .and_then(|()| stdout.flush())
-        .map_err(|_| {
-            ToolError::new("can't write to stdout. Check that it is open, then run `fam` again.")
-        })
+        .map_err(cant_write)
+}
+
+/// Flushes `stdout`.
+fn print_json(stdout: &mut dyn Write, report: &impl Serialize) -> Result<(), ToolError> {
+    problems::write_json(stdout, report).map_err(cant_write)
+}
+
+fn cant_write(_: io::Error) -> ToolError {
+    ToolError::new("can't write to stdout. Check that it is open, then run `fam` again.")
 }
 
 pub(crate) fn check(root: &Path) -> Result<Report, ToolError> {

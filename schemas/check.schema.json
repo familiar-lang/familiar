@@ -17,7 +17,7 @@
       "const": "utf-8"
     },
     "problems": {
-      "description": "The problems, ordered by path, then line and column with a whole file first, then code.",
+      "description": "The problems, ordered by path, then line and column with a whole file first, then code. Two of one code at one place stand in the order they were found.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/Problem"
@@ -31,7 +31,7 @@
   ],
   "$defs": {
     "Location": {
-      "description": "Where a problem is: a file, and a line and column in it unless the problem is about the whole file.",
+      "description": "A place in the project: a file, and a line and column in it unless the whole file is meant.",
       "type": "object",
       "properties": {
         "column": {

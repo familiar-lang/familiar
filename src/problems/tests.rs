@@ -1,7 +1,10 @@
 use serde_json::{Value, json};
 use strum::IntoEnumIterator;
 
-use super::{Code, LineStarts, Location, Position, Problem, Report, block, escape, listed};
+use super::{
+    Code, LineStarts, Location, Position, Problem, Report, block, escape, listed, write_json,
+};
+use crate::tests::schema;
 
 mod examples;
 
@@ -30,6 +33,15 @@ impl Problem {
 
     pub(crate) fn formatted(&self) -> Option<&str> {
         self.formatted.as_deref()
+    }
+}
+
+impl Report {
+    /// What `--json` prints.
+    fn json(&self) -> String {
+        let mut out = Vec::new();
+        write_json(&mut out, self).unwrap();
+        String::from_utf8(out).unwrap()
     }
 }
 
@@ -268,29 +280,14 @@ fn an_empty_formatted_line_is_an_empty_string_in_json() {
     assert!(json.contains(r#""formatted":"""#), "{json}");
 }
 
-/// Pretty-printed with a final LF.
-fn generated_schema() -> String {
-    let schema = schemars::schema_for!(Report);
-    format!("{}\n", serde_json::to_string_pretty(&schema).unwrap())
-}
-
-fn schema_file_validator() -> jsonschema::Validator {
-    let schema: Value = serde_json::from_str(SCHEMA_FILE).unwrap();
-    jsonschema::validator_for(&schema).unwrap()
-}
-
 #[test]
 fn the_schema_file_matches_the_report() {
-    let generated = generated_schema();
-    assert!(
-        SCHEMA_FILE == generated,
-        "schemas/check.schema.json differs from the schema the report types give. Copy this into it:\n{generated}"
-    );
+    schema::assert_matches::<Report>("check", SCHEMA_FILE);
 }
 
 #[test]
 fn the_schema_fixes_the_version_the_unit_and_the_code_shape() {
-    let schema: Value = serde_json::from_str(&generated_schema()).unwrap();
+    let schema: Value = serde_json::from_str(SCHEMA_FILE).unwrap();
     let properties = &schema["properties"];
     assert_eq!(properties["formatVersion"]["const"], 1);
     assert_eq!(properties["positionEncoding"]["const"], "utf-8");
@@ -314,7 +311,7 @@ fn the_schema_fixes_the_version_the_unit_and_the_code_shape() {
 
 #[test]
 fn json_output_matches_the_schema() {
-    let validator = schema_file_validator();
+    let validator = schema::validator(SCHEMA_FILE);
     let parse = |json: &str| -> Value { serde_json::from_str(json).unwrap() };
     let clean = Report::new(Vec::new()).json();
     let positioned = Report::new(vec![problem(Code::NotUtf8, "a.fam", true)]).json();
@@ -346,7 +343,7 @@ fn json_output_matches_the_schema() {
 
 #[test]
 fn the_schema_rejects_half_a_position_and_accepts_every_code() {
-    let validator = schema_file_validator();
+    let validator = schema::validator(SCHEMA_FILE);
     let positioned = Report::new(vec![problem(Code::NotUtf8, "a.fam", true)]).json();
     for key in ["line", "column"] {
         let mut half: Value = serde_json::from_str(&positioned).unwrap();

@@ -2,4 +2,4 @@
 source: tests/fam/cli.rs
 expression: run.stderr
 ---
-fam: unknown option `--all` for `test`. Run `fam test` alone, with a part of a test's name, or with an option: `--help`.
+fam: unknown option `--all` for `test`. Run `fam test` alone, with a part of a test's name, or with an option: `--json` or `--help`.

@@ -7,4 +7,5 @@ Runs the project's tests, or those whose name contains a text
 Usage: fam test [text] [options]
 
 Options:
+  --json      Prints the report as JSON
   -h, --help  Prints help

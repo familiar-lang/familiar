@@ -1,7 +1,8 @@
-use std::fmt::{self, Write as _};
-use std::io::Write;
+use std::fmt;
+use std::io::{self, BufWriter, Write};
 
 use serde::Serialize;
+use serde_json::ser::{Formatter, Serializer};
 
 #[cfg(test)]
 mod tests;
@@ -10,7 +11,7 @@ const TOOL_ERROR_EXIT_CODE: u8 = 2;
 
 const JSON_FORMAT_VERSION: u32 = 1;
 
-const POSITION_ENCODING: &str = "utf-8";
+pub(crate) const POSITION_ENCODING: &str = "utf-8";
 
 /// The width of the margin left of a problem's reason and its rows.
 const MARGIN: usize = 9;
@@ -164,7 +165,7 @@ impl LineStarts {
     }
 }
 
-/// Where a problem is: a file, and a line and column in it unless the problem is about the whole file.
+/// A place in the project: a file, and a line and column in it unless the whole file is meant.
 // The derived order is the report's order: by the path's bytes, then by position, a whole file first.
 #[derive(PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
@@ -325,7 +326,7 @@ pub(crate) struct Report {
     /// The unit a column counts, by LSP's name for it.
     #[cfg_attr(test, schemars(extend("const" = POSITION_ENCODING)))]
     position_encoding: &'static str,
-    /// The problems, ordered by path, then line and column with a whole file first, then code.
+    /// The problems, ordered by path, then line and column with a whole file first, then code. Two of one code at one place stand in the order they were found.
     problems: Vec<Problem>,
 }
 
@@ -350,26 +351,8 @@ impl Report {
         format!("{blocks}{count}\n")
     }
 
-    /// One line, with every control character escaped.
-    #[expect(
-        clippy::expect_used,
-        reason = "no `Serialize` impl here fails, and every key is a field name"
-    )]
-    pub(crate) fn json(&self) -> String {
-        let json = serde_json::to_string(self).expect("the report's types always serialize");
-        // serde_json escapes the C0 controls but writes DEL and the C1 controls raw.
-        // Outside strings the output holds only JSON's own ASCII punctuation, letters and digits, so this rewrites only text inside strings.
-        let mut escaped = String::with_capacity(json.len().saturating_add(1));
-        for c in json.chars() {
-            if matches!(c, '\u{7f}'..='\u{9f}') {
-                // Writing to a `String` never fails.
-                let _ = write!(escaped, "\\u{:04x}", u32::from(c));
-            } else {
-                escaped.push(c);
-            }
-        }
-        escaped.push('\n');
-        escaped
+    pub(crate) fn problems(&self) -> &[Problem] {
+        &self.problems
     }
 
     pub(crate) fn is_empty(&self) -> bool {
@@ -383,6 +366,35 @@ impl Report {
 
     pub(crate) fn exit_code(&self) -> u8 {
         u8::from(!self.is_empty())
+    }
+}
+
+/// Writes `report` as one line, through a buffer, and flushes `out`.
+/// The types of a report always serialize, so an error is a failed write.
+pub(crate) fn write_json(out: &mut dyn Write, report: &impl Serialize) -> io::Result<()> {
+    let mut out = BufWriter::new(out);
+    report.serialize(&mut Serializer::with_formatter(&mut out, EscapeControls))?;
+    out.write_all(b"\n")?;
+    out.flush()
+}
+
+/// Escapes DEL and the C1 controls, which `serde_json` writes raw. It escapes the C0 controls itself, so no fragment holds one.
+struct EscapeControls;
+
+impl Formatter for EscapeControls {
+    fn write_string_fragment<W: ?Sized + Write>(
+        &mut self,
+        writer: &mut W,
+        fragment: &str,
+    ) -> io::Result<()> {
+        let mut rest = fragment;
+        while let Some(control) = rest.chars().find(|c| c.is_control())
+            && let Some((plain, after)) = rest.split_once(control)
+        {
+            write!(writer, "{plain}\\u{:04x}", u32::from(control))?;
+            rest = after;
+        }
+        writer.write_all(rest.as_bytes())
     }
 }
 

@@ -176,6 +176,12 @@ fn control_characters_in_a_name_and_a_side_are_escaped() {
       expected  "b"
 "#;
     assert!(run.stdout.starts_with(failed), "{:?}", run.stdout);
+
+    let run = fam(dir.path(), &["test", "--json"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    for field in [r#""name":"a\u001bb""#, r#""actual":"\"a\u007fb\"""#] {
+        assert!(run.stdout.contains(field), "{:?}", run.stdout);
+    }
 }
 
 #[test]
@@ -193,6 +199,10 @@ test "holds a brace" {
     let run = fam(dir.path(), &["test"]);
     assert_eq!((run.code, run.stdout.as_str()), (2, ""));
     insta::assert_snapshot!("test_cant_run", run.stderr);
+
+    let json = fam(dir.path(), &["test", "--json"]);
+    assert_eq!((json.code, json.stdout.as_str()), (2, ""));
+    assert_eq!(json.stderr, run.stderr);
 }
 
 #[test]
@@ -372,4 +382,97 @@ fn a_function_is_tested_end_to_end() {
     let run = fam(dir.path(), &["test"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
     insta::assert_snapshot!("test_end_to_end", run.stdout);
+}
+
+#[test]
+fn json_gives_the_problems_and_how_each_test_ended() {
+    let source = r#"function f() -> Bool
+{
+    return f()
+}
+
+test     "passes" {
+  expect true
+}
+
+test     "fails" {
+    expect "a \"b\"" == "a"
+}
+
+test     "never ends" {
+    expect f()
+}
+"#;
+    let dir = project(&[("a.fam", source.as_bytes())]);
+    let full = fam(dir.path(), &["test", "--json"]);
+    assert_eq!((full.code, full.stderr.as_str()), (1, ""));
+    insta::assert_snapshot!("test_json", full.stdout);
+
+    let mut passes = full.report();
+    passes["tests"].as_array_mut().unwrap().truncate(1);
+    for args in [["test", "passes", "--json"], ["test", "--json", "passes"]] {
+        let run = fam(dir.path(), &args);
+        assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{args:?}");
+        assert_eq!(run.report(), passes, "{args:?}");
+    }
+}
+
+#[test]
+fn json_of_a_run_that_passes_exits_0() {
+    let dir = project(&[("a.fam", PASSES)]);
+    let run = fam(dir.path(), &["test", "--json"]);
+    let line = r#"{"formatVersion":1,"positionEncoding":"utf-8","problems":[],"tests":[{"name":"passes","location":{"path":"a.fam","line":1,"column":10}}]}"#;
+    assert_eq!(
+        (run.code, run.stdout, run.stderr.as_str()),
+        (0, format!("{line}\n"), "")
+    );
+}
+
+#[test]
+fn json_leaves_the_tests_out_when_a_problem_stops_them() {
+    let dir = project(&[("a.fam", PASSES), ("b.fam", b"say\n")]);
+    let check = fam(dir.path(), &["check", "--json"]);
+    let run = fam(dir.path(), &["test", "--json"]);
+    assert_eq!(
+        (run.code, run.stdout, run.stderr.as_str()),
+        (1, check.stdout, "")
+    );
+}
+
+#[test]
+fn json_of_a_run_with_no_test_has_an_empty_list() {
+    let line = r#"{"formatVersion":1,"positionEncoding":"utf-8","problems":[],"tests":[]}"#;
+    for (source, args) in [
+        (FORMATTED.as_bytes(), &["test", "--json"][..]),
+        (PASSES, &["test", "--json", "hello"]),
+    ] {
+        let dir = project(&[("a.fam", source)]);
+        let run = fam(dir.path(), args);
+        assert_eq!(
+            (run.code, run.stdout, run.stderr.as_str()),
+            (1, format!("{line}\n"), ""),
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
+fn a_long_name_and_a_long_side_stand_whole() {
+    let (name, side) = ("n".repeat(5_000), "s".repeat(5_000));
+    let source = format!("test     \"{name}\" {{\n    expect \"{side}\" == \"b\"\n}}\n");
+    let dir = project(&[("a.fam", source.as_bytes())]);
+    let run = fam(dir.path(), &["test"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    for line in [
+        format!("fail  a.fam:1  {name}\n"),
+        format!("actual    \"{side}\"\n"),
+    ] {
+        assert!(run.stdout.contains(&line), "{}", run.stdout);
+    }
+
+    let run = fam(dir.path(), &["test", "--json"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    let test = &run.report()["tests"][0];
+    assert_eq!(test["name"], name);
+    assert_eq!(test["failure"]["actual"], format!("\"{side}\""));
 }
