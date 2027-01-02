@@ -113,13 +113,12 @@ pub fn format(bytes: &[u8]) {
     }
 }
 
-/// Runs the checker on the source that the bytes build from whole lines, so that most short ones have no problem from parsing, and again on the text that `fam fmt` would write for it, unless that is over the limit on size.
+/// Runs the checker on the source that the bytes build, and again on the text that `fam fmt` would write for it, unless that is over the limit on size.
 /// When the source has no problem but its format, the compiler runs on each of its functions and tests alone, so a form that can't run yet in one hides nothing in the others.
 ///
 /// # Panics
 ///
-/// Only when `source` would, when the two texts don't give the same problems in the same order, or when the compiler finds a name or a call with no meaning or compiles a function that returns nothing.
-/// Of two problems, only the codes and the words are compared, since formatting moves the places.
+/// Only when `source` would, when the two texts don't give problems with the same codes and words in the same order, or when the compiler finds a name or a call with no meaning or compiles a function that returns nothing.
 pub fn check(bytes: &[u8]) {
     let source = built(bytes);
     let parse = syntax::parse(PATH, &source);

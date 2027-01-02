@@ -112,14 +112,8 @@ fn a_location_escapes_control_characters_in_its_path() {
     );
 }
 
-/// At line 1 column 1 when `positioned`, or about the whole file.
-fn problem(code: Code, path: &str, positioned: bool) -> Problem {
-    let location = if positioned {
-        Location::line(path, 1)
-    } else {
-        Location::file(path)
-    };
-    Problem::new(code, location, "the reason")
+fn problem(code: Code, path: &str) -> Problem {
+    Problem::new(code, Location::line(path, 1), "the reason")
 }
 
 #[test]
@@ -214,7 +208,7 @@ fn a_brace_is_a_brace_in_a_problem_with_no_names() {
 #[test]
 fn json_escapes_all_of_del_and_c1_and_nothing_past_them() {
     let path = "\t\u{1b}~\u{7f}\u{80}\u{9f}\u{a0}é";
-    let json = Report::new(vec![problem(Code::NotUtf8, path, true)]).json();
+    let json = Report::new(vec![problem(Code::NotUtf8, path)]).json();
     let expected = format!(r#""path":"\t\u001b~\u007f\u0080\u009f{}é""#, '\u{a0}');
     assert!(json.contains(&expected), "{json}");
 }
@@ -264,10 +258,11 @@ fn json_output_matches_the_schema() {
     let validator = schema::validator(SCHEMA_FILE);
     let parse = |json: &str| -> Value { serde_json::from_str(json).unwrap() };
     let clean = Report::new(Vec::new()).json();
-    let positioned = Report::new(vec![problem(Code::NotUtf8, "a.fam", true)]).json();
-    let whole_file = Report::new(vec![problem(Code::Link, "a.fam", false)]).json();
+    let positioned = Report::new(vec![problem(Code::NotUtf8, "a.fam")]).json();
+    let whole_file = Problem::new(Code::Link, Location::file("a.fam"), "the reason");
+    let whole_file = Report::new(vec![whole_file]).json();
     let format = Report::new(vec![Problem::format(Location::line("a.fam", 1), "a")]).json();
-    let clash = problem(Code::NameClash, "b.fam", true)
+    let clash = problem(Code::NameClash, "b.fam")
         .naming("f")
         .seeing(Location::line("a.fam", 1));
     let clash = Report::new(vec![clash]).json();
@@ -288,7 +283,7 @@ fn json_output_matches_the_schema() {
 #[test]
 fn the_schema_rejects_half_a_position_and_accepts_every_code() {
     let validator = schema::validator(SCHEMA_FILE);
-    let positioned = Report::new(vec![problem(Code::NotUtf8, "a.fam", true)]).json();
+    let positioned = Report::new(vec![problem(Code::NotUtf8, "a.fam")]).json();
     for key in ["line", "column"] {
         let mut half: Value = serde_json::from_str(&positioned).unwrap();
         let location = half["problems"][0]["location"].as_object_mut().unwrap();
@@ -296,12 +291,7 @@ fn the_schema_rejects_half_a_position_and_accepts_every_code() {
         assert!(!validator.is_valid(&half), "{half}");
     }
 
-    let every_code = Report::new(
-        Code::iter()
-            .map(|code| problem(code, "a.fam", true))
-            .collect(),
-    )
-    .json();
+    let every_code = Report::new(Code::iter().map(|code| problem(code, "a.fam")).collect()).json();
     let instance: Value = serde_json::from_str(&every_code).unwrap();
     let result = validator.validate(&instance);
     assert!(result.is_ok(), "{every_code}: {result:?}");

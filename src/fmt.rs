@@ -48,11 +48,7 @@ pub(crate) fn check(text: &str, parse: &Parse) -> Option<Problem> {
         .take_while(|(had, wanted)| had == wanted)
         .count();
     // Past the end of the formatted text, the line shown is empty.
-    let line = formatted
-        .split_inclusive('\n')
-        .nth(same)
-        .unwrap_or_default();
-    let line = line.strip_suffix('\n').unwrap_or(line);
+    let line = formatted.lines().nth(same).unwrap_or_default();
     // Only a first line can start with the byte order mark, and both texts have it or neither does, so only the line shown leaves it out.
     let line = line.strip_prefix(BYTE_ORDER_MARK).unwrap_or(line);
     Some(Problem::format(Location::line(&parse.path, same + 1), line))

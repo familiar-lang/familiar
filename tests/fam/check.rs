@@ -222,7 +222,6 @@ fn fam_in_root_and_notes(root: &Path, args: &[&str]) -> Run {
 
 #[test]
 fn check_reads_a_project_end_to_end() {
-    // The README's quick start has this source from `perf/hello`, the `language` line and what `fam check` and `fam test` print for them. Change them together.
     let hello = include_str!("../../perf/hello/hello.fam");
     let dir = project(&[
         ("hello.fam", hello.as_bytes()),
@@ -250,6 +249,13 @@ checks of the caller: 0 of 0 make a difference
         (run.code, run.stdout.as_str(), run.stderr.as_str()),
         (0, passed, "")
     );
+    let readme = include_str!("../../README.md");
+    for text in [hello, passed] {
+        assert!(
+            readme.contains(text),
+            "not in the README's quick start:\n{text}"
+        );
+    }
 
     let broken = r#"say hello
 

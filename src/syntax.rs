@@ -85,6 +85,7 @@ fn continues_name(c: char) -> bool {
 pub(crate) struct Parse {
     pub(crate) path: Rc<str>,
     pub(crate) tree: Tree,
+    /// `fmt` formats a parse with none, so they are taken out only after it was asked.
     pub(crate) problems: Vec<Problem>,
     lines: LineStarts,
 }

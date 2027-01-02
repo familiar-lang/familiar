@@ -151,16 +151,12 @@ fn a_failed_flush_exits_2() {
 fn each_test_prints_as_it_ends_and_a_failed_write_ends_the_run() {
     let fails = b"test \"fails\" {\n    expect false\n}\n";
     let dir = project(&[("a.fam", fails), ("b.fam", PASSES)]);
-    let (_, report, _) = call(&[OsString::from("check")], dir.path());
     let (_, printed, _) = call(&[OsString::from("test")], dir.path());
-    let last = "pass  b.fam:1  passes\n";
-    let (_, below) = printed.split_once(last).unwrap();
-    let texts = [
-        &format!("{report}\n"),
-        "fail  a.fam:1  fails\n      a.fam:2  The condition is `false`.\n",
-        last,
-        below,
-    ];
+    let fail = "fail  a.fam:1  fails\n      a.fam:2  The condition is `false`.\n";
+    let pass = "pass  b.fam:1  passes\n";
+    let (above, rest) = printed.split_once(fail).unwrap();
+    let below = rest.strip_prefix(pass).unwrap();
+    let texts = [above, fail, pass, below];
     for fails_at in 1..=texts.len() {
         let mut out = Flushes {
             fails_at,
@@ -186,6 +182,11 @@ fn an_argument_that_isnt_unicode_is_a_tool_error() {
         vec![not_unicode()],
         vec![OsString::from("check"), not_unicode()],
         vec![OsString::from("test"), not_unicode()],
+        vec![
+            OsString::from("check"),
+            OsString::from("--json"),
+            not_unicode(),
+        ],
     ] {
         let (code, out, err) = call(&args, dir.path());
         assert_eq!((code, out.as_str()), (2, ""));
@@ -194,14 +195,6 @@ fn an_argument_that_isnt_unicode_is_a_tool_error() {
             "fam: an argument isn't valid Unicode. Pass each argument as Unicode text.\n"
         );
     }
-    let args = [
-        OsString::from("check"),
-        OsString::from("--json"),
-        not_unicode(),
-    ];
-    let (code, _, err) = call(&args, dir.path());
-    assert_eq!(code, 2);
-    assert!(err.contains("isn't valid Unicode"));
 }
 
 #[test]
