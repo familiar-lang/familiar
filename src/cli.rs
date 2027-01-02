@@ -449,8 +449,8 @@ fn check_parses(
 /// Runs the steps of a check that need one source alone. `problems` gains what they find, and the parse keeps none of it.
 pub(crate) fn parse(path: &str, text: &str, problems: &mut Vec<Problem>) -> Parse {
     let mut parse = syntax::parse(path, text);
-    problems.append(&mut parse.problems);
     problems.extend(fmt::check(text, &parse));
+    problems.append(&mut parse.problems);
     parse
 }
 

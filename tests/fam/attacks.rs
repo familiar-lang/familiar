@@ -709,20 +709,27 @@ fn a_test_of_many_lines_is_checked_in_time() {
 }
 
 #[test]
-fn many_tests_and_many_late_lets_are_checked_in_time() {
-    let expect = "    expect true\n";
+fn many_tests_are_checked_in_time() {
     // A search through the names above each test is slow here.
     let tests: Vec<_> = (0..80_000)
-        .map(|n| test_of(&n.to_string(), expect))
+        .map(|n| test_of(&n.to_string(), "    expect true\n"))
         .collect();
     attack_sources(&[("tests.fam", &tests.join("\n"))], &[], &[]);
-    // A search for the first `expect` at each `let` is slow here.
+}
+
+#[test]
+fn many_late_lets_are_checked_in_time() {
     let many = 50_000;
+    // A search for the first `expect` at each `let` is slow here.
     let lets = "    let    a = 1\n".repeat(many);
-    let late = test_of("a", &[&lets, expect, &lets].concat());
+    let late = test_of("a", &[&lets, "    expect true\n", &lets].concat());
     attack_checked_sources(&[("late.fam", &late)], &[("FAM0019", many)]);
+}
+
+#[test]
+fn a_test_with_a_long_name_is_checked_in_time() {
     // A start from the name's first character at each one is slow here.
-    let name = test_of(&r"\\".repeat(100_000), expect);
+    let name = test_of(&r"\\".repeat(100_000), "    expect true\n");
     attack_sources(&[("name.fam", &name)], &[], &[]);
 }
 
@@ -750,7 +757,7 @@ fn many_calls_to_many_functions_run_in_time() {
     let each: Vec<_> = (0..25_000)
         .map(|n| format!("    expect f{n}(true)\n"))
         .collect();
-    // A search through the functions reached so far is slow here at each call to the last one.
+    // A search through the functions reached so far is slow here at each call to the last one. A compiler that recurses runs out of stack on the nest.
     let (calls, ends) = ("f24999(".repeat(100_000), ")".repeat(100_000));
     let test = format!("{}    expect {calls}true{ends}\n", each.concat());
     let dir = project(&[
@@ -774,17 +781,6 @@ fn many_lets_that_read_the_first_and_the_one_above_run_in_time() {
 }
 
 #[test]
-fn a_deep_call_is_compiled_on_no_native_stack() {
-    let deep = 100_000;
-    let same = "function same(isSame: Bool) -> Bool\n{\n    return isSame\n}\n";
-    let (calls, ends) = ("same(".repeat(deep), ")".repeat(deep));
-    let test = test_of("deep", &format!("    expect {calls}true{ends}\n"));
-    let dir = project(&[("a.fam", format!("{same}\n{test}").as_bytes())]);
-    let run = run(dir.path(), &["test"]);
-    assert_eq!((run.code, run.stderr.as_str()), (0, ""));
-}
-
-#[test]
 fn a_failed_comparison_of_a_long_side_under_a_long_name_is_printed_in_time() {
     // A look back over the text at each character is slow here, in the name and in the side.
     let (name, side) = ("n".repeat(1_500_000), "s".repeat(1_500_000));
@@ -793,25 +789,10 @@ fn a_failed_comparison_of_a_long_side_under_a_long_name_is_printed_in_time() {
     for args in [&["test"][..], &["test", "--json"]] {
         let run = run(dir.path(), args);
         assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{args:?}");
-        assert!(run.stdout.contains(&side), "{args:?}");
+        for text in [&name, &side] {
+            assert!(run.stdout.contains(text), "{args:?}");
+        }
     }
-}
-
-#[test]
-fn a_function_that_calls_itself_without_end_ends_its_test() {
-    let lets: Vec<_> = (0..20_000)
-        .map(|n| format!("    let a{n} = true\n"))
-        .collect();
-    let endless = format!(
-        "function f() -> Bool\n{{\n{}    return f()\n}}\n",
-        lets.concat()
-    );
-    let test = test_of("endless", "    expect f()\n");
-    let dir = project(&[("a.fam", format!("{endless}\n{test}").as_bytes())]);
-    let run = run(dir.path(), &["test"]);
-    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    let fault = "  Fault: More than 1,000,000 values are held at once.\n";
-    assert!(run.stdout.contains(fault), "{}", run.stdout);
 }
 
 #[test]

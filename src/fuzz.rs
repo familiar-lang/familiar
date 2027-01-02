@@ -118,12 +118,12 @@ pub fn format(bytes: &[u8]) {
 ///
 /// # Panics
 ///
-/// Only when `source` would, when the two texts don't give the same problems, or when the compiler finds a name or a call with no meaning or compiles a function that returns nothing.
+/// Only when `source` would, when the two texts don't give problems with the same codes and words in the same order, or when the compiler finds a name or a call with no meaning or compiles a function that returns nothing.
 pub fn check(bytes: &[u8]) {
     let source = built(bytes);
     let parse = syntax::parse(PATH, &source);
     let before = checked(&source, &parse);
-    if parse.is_whole() && before.problems.is_empty() {
+    if parse.problems.is_empty() && before.problems.is_empty() {
         for (root, declaration) in before.declarations.iter().enumerate() {
             let tree = &declaration.parse.tree;
             let returns_nothing = tree.kind(declaration.id) == NodeKind::Function

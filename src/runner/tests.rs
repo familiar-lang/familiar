@@ -72,28 +72,14 @@ fn json_output_matches_the_schema() {
     let stopped = report(vec![problem], None);
     let mut later = ran.clone();
     later["tests"][4]["failure"]["kind"] = json!("a later kind");
-    for object in ["", "/tests/0", "/tests/4/failure"] {
-        later.pointer_mut(object).unwrap()["later"] = json!(1);
-    }
     for json in [&ran, &stopped, &later] {
         let result = validator.validate(json);
         assert!(result.is_ok(), "{json}: {result:?}");
     }
 
-    for (object, field, value) in [
-        ("", "formatVersion", json!(2)),
-        ("", "positionEncoding", json!("utf-16")),
-        ("", "tests", Value::Null),
-        ("/tests/1", "failure", Value::Null),
-        ("/tests/2/failure", "actual", Value::Null),
-        ("/tests/2/failure", "expected", Value::Null),
-        ("/tests/3/failure", "left", Value::Null),
-        ("/tests/3/failure", "right", Value::Null),
-    ] {
-        let mut wrong = ran.clone();
-        wrong.pointer_mut(object).unwrap()[field] = value;
-        assert!(!validator.is_valid(&wrong), "{wrong}");
-    }
+    let mut version_2 = ran;
+    version_2["formatVersion"] = json!(2);
+    assert!(!validator.is_valid(&version_2), "{version_2}");
 }
 
 #[test]

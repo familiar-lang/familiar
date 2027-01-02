@@ -1,6 +1,6 @@
 // Tests of the values that a test writes itself. A test whose name starts with `fails` fails.
 
-test     "true, and strings" {
+test     "true and strings, below a name with a {brace}" {
     expect true
     expect "a" == "a"
     expect "\\\"" != "\\"

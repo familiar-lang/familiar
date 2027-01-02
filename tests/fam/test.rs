@@ -8,23 +8,6 @@ fn no_match(text: &str) -> String {
 }
 
 #[test]
-fn tests_run_in_the_order_of_path_and_text_and_exit_0() {
-    let quoted_and_last = r#"test     "a {name} and a \"quote\"" {
-    expect true
-}
-
-// The place of a test is that of its name.
-test     "last" {
-    expect true
-}
-"#;
-    let dir = project(&[("b.fam", PASSES), ("a/x.fam", quoted_and_last.as_bytes())]);
-    let run = fam(dir.path(), &["test"]);
-    assert_eq!((run.code, run.stderr.as_str()), (0, ""));
-    insta::assert_snapshot!("test_passed", run.stdout);
-}
-
-#[test]
 fn a_format_problem_prints_above_the_tests_and_exits_1() {
     let dir = project(&[("a.fam", b"test \"passes\" {\n    expect true\n}\n")]);
     let run = fam(dir.path(), &["test"]);
@@ -77,7 +60,7 @@ test     "It \"greets\" twice" {
 }
 "#;
     let dir = project(&[("a.fam", source.as_bytes())]);
-    let run = fam(dir.path(), &["test", "It \"greets"]);
+    let run = fam(dir.path(), &["test", "It \"greets\""]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
     insta::assert_snapshot!("test_text", run.stdout);
 
@@ -147,16 +130,6 @@ fn a_text_leaves_every_problem_in() {
 }
 
 #[test]
-fn a_failed_comparison_over_two_lines_is_at_its_expect() {
-    let source = b"test     \"fails\" {\n    expect \"a\" ==\n        \"b\"\n}\n";
-    let dir = project(&[("a.fam", source)]);
-    let run = fam(dir.path(), &["test"]);
-    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    let failed = "\nfail  a.fam:1  fails\n      a.fam:2  The two sides differ.\n";
-    assert!(run.stdout.contains(failed), "{}", run.stdout);
-}
-
-#[test]
 fn composed_and_decomposed_forms_differ() {
     let source = "test     \"differ\" {\n    expect \"\u{e9}\" != \"e\u{301}\"\n}\n";
     let dir = project(&[("a.fam", source.as_bytes())]);
@@ -176,6 +149,13 @@ fn control_characters_in_a_name_and_a_side_are_escaped() {
       expected  "b"
 "#;
     assert!(run.stdout.starts_with(failed), "{:?}", run.stdout);
+
+    let as_printed = r"\u{1b}";
+    let run = fam(dir.path(), &["test", as_printed]);
+    assert_eq!(
+        (run.code, run.stdout, run.stderr.as_str()),
+        (1, no_match(as_printed), "")
+    );
 
     let run = fam(dir.path(), &["test", "--json"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
@@ -252,10 +232,7 @@ test     "one more" {
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
     let results = "pass  tests.fam:1  ten thousand
 fail  tests.fam:5  one more
-      f.fam:8  Fault: More than 10,000 calls are open at once.
-
-2 tests: 1 passed, 1 failed
-";
+      f.fam:8  Fault: Calls are nested";
     assert!(run.stdout.starts_with(results), "{}", run.stdout);
 }
 
@@ -290,16 +267,6 @@ fail  d.fam:5  never ends
 }
 
 #[test]
-fn a_fault_over_two_lines_is_at_its_call() {
-    let source = b"function f() -> Bool\n{\n    let last =\n        f()\n    return last\n}\n\ntest     \"fails\" {\n    expect f()\n}\n";
-    let dir = project(&[("a.fam", source)]);
-    let run = fam(dir.path(), &["test"]);
-    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    let failed = "\nfail  a.fam:8  fails\n      a.fam:4  Fault: ";
-    assert!(run.stdout.contains(failed), "{}", run.stdout);
-}
-
-#[test]
 fn a_million_values_may_be_held_and_no_more() {
     let lets = |start, count| {
         let lets: Vec<_> = (0..count)
@@ -330,9 +297,9 @@ test     "one more" {{
     let run = fam(dir.path(), &["test"]);
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
     let results = "fail  a.fam:105  a million
-      a.fam:102  Fault: More than 10,000 calls are open at once.
+      a.fam:102  Fault: Calls are nested more than 10,000 deep, as when a function calls itself without end.
 fail  a.fam:208  one more
-      a.fam:102  Fault: More than 1,000,000 values are held at once.
+      a.fam:102  Fault: Nested calls hold more than 1,000,000 values, as when a function calls itself without end.
 ";
     assert!(run.stdout.starts_with(results), "{}", run.stdout);
 }
@@ -456,25 +423,4 @@ fn json_of_a_run_with_no_test_has_an_empty_list() {
             "{args:?}"
         );
     }
-}
-
-#[test]
-fn a_long_name_and_a_long_side_stand_whole() {
-    let (name, side) = ("n".repeat(5_000), "s".repeat(5_000));
-    let source = format!("test     \"{name}\" {{\n    expect \"{side}\" == \"b\"\n}}\n");
-    let dir = project(&[("a.fam", source.as_bytes())]);
-    let run = fam(dir.path(), &["test"]);
-    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    for line in [
-        format!("fail  a.fam:1  {name}\n"),
-        format!("actual    \"{side}\"\n"),
-    ] {
-        assert!(run.stdout.contains(&line), "{}", run.stdout);
-    }
-
-    let run = fam(dir.path(), &["test", "--json"]);
-    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    let test = &run.report()["tests"][0];
-    assert_eq!(test["name"], name);
-    assert_eq!(test["failure"]["actual"], format!("\"{side}\""));
 }

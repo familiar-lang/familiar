@@ -99,7 +99,7 @@ A question put to the maintainer goes in with its answer, word for word. So does
 
 ## Commits and PRs
 
-- Conventional Commits, `type(scope): imperative description`, with a body that says why. A scope names one component: `problems`, `project`, `syntax`, `fmt`, `values`, `checker`, `compiler`, `machine`, `request`, `routes`, `serving`, `runner`, `facts`, `cli`, matched to the module names once they exist. Also `design` for the spec and `deps`. A change to docs, scripts, CI or the whole repo takes no scope.
+- Conventional Commits, `type(scope): imperative description`, with a body that says why. A scope is a module in `dev/architecture.md`, or `design` for the spec, or `deps`. A change to docs, scripts, CI or the whole repo takes no scope.
 - Squash merge only. The PR title and body become the commit on `main`, so write them as one, from `.github/pull_request_template.md`. Edit the body down before landing: the Evidence line, one line per new test and one per new check stay, and the full failing output, what `main` did and what each case gives move to a PR comment.
 - Rebase onto `main`, never merge `main` in. Use `--force-with-lease` only on your own branch.
 - `main` takes changes only through a PR. Nobody bypasses that, people included.

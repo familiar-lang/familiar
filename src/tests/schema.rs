@@ -12,6 +12,21 @@ pub(crate) fn assert_matches<T: JsonSchema>(command: &str, file: &str) {
         file == generated,
         "schemas/{command}.schema.json differs from the schema the report types give. Copy this into it:\n{generated}"
     );
+    for (word, fix) in [
+        (
+            "null",
+            "`fam` leaves out a field with no value, so give its type with `schemars(with = ...)`",
+        ),
+        (
+            "additionalProperties",
+            "A later `fam` may add fields, so leave the type open to them",
+        ),
+    ] {
+        assert!(
+            !file.contains(word),
+            "`{word}` is in schemas/{command}.schema.json. {fix}."
+        );
+    }
 }
 
 pub(crate) fn validator(file: &str) -> jsonschema::Validator {

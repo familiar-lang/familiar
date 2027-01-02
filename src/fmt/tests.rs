@@ -187,11 +187,9 @@ fn a_source_with_a_problem_from_parsing_has_no_format() {
         ("function match ( )\n{}\n", Code::ReservedWord),
         ("private test \"a\" {}\n", Code::Syntax),
     ] {
-        let mut parsed = parse(PATH, text);
+        let parsed = parse(PATH, text);
         let codes: Vec<_> = parsed.problems.iter().map(Problem::code).collect();
         assert_eq!(codes, [code], "{text:?}");
-        // A caller may have taken them out before it asks for the format.
-        parsed.problems.clear();
         assert_eq!(format(&parsed), None, "{text:?}");
     }
 }
@@ -297,7 +295,7 @@ fn every_source_is_in_the_one_format_and_keeps_the_properties() {
 fn other_gaps_between_tokens_keep_the_properties() {
     // Each byte that picks a gap, in the order of `GAPS`.
     let picks = || (1_u8..).take(GAPS.len());
-    for source in SOURCES {
+    let check_gaps = |source| {
         let tree = parse(PATH, source).tree;
         let kinds: Vec<_> = tokens(&tree)
             .map(|(kind, _)| kind)
@@ -327,7 +325,12 @@ fn other_gaps_between_tokens_keep_the_properties() {
                 "{gap:?} parses nowhere in {source:?}"
             );
         }
-    }
+    };
+    std::thread::scope(|scope| {
+        for source in SOURCES {
+            scope.spawn(move || check_gaps(source));
+        }
+    });
 }
 
 #[test]

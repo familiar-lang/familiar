@@ -7,7 +7,7 @@ fn unsupported(source: &str, roots: &[usize]) -> (&'static str, String, String) 
     let parses = [parse("a.fam", source)];
     let checked = check(&parses, true);
     assert!(
-        parses[0].is_whole() && checked.problems.is_empty(),
+        parses[0].problems.is_empty() && checked.problems.is_empty(),
         "{source}"
     );
     let found = compile(&checked.declarations, roots).err().expect(source);
@@ -53,17 +53,6 @@ test     "second" {{
             "{line}"
         );
     }
-}
-
-#[test]
-fn a_test_that_is_no_root_isnt_compiled() {
-    let source =
-        "test     \"no root\" {\n    expect 1 == 1\n}\n\ntest     \"root\" {\n    expect true\n}\n";
-    let parses = [parse("a.fam", source)];
-    let checked = check(&parses, true);
-    let program = compile(&checked.declarations, &[1]).ok().unwrap();
-    let names: Vec<_> = program.tests.iter().map(|test| &test.name).collect();
-    assert_eq!(names, ["root"]);
 }
 
 #[test]

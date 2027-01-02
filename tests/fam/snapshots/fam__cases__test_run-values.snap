@@ -2,7 +2,7 @@
 source: tests/fam/cases.rs
 expression: run.stdout
 ---
-pass  case.fam:3  true, and strings
+pass  case.fam:3  true and strings, below a name with a {brace}
 pass  case.fam:9  two Bools
 fail  case.fam:14  fails at the first expect that doesn't hold
       case.fam:16  The two sides differ.
