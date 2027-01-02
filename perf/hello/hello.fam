@@ -1,0 +1,9 @@
+// Says hello.
+function hello() -> String
+{
+    return "Hello, world"
+}
+
+test     "says hello" {
+    expect hello() == "Hello, world"
+}

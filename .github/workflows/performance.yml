@@ -1,0 +1,69 @@
+name: Performance
+
+on:
+  pull_request:
+    paths: [.github/workflows/performance.yml, perf/**]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  # A push to main gets its own group, since a group keeps one pending run and drops the rest.
+  group: performance-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  HYPERFINE_VERSION: 2.0.0
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  performance:
+    timeout-minutes: 20
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/tools/hyperfine
+          key: hyperfine-${{ env.HYPERFINE_VERSION }}
+      - run: cargo install --locked --version "$HYPERFINE_VERSION" --root ~/tools/hyperfine hyperfine
+      - run: cargo build --locked --release
+      # hyperfine fails on a failed test too, but doesn't show what `fam` printed.
+      - run: |
+          for project in perf/*/; do
+            (cd "$project" && ../../target/release/fam.exe test)
+          done
+      - working-directory: perf/hello
+        run: |
+          ~/tools/hyperfine/bin/hyperfine --warmup 5 --metrics time_wall_clock:ms \
+            --export-markdown ../../hello.md --export-json ../../hello.json \
+            -n 'fam --help' '../../target/release/fam.exe --help' \
+            -n 'fam check in perf/hello' '../../target/release/fam.exe check' \
+            -n 'fam test in perf/hello' '../../target/release/fam.exe test'
+      - working-directory: perf/calls
+        run: |
+          ~/tools/hyperfine/bin/hyperfine --warmup 1 --metrics time_wall_clock:ms \
+            --export-markdown ../../calls.md --export-json ../../calls.json \
+            -n 'fam test in perf/calls, 22 million calls' '../../target/release/fam.exe test'
+      # Leaves out hyperfine's `Change` and `Factor`, which compare a row with the first one of its call. Here they would read as a change since the last push.
+      - run: |
+          { cat hello.md; tail -n +3 calls.md; } | cut -d '|' -f 1-3 > summary.md
+          size=$(stat -c %s target/release/fam.exe)
+          printf '\n`fam` is %s bytes.\n' "$size" >> summary.md
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: performance
+          path: |
+            summary.md
+            hello.json
+            calls.json
+          retention-days: 90
