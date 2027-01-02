@@ -4,10 +4,10 @@ use crate::files::{bytes, project};
 #[test]
 fn a_command_outside_a_project_names_itself() {
     let dir = tempfile::tempdir().unwrap();
-    for command in ["check", "fmt", "test"] {
-        let run = fam(dir.path(), &[command]);
-        assert_eq!((run.code, run.stdout.as_str()), (2, ""), "{command}");
-        insta::assert_snapshot!(format!("{command}_outside_a_project"), run.stderr);
+    for args in [&["check"][..], &["check", "--json"], &["fmt"], &["test"]] {
+        let run = fam(dir.path(), args);
+        assert_eq!((run.code, run.stdout.as_str()), (2, ""), "{args:?}");
+        insta::assert_snapshot!(format!("{}_outside_a_project", args[0]), run.stderr);
     }
 }
 

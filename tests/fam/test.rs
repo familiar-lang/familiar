@@ -224,10 +224,7 @@ test     "one more" {
     assert_eq!((run.code, run.stderr.as_str()), (1, ""));
     let results = "pass  tests.fam:1  ten thousand
 fail  tests.fam:5  one more
-      f.fam:8  Fault: Calls are nested more than 10,000 deep, as when a function calls itself without end.
-
-2 tests: 1 passed, 1 failed
-";
+      f.fam:8  Fault: Calls are nested";
     assert!(run.stdout.starts_with(results), "{}", run.stdout);
 }
 

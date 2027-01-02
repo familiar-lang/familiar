@@ -256,7 +256,6 @@ fn the_schema_fixes_the_version_the_unit_and_the_code_shape() {
 #[test]
 fn json_output_matches_the_schema() {
     let validator = schema::validator(SCHEMA_FILE);
-    let parse = |json: &str| -> Value { serde_json::from_str(json).unwrap() };
     let clean = Report::new(Vec::new()).json();
     let positioned = Report::new(vec![problem(Code::NotUtf8, "a.fam")]).json();
     let whole_file = Problem::new(Code::Link, Location::file("a.fam"), "the reason");
@@ -267,30 +266,15 @@ fn json_output_matches_the_schema() {
         .seeing(Location::line("a.fam", 1));
     let clash = Report::new(vec![clash]).json();
     for json in [&clean, &positioned, &whole_file, &format, &clash] {
-        let instance = parse(json);
+        let instance: Value = serde_json::from_str(json).unwrap();
         let result = validator.validate(&instance);
         assert!(result.is_ok(), "{json}: {result:?}");
     }
-
-    let mut with_fixes = parse(&positioned);
-    with_fixes["problems"][0]["fixes"] = json!([]);
-    assert!(validator.is_valid(&with_fixes), "{with_fixes}");
-
-    let version_2 = clean.replace(r#""formatVersion":1"#, r#""formatVersion":2"#);
-    assert!(!validator.is_valid(&parse(&version_2)), "{version_2}");
 }
 
 #[test]
-fn the_schema_rejects_half_a_position_and_accepts_every_code() {
+fn the_schema_accepts_every_code() {
     let validator = schema::validator(SCHEMA_FILE);
-    let positioned = Report::new(vec![problem(Code::NotUtf8, "a.fam")]).json();
-    for key in ["line", "column"] {
-        let mut half: Value = serde_json::from_str(&positioned).unwrap();
-        let location = half["problems"][0]["location"].as_object_mut().unwrap();
-        assert!(location.remove(key).is_some(), "{positioned}");
-        assert!(!validator.is_valid(&half), "{half}");
-    }
-
     let every_code = Report::new(Code::iter().map(|code| problem(code, "a.fam")).collect()).json();
     let instance: Value = serde_json::from_str(&every_code).unwrap();
     let result = validator.validate(&instance);

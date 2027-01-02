@@ -250,7 +250,8 @@ checks of the caller: 0 of 0 make a difference
         (0, passed, "")
     );
     let readme = include_str!("../../README.md");
-    for text in [hello, passed] {
+    let language = include_str!("../../perf/hello/fam.project");
+    for text in [language, hello, "no problems\n", passed] {
         assert!(
             readme.contains(text),
             "not in the README's quick start:\n{text}"
