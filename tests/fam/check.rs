@@ -413,6 +413,7 @@ fn the_projects_that_the_performance_job_times_have_no_problem() {
         );
     }
 
+    // The test in `perf/calls` takes seconds in a debug build, so only the workflow runs it.
     let run = fam(&folder.join("hello"), &["test"]);
     assert_eq!((run.code, run.stderr.as_str()), (0, ""), "{}", run.stdout);
 }
