@@ -392,3 +392,29 @@ fn check_reports_names_and_types_end_to_end() {
     assert_eq!(bytes(&root.join("branches.fam")), branches);
     assert_eq!(bytes(&root.join("first-problems.fam")), first_problems);
 }
+
+#[test]
+fn the_projects_that_the_performance_job_times_have_no_problem() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("perf");
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test lists a folder of this repo, not one of a project"
+    )]
+    let projects: Vec<_> = std::fs::read_dir(&folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    assert!(!projects.is_empty(), "no project in `perf/`");
+    for project in projects {
+        let run = fam(&folder.join(&project), &["check"]);
+        assert_eq!(
+            (run.code, run.stderr.as_str()),
+            (0, ""),
+            "in `perf/{project}`\n{}",
+            run.stdout
+        );
+    }
+
+    let run = fam(&folder.join("hello"), &["test"]);
+    assert_eq!((run.code, run.stderr.as_str()), (0, ""), "{}", run.stdout);
+}
