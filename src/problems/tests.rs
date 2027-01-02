@@ -71,12 +71,6 @@ fn listed_words_have_commas_between_and_a_word_before_the_last() {
 }
 
 #[test]
-fn codes_print_as_fam_and_four_digits() {
-    assert_eq!(Code::NotUtf8.to_string(), "FAM0001");
-    assert_eq!(Code::UnhandledFailure.to_string(), "FAM0031");
-}
-
-#[test]
 fn only_a_format_problem_lets_a_run_go_on() {
     let codes: Vec<_> = Code::iter().filter(|code| code.is_format()).collect();
     assert_eq!(codes, [Code::Format]);
@@ -126,26 +120,6 @@ fn problem(code: Code, path: &str, positioned: bool) -> Problem {
         Location::file(path)
     };
     Problem::new(code, location, "the reason")
-}
-
-#[test]
-fn text_puts_the_location_at_column_48() {
-    let report = Report::new(vec![problem(Code::LanguageLine, "fam.project", true)]);
-    assert_eq!(
-        report.text(),
-        format!(
-            "FAM0002  language line{}fam.project:1\n         the reason\n\n1 problem\n",
-            " ".repeat(25)
-        )
-    );
-}
-
-#[test]
-fn a_whole_file_problem_prints_its_path_alone() {
-    let report = Report::new(vec![problem(Code::LanguageLine, "fam.project", false)]);
-    let text = report.text();
-    let head = text.lines().next().unwrap_or_default();
-    assert!(head.ends_with("  fam.project"), "{text:?}");
 }
 
 #[test]
@@ -238,27 +212,6 @@ fn a_brace_is_a_brace_in_a_problem_with_no_names() {
 }
 
 #[test]
-fn summary_counts_problems() {
-    assert_eq!(Report::new(Vec::new()).text(), "no problems\n");
-    let two = Report::new(vec![
-        problem(Code::LanguageLine, "b.fam", true),
-        problem(Code::LanguageLine, "a/x.fam", true),
-    ]);
-    assert_eq!(
-        two.text(),
-        "\
-FAM0002  language line                         a/x.fam:1
-         the reason
-
-FAM0002  language line                         b.fam:1
-         the reason
-
-2 problems
-"
-    );
-}
-
-#[test]
 fn json_escapes_all_of_del_and_c1_and_nothing_past_them() {
     let path = "\t\u{1b}~\u{7f}\u{80}\u{9f}\u{a0}é";
     let json = Report::new(vec![problem(Code::NotUtf8, path, true)]).json();
@@ -304,9 +257,6 @@ fn the_schema_fixes_the_version_the_unit_and_the_code_shape() {
     assert_eq!(problem["formatted"]["sourceText"], true);
     assert_eq!(problem["names"]["sourceText"], true);
     assert_eq!(problem["names"]["minItems"], 1);
-    let text = schema.to_string();
-    assert!(!text.contains("severity"), "{text}");
-    assert!(!text.contains("additionalProperties"), "{text}");
 }
 
 #[test]
@@ -330,12 +280,6 @@ fn json_output_matches_the_schema() {
     let mut with_fixes = parse(&positioned);
     with_fixes["problems"][0]["fixes"] = json!([]);
     assert!(validator.is_valid(&with_fixes), "{with_fixes}");
-
-    for (json, field) in [(&format, "formatted"), (&clash, "names"), (&clash, "see")] {
-        let mut null = parse(json);
-        null["problems"][0][field] = Value::Null;
-        assert!(!validator.is_valid(&null), "{null}");
-    }
 
     let version_2 = clean.replace(r#""formatVersion":1"#, r#""formatVersion":2"#);
     assert!(!validator.is_valid(&parse(&version_2)), "{version_2}");

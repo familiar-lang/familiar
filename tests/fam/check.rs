@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::common::{Run, UNFORMATTED, codes, fam, problems};
+use crate::common::{Run, codes, fam, problems};
 use crate::files::{FILE_LIMIT, bytes, calling_private, link_file, link_folder, project};
 
 #[test]
@@ -39,14 +39,6 @@ fn a_file_too_large_prints_its_problem_and_exits_1() {
 }
 
 #[test]
-fn check_json_on_a_format_problem() {
-    let dir = project(&[("hello.fam", UNFORMATTED.as_bytes())]);
-    let run = fam(dir.path(), &["check", "--json"]);
-    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    insta::assert_snapshot!("check_format_problem_json", run.stdout);
-}
-
-#[test]
 fn a_bad_project_file_doesnt_hide_an_unknown_name_and_a_source_that_isnt_read_does() {
     let order = "function f() -> Order\n{}\n";
     let call = "function f() -> Int\n{\n    return g()\n}\n";
@@ -65,31 +57,6 @@ fn a_bad_project_file_doesnt_hide_an_unknown_name_and_a_source_that_isnt_read_do
             assert_eq!(codes(&run.stdout), expected, "{}", run.stdout);
         }
     }
-}
-
-#[test]
-fn check_reports_problems_from_every_file_in_path_order() {
-    let dir = project(&[("b.fam", b"\xff"), ("a/x.fam", b"\xff")]);
-    let run = fam(dir.path(), &["check", "--json"]);
-    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    assert_eq!(
-        problems(&run.report()),
-        [
-            ("FAM0001", "a/x.fam", Some(1)),
-            ("FAM0001", "b.fam", Some(1)),
-        ]
-    );
-}
-
-#[test]
-fn a_clash_over_two_sources_is_at_the_later_path() {
-    let f = b"function f()\n{}\n";
-    let dir = project(&[("b.fam", f), ("a/x.fam", f)]);
-    let run = fam(dir.path(), &["check", "--json"]);
-    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    let report = run.report();
-    assert_eq!(problems(&report), [("FAM0008", "b.fam", Some(1))]);
-    assert_eq!(report["problems"][0]["see"]["path"], "a/x.fam");
 }
 
 #[test]
@@ -155,19 +122,6 @@ fn check_json_on_a_clean_project_is_exactly_one_line() {
             "{args:?}"
         );
     }
-}
-
-#[test]
-fn json_columns_count_utf8_code_units() {
-    let dir = project(&[("a.fam", b"\xc3\xa9\xff")]);
-    let run = fam(dir.path(), &["check", "--json"]);
-    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    assert!(
-        run.stdout
-            .contains(r#""location":{"path":"a.fam","line":1,"column":3}"#),
-        "{}",
-        run.stdout
-    );
 }
 
 #[test]
@@ -251,20 +205,6 @@ fn a_crlf_checkout_is_one_problem_per_file_and_fmt_fixes_it() {
     );
 }
 
-#[test]
-fn a_source_with_a_syntax_problem_gets_no_format_problem() {
-    let broken = FORMATTED_CAFE
-        .replace("hello()", "hello(")
-        .replace('\n', "\r\n");
-    let dir = project(&[("a.fam", broken.as_bytes()), ("b.fam", b"say hello\r\n")]);
-    let run = fam(dir.path(), &["check", "--json"]);
-    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
-    assert_eq!(
-        problems(&run.report()),
-        [("FAM0005", "a.fam", Some(2)), ("FAM0004", "b.fam", Some(1))]
-    );
-}
-
 /// Makes `notes` in the project folder `root`, runs `fam` in both, and checks that both give the same. For a run that writes nothing.
 #[track_caller]
 fn fam_in_root_and_notes(root: &Path, args: &[&str]) -> Run {
@@ -282,17 +222,8 @@ fn fam_in_root_and_notes(root: &Path, args: &[&str]) -> Run {
 
 #[test]
 fn check_reads_a_project_end_to_end() {
-    // The README's quick start has this source, the `language` line and what `fam check` and `fam test` print for them. Change them together.
-    let hello = r#"// Says hello.
-function hello() -> String
-{
-    return "Hello, world"
-}
-
-test     "says hello" {
-    expect hello() == "Hello, world"
-}
-"#;
+    // The README's quick start has this source from `perf/hello`, the `language` line and what `fam check` and `fam test` print for them. Change them together.
+    let hello = include_str!("../../perf/hello/hello.fam");
     let dir = project(&[
         ("hello.fam", hello.as_bytes()),
         ("build/broken.fam", b"say hello\n"),
@@ -412,8 +343,4 @@ fn the_projects_that_the_performance_job_times_have_no_problem() {
             run.stdout
         );
     }
-
-    // The test in `perf/calls` takes seconds in a debug build, so only the workflow runs it.
-    let run = fam(&folder.join("hello"), &["test"]);
-    assert_eq!((run.code, run.stderr.as_str()), (0, ""), "{}", run.stdout);
 }

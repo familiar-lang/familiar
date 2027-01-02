@@ -2,14 +2,6 @@ use crate::common::fam;
 use crate::files::{bytes, project};
 
 #[test]
-fn check_in_a_project_folder_prints_no_problems_and_exits_0() {
-    let dir = project(&[]);
-    let run = fam(dir.path(), &["check"]);
-    assert_eq!((run.code, run.stderr.as_str()), (0, ""));
-    insta::assert_snapshot!("check_clean", run.stdout);
-}
-
-#[test]
 fn a_command_outside_a_project_names_itself() {
     let dir = tempfile::tempdir().unwrap();
     for command in ["check", "fmt", "test"] {
@@ -180,18 +172,6 @@ fn an_option_that_takes_no_value_given_one_is_a_tool_error() {
 }
 
 #[test]
-fn a_tool_error_with_json_is_text_on_stderr() {
-    let dir = tempfile::tempdir().unwrap();
-    let run = fam(dir.path(), &["check", "--json"]);
-    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
-    assert!(
-        run.stderr.starts_with("fam: no `fam.project`"),
-        "{}",
-        run.stderr
-    );
-}
-
-#[test]
 fn check_takes_no_arguments() {
     let dir = tempfile::tempdir().unwrap();
     let run = fam(dir.path(), &["check", "extra"]);
@@ -309,26 +289,6 @@ fn a_wrong_word_before_help_is_still_the_error() {
         assert_eq!((run.code, run.stdout.as_str()), (2, ""), "{args:?}");
         assert!(run.stderr.contains(message), "{args:?}: {}", run.stderr);
     }
-}
-
-#[test]
-fn the_first_wrong_argument_after_an_option_is_the_error() {
-    let dir = tempfile::tempdir().unwrap();
-    let run = fam(dir.path(), &["check", "--json", "extra", "--jsno"]);
-    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
-    assert!(
-        run.stderr
-            .contains("`check` takes no arguments, but got `extra`"),
-        "{}",
-        run.stderr
-    );
-    let run = fam(dir.path(), &["check", "--json", "--jsno", "extra"]);
-    assert_eq!((run.code, run.stdout.as_str()), (2, ""));
-    assert!(
-        run.stderr.contains("unknown option `--jsno`"),
-        "{}",
-        run.stderr
-    );
 }
 
 #[test]

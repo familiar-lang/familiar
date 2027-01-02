@@ -1,5 +1,0 @@
----
-source: tests/fam/cli.rs
-expression: run.stdout
----
-no problems

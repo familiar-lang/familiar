@@ -12,7 +12,7 @@ fail  case.fam:98  fails on two calls that differ
       actual    "a"
       expected  "b"
 fail  case.fam:102  fails on the first of two calls without end
-      case.fam:56  Fault: More than 10,000 calls are open at once.
+      case.fam:56  Fault: Calls are nested more than 10,000 deep, as when a function calls itself without end.
 
 7 tests: 5 passed, 2 failed
 caller refusals: 0 of 0 covered, 0 on routes and 0 in caller functions

@@ -18,7 +18,7 @@ const BLOCK_KEYWORD_WIDTH: usize = 6;
 /// `None` when the source has a problem from parsing.
 /// A text stops at the end of the line that takes it over the limit on size, so it is still over it, and `project::write` refuses it.
 fn format(parse: &Parse) -> Option<String> {
-    if !parse.is_whole() {
+    if !parse.problems.is_empty() {
         return None;
     }
     let mut layout = Layout::default();
@@ -54,10 +54,7 @@ pub(crate) fn check(text: &str, parse: &Parse) -> Option<Problem> {
         .unwrap_or_default();
     let line = line.strip_suffix('\n').unwrap_or(line);
     // Only a first line can start with the byte order mark, and both texts have it or neither does, so only the line shown leaves it out.
-    let line = match same {
-        0 => line.strip_prefix(BYTE_ORDER_MARK).unwrap_or(line),
-        _ => line,
-    };
+    let line = line.strip_prefix(BYTE_ORDER_MARK).unwrap_or(line);
     Some(Problem::format(Location::line(&parse.path, same + 1), line))
 }
 

@@ -147,12 +147,16 @@ pub(crate) fn run<'a>(program: &'a Program, test: &'a Test) -> Option<Failure<'a
             } => {
                 if around.len() >= CALL_LIMIT {
                     let limit = with_commas(CALL_LIMIT);
-                    let reason = format!("More than {limit} calls are open at once.");
+                    let reason = format!(
+                        "Calls are nested more than {limit} deep, as when a function calls itself without end."
+                    );
                     return failure(Cause::Fault(reason));
                 }
                 if values.len() > VALUE_LIMIT {
                     let limit = with_commas(VALUE_LIMIT);
-                    let reason = format!("More than {limit} values are held at once.");
+                    let reason = format!(
+                        "Nested calls hold more than {limit} values, as when a function calls itself without end."
+                    );
                     return failure(Cause::Fault(reason));
                 }
                 let code = program.functions.get(*function);

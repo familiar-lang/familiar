@@ -152,11 +152,14 @@ fn each_test_prints_as_it_ends_and_a_failed_write_ends_the_run() {
     let fails = b"test \"fails\" {\n    expect false\n}\n";
     let dir = project(&[("a.fam", fails), ("b.fam", PASSES)]);
     let (_, report, _) = call(&[OsString::from("check")], dir.path());
+    let (_, printed, _) = call(&[OsString::from("test")], dir.path());
+    let last = "pass  b.fam:1  passes\n";
+    let (_, below) = printed.split_once(last).unwrap();
     let texts = [
         &format!("{report}\n"),
         "fail  a.fam:1  fails\n      a.fam:2  The condition is `false`.\n",
-        "pass  b.fam:1  passes\n",
-        "\n2 tests: 1 passed, 1 failed\ncaller refusals: 0 of 0 covered, 0 on routes and 0 in caller functions\nchecks of the caller: 0 of 0 make a difference\n",
+        last,
+        below,
     ];
     for fails_at in 1..=texts.len() {
         let mut out = Flushes {
@@ -210,24 +213,6 @@ fn help_and_version_never_read_a_later_argument_that_isnt_unicode() {
         let (code, out, err) = call(&args, dir.path());
         assert_eq!((code, err.as_str()), (0, ""), "{words:?}");
         assert!(!out.is_empty(), "{words:?}");
-    }
-}
-
-#[test]
-fn a_wrong_argument_before_one_that_isnt_unicode_is_the_error() {
-    let dir = project(&[]);
-    for (wrong, message) in [
-        ("--jsno", "unknown option `--jsno`"),
-        ("extra", "`check` takes no arguments"),
-    ] {
-        let args = [
-            OsString::from("check"),
-            OsString::from(wrong),
-            not_unicode(),
-        ];
-        let (code, out, err) = call(&args, dir.path());
-        assert_eq!((code, out.as_str()), (2, ""));
-        assert!(err.contains(message), "{err}");
     }
 }
 

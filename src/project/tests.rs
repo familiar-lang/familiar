@@ -409,13 +409,13 @@ fn a_linked_project_file_is_one_problem_and_isnt_read() {
 
 #[test]
 fn a_source_that_isnt_utf8_is_a_problem_at_its_first_bad_byte() {
-    let dir = project(&[("sub/a.fam", b"// caf\xc3\xa9\n\xff")]);
+    let dir = project(&[("sub/a.fam", b"\n// caf\xc3\xa9\xff")]);
     let problems = read(dir.path()).unwrap().problems;
     let found: Vec<_> = problems
         .iter()
         .map(|problem| (problem.code(), problem.path(), problem.position()))
         .collect();
-    assert_eq!(found, [(Code::NotUtf8, "sub/a.fam", Some(at(2, 1)))]);
+    assert_eq!(found, [(Code::NotUtf8, "sub/a.fam", Some(at(2, 9)))]);
 }
 
 #[test]
