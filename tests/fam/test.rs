@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use crate::common::{UNFORMATTED, fam};
 use crate::files::{FORMATTED, PASSES, fill, project};
 
@@ -477,4 +479,35 @@ fn a_long_name_and_a_long_side_stand_whole() {
     let test = &run.report()["tests"][0];
     assert_eq!(test["name"], name);
     assert_eq!(test["failure"]["actual"], format!("\"{side}\""));
+}
+
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test lists a folder of this repo, not one of a project"
+)]
+fn the_projects_that_the_performance_job_times_have_no_problem() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("perf");
+    let projects: Vec<_> = std::fs::read_dir(&folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    assert!(!projects.is_empty(), "no project in `perf/`");
+    for project in projects {
+        let run = fam(&folder.join(&project), &["check"]);
+        assert_eq!(
+            (run.code, run.stderr.as_str()),
+            (0, ""),
+            "in `perf/{project}`\n{}",
+            run.stdout
+        );
+    }
+
+    let run = fam(&folder.join("hello"), &["test"]);
+    assert_eq!(
+        (run.code, run.stderr.as_str()),
+        (0, ""),
+        "in `perf/hello`\n{}",
+        run.stdout
+    );
 }

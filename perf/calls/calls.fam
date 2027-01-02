@@ -1,0 +1,80 @@
+function level0(text: String) -> String
+{
+    return text
+}
+
+function level1(text: String) -> String
+{
+    let half = level0(level0(text))
+    return level0(level0(half))
+}
+
+function level2(text: String) -> String
+{
+    let half = level1(level1(text))
+    return level1(level1(half))
+}
+
+function level3(text: String) -> String
+{
+    let half = level2(level2(text))
+    return level2(level2(half))
+}
+
+function level4(text: String) -> String
+{
+    let half = level3(level3(text))
+    return level3(level3(half))
+}
+
+function level5(text: String) -> String
+{
+    let half = level4(level4(text))
+    return level4(level4(half))
+}
+
+function level6(text: String) -> String
+{
+    let half = level5(level5(text))
+    return level5(level5(half))
+}
+
+function level7(text: String) -> String
+{
+    let half = level6(level6(text))
+    return level6(level6(half))
+}
+
+function level8(text: String) -> String
+{
+    let half = level7(level7(text))
+    return level7(level7(half))
+}
+
+function level9(text: String) -> String
+{
+    let half = level8(level8(text))
+    return level8(level8(half))
+}
+
+function level10(text: String) -> String
+{
+    let half = level9(level9(text))
+    return level9(level9(half))
+}
+
+function level11(text: String) -> String
+{
+    let half = level10(level10(text))
+    return level10(level10(half))
+}
+
+function level12(text: String) -> String
+{
+    let half = level11(level11(text))
+    return level11(level11(half))
+}
+
+test     "a text comes back from every call" {
+    expect level12("a") == "a"
+}
