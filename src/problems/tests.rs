@@ -71,6 +71,12 @@ fn listed_words_have_commas_between_and_a_word_before_the_last() {
 }
 
 #[test]
+fn codes_print_as_fam_and_four_digits() {
+    assert_eq!(Code::NotUtf8.to_string(), "FAM0001");
+    assert_eq!(Code::UnhandledFailure.to_string(), "FAM0031");
+}
+
+#[test]
 fn only_a_format_problem_lets_a_run_go_on() {
     let codes: Vec<_> = Code::iter().filter(|code| code.is_format()).collect();
     assert_eq!(codes, [Code::Format]);
