@@ -43,6 +43,18 @@ fn the_schema_file_matches_the_report() {
     schema::assert_matches::<TestReport>("test", SCHEMA_FILE);
 }
 
+/// Each report type has its own copy of these words, and both print the problems of one `Report`.
+#[test]
+fn the_two_schemas_say_the_same_of_the_problems() {
+    let [check, test] =
+        [include_str!("../../schemas/check.schema.json"), SCHEMA_FILE].map(|file| {
+            let schema: Value = serde_json::from_str(file).unwrap();
+            let fields = schema["properties"].as_object().unwrap();
+            ["positionEncoding", "problems"].map(|field| fields[field].clone())
+        });
+    assert_eq!(check, test);
+}
+
 #[test]
 fn json_output_matches_the_schema() {
     let validator = schema::validator(SCHEMA_FILE);
