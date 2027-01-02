@@ -5,5 +5,5 @@ function hello() -> String
 }
 
 test     "says hello" {
-    expect hello() == "Hello, World"
+    expect hello() == "Hello, world"
 }
