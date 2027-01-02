@@ -8,6 +8,14 @@ fn no_match(text: &str) -> String {
 }
 
 #[test]
+fn a_format_problem_prints_above_the_tests_and_exits_1() {
+    let dir = project(&[("a.fam", b"test \"passes\" {\n    expect true\n}\n")]);
+    let run = fam(dir.path(), &["test"]);
+    assert_eq!((run.code, run.stderr.as_str()), (1, ""));
+    insta::assert_snapshot!("test_format_problem", run.stdout);
+}
+
+#[test]
 fn any_other_problem_stops_every_test_and_exits_1() {
     let source = b"test \"passes\" {\n    expect true\n}\n\ntest     \"names nothing\" {\n    expect missing\n}\n";
     let dir = project(&[("a.fam", source)]);
