@@ -1,8 +1,10 @@
 //! The entry points of the fuzz targets, which only the fuzz build has.
 
+use std::io;
+
 use crate::checker::{self, Checked};
 use crate::fmt::{self, properties};
-use crate::problems::{Problem, Report};
+use crate::problems::{self, Problem, Report};
 use crate::syntax::{self, NodeKind, Parse, Start, declaration_start};
 use crate::{cli, compiler, project};
 
@@ -82,7 +84,7 @@ const RARE_LINES: [&str; 18] = [
 ///
 /// # Panics
 ///
-/// Only when the syntax tree isn't sound, or the formatter finds a source with no problem from parsing that closes what it didn't open.
+/// Only when the syntax tree isn't sound, the formatter finds a source with no problem from parsing that closes what it didn't open, or the report doesn't serialize.
 pub fn source(bytes: &[u8]) {
     let mut problems = Vec::new();
     match project::decode(PATH, bytes) {
@@ -94,7 +96,8 @@ pub fn source(bytes: &[u8]) {
     }
     let report = Report::new(problems);
     report.text();
-    report.json();
+    let written = problems::write_json(&mut io::sink(), &report);
+    assert!(written.is_ok(), "the report doesn't serialize: {written:?}");
 }
 
 /// Checks the formatter's properties on the one of `SOURCES` the first byte picks, counting round, with the gaps the other bytes pick. No bytes checks nothing.

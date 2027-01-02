@@ -1,5 +1,6 @@
 #[path = "../tests/fam/files.rs"]
 pub(crate) mod files;
+pub(crate) mod schema;
 
 use crate::problems::Position;
 use crate::project::LANGUAGE_VERSION;

@@ -785,6 +785,19 @@ fn a_deep_call_is_compiled_on_no_native_stack() {
 }
 
 #[test]
+fn a_failed_comparison_of_a_long_side_under_a_long_name_is_printed_in_time() {
+    // A look back over the text at each character is slow here, in the name and in the side.
+    let (name, side) = ("n".repeat(1_500_000), "s".repeat(1_500_000));
+    let test = test_of(&name, &format!("    expect \"{side}\" == \"b\"\n"));
+    let dir = project(&[("a.fam", test.as_bytes())]);
+    for args in [&["test"][..], &["test", "--json"]] {
+        let run = run(dir.path(), args);
+        assert_eq!((run.code, run.stderr.as_str()), (1, ""), "{args:?}");
+        assert!(run.stdout.contains(&side), "{args:?}");
+    }
+}
+
+#[test]
 fn a_function_that_calls_itself_without_end_ends_its_test() {
     let lets: Vec<_> = (0..20_000)
         .map(|n| format!("    let a{n} = true\n"))

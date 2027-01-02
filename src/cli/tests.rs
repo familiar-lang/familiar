@@ -108,49 +108,43 @@ fn a_command_or_option_in_another_case_is_unknown() {
 #[test]
 fn a_failed_write_exits_2() {
     let dir = project(&[("a.fam", b"say\n")]);
-    for command in ["check", "test"] {
-        let args = [OsString::from(command)];
-        let mut err = Vec::new();
-        assert_eq!(run(&args, dir.path(), &mut Closed, &mut err), 2);
-        assert_eq!(
-            String::from_utf8(err).unwrap(),
-            "fam: can't write to stdout. Check that it is open, then run `fam` again.\n"
-        );
-        assert_eq!(run(&args, dir.path(), &mut Closed, &mut Closed), 2);
-    }
-}
-
-#[test]
-fn help_and_version_exit_2_when_the_write_fails() {
-    let dir = project(&[]);
-    for args in [&["--help"][..], &["--version"], &["check", "--help"]] {
+    for args in [
+        &["check"][..],
+        &["check", "--json"],
+        &["test"],
+        &["test", "--json"],
+        &["--help"],
+        &["--version"],
+        &["check", "--help"],
+    ] {
         let args: Vec<OsString> = args.iter().map(OsString::from).collect();
         let mut err = Vec::new();
+        let code = run(&args, dir.path(), &mut Closed, &mut err);
+        assert_eq!(code, 2, "{args:?}");
         assert_eq!(
-            (
-                run(&args, dir.path(), &mut Closed, &mut err),
-                String::from_utf8(err).unwrap().as_str()
-            ),
-            (
-                2,
-                "fam: can't write to stdout. Check that it is open, then run `fam` again.\n"
-            ),
+            String::from_utf8(err).unwrap(),
+            "fam: can't write to stdout. Check that it is open, then run `fam` again.\n",
             "{args:?}"
         );
+        let code = run(&args, dir.path(), &mut Closed, &mut Closed);
+        assert_eq!(code, 2, "{args:?}");
     }
 }
 
 #[test]
 fn a_failed_flush_exits_2() {
     let dir = project(&[]);
-    let mut out = Flushes {
-        fails_at: 1,
-        ..Flushes::default()
-    };
-    let mut err = Vec::new();
-    let code = run(&[OsString::from("check")], dir.path(), &mut out, &mut err);
-    assert_eq!(code, 2);
-    assert!(err.starts_with(b"fam: can't write to stdout"));
+    for args in [&["check"][..], &["test", "--json"]] {
+        let args: Vec<OsString> = args.iter().map(OsString::from).collect();
+        let mut out = Flushes {
+            fails_at: 1,
+            ..Flushes::default()
+        };
+        let mut err = Vec::new();
+        let code = run(&args, dir.path(), &mut out, &mut err);
+        assert_eq!(code, 2, "{args:?}");
+        assert!(err.starts_with(b"fam: can't write to stdout"), "{args:?}");
+    }
 }
 
 #[test]

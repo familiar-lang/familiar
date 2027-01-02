@@ -69,6 +69,8 @@ checks of the caller: 0 of 0 make a difference
 
 `fam test hello` runs only the tests whose name contains `hello`.
 
+`fam check --json` and `fam test --json` print the report as one line of JSON, for a program to read, and [schemas/](schemas/) describes it.
+
 `fam` doesn't read most of the language yet, so it can report problems in code the spec allows. So far it reads functions with parameters, tests of functions, `let`, `if` and `else`, `return`, `expect`, calls and comparisons, and the types `Bool`, `Int` and `String`, but not every form of them.
 
 `fam test` can't run all of these yet: when a test it would run reaches a number, an `if`, a comparison with `<`, `<=`, `>` or `>=`, a string with a `{` in it, or a string with an escape other than `\"` or `\\`, it says so and runs no test.
