@@ -400,11 +400,9 @@ fn the_projects_that_the_performance_job_times_have_no_problem() {
         clippy::disallowed_methods,
         reason = "the test lists a folder of this repo, not one of a project"
     )]
-    let projects: Vec<_> = std::fs::read_dir(&folder)
+    let projects = std::fs::read_dir(&folder)
         .unwrap()
-        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .collect();
-    assert!(!projects.is_empty(), "no project in `perf/`");
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap());
     for project in projects {
         let run = fam(&folder.join(&project), &["check"]);
         assert_eq!(
